@@ -4,13 +4,14 @@ import type { ProgressItem } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { StatusMark } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
+import { now } from '~/lib/clock'
 import { cn } from '~/lib/cn'
 import { periodOf, periodSlug } from '~/lib/periods'
 import { settings } from '~/lib/session'
 import { playtime, progressLabel } from './labels'
 
 export const cardLabel = (item: ProgressItem) =>
-  progressLabel(item, settings().shelves[item.media].progress.cardDates[item.group])
+  progressLabel(item, settings().shelves[item.media].progress.cardDates[item.group], now())
 
 /** Shows that a title is on the air today. */
 export function OnAir(props: { item: ProgressItem; class?: string }) {
@@ -37,7 +38,7 @@ export function TimelineLink(props: { item: ProgressItem; class?: string }) {
               year: String(period().year),
               period: periodSlug(props.item.media, period().period),
             }}
-            search={{ date: date() }}
+            search={{ date: date(), title: props.item.id }}
             class={cn(
               'relative z-10 inline-flex size-9 items-center justify-center rounded-sm text-muted transition-colors hover:bg-wash-strong hover:text-foreground',
               props.class,
@@ -53,13 +54,14 @@ export function TimelineLink(props: { item: ProgressItem; class?: string }) {
   )
 }
 
-const cover = 'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground'
+const cover =
+  'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground'
 
 /** Cover and text side by side at 4:3, on a ground taken from the cover. */
 export function CompactCard(props: { item: ProgressItem }) {
   return (
     <article
-      class="group relative grid aspect-[4/3] grid-cols-2 overflow-hidden rounded-md bg-tint"
+      class="@container group relative grid aspect-[4/3] grid-cols-2 overflow-hidden rounded-md bg-tint"
       style={{ '--tint': props.item.tint ?? 'oklch(0.6 0 0)' }}
     >
       <div class="relative">
@@ -78,7 +80,7 @@ export function CompactCard(props: { item: ProgressItem }) {
           <OnAir item={props.item} class="mt-1.5 shrink-0" />
           {cardLabel(props.item)}
         </p>
-        <h3 class="display mt-3 text-[1.625rem] leading-[1.08]">
+        <h3 class="display mt-3 text-[clamp(1.25rem,6.6cqi,1.75rem)] leading-[1.08]">
           <button
             type="button"
             class={['line-clamp-4 text-left [overflow-wrap:anywhere]', cover]}
@@ -89,7 +91,7 @@ export function CompactCard(props: { item: ProgressItem }) {
         </h3>
         <div class="mt-auto flex items-end justify-between gap-2 pt-2">
           <span class="figures text-[0.8125rem] text-muted">
-            <Show when={props.item.activity}>{(activity) => playtime(activity().playtimeSeconds)}</Show>
+            {props.item.activity && playtime(props.item.activity.playtimeSeconds)}
           </span>
           <TimelineLink item={props.item} class="-mb-2 -mr-2" />
         </div>
@@ -120,7 +122,10 @@ export function PosterCard(props: { item: ProgressItem }) {
           <h3 class="text-[0.9375rem] font-medium leading-snug">
             <button
               type="button"
-              class={['line-clamp-2 text-left decoration-line-strong underline-offset-3 group-hover:underline', cover]}
+              class={[
+                'line-clamp-2 text-left decoration-line-strong underline-offset-3 group-hover:underline',
+                cover,
+              ]}
               onClick={() => openPeek(props.item)}
             >
               {props.item.title}

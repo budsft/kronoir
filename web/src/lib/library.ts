@@ -4,10 +4,10 @@ import type {
   LibraryEntry,
   Media,
   ProgressPage,
+  SearchResults,
   Skipped,
   Status,
   TimelinePage,
-  TitleCard,
   TitlePage,
 } from '~/api/types'
 import { statusLabel } from './media'
@@ -23,22 +23,23 @@ export type Trackable = {
   seasonNumber?: number | null
 }
 
-type SearchResults = { items: TitleCard[] }
-
 /** Shows a new status everywhere before the server has confirmed it. */
 function showStatus(media: Media, ids: ReadonlySet<number>, status: Status) {
   const update = <T extends { id: number; status: Status }>(items: T[]) =>
     items.map((item) => (ids.has(item.id) && item.status !== status ? { ...item, status } : item))
 
-  queryClient.setQueriesData<TimelinePage>({ queryKey: ['timeline', media] }, (page) =>
-    page && { ...page, items: update(page.items) },
+  queryClient.setQueriesData<TimelinePage>(
+    { queryKey: ['timeline', media] },
+    (page) => page && { ...page, items: update(page.items) },
   )
-  queryClient.setQueriesData<SearchResults>({ queryKey: ['search', media] }, (results) =>
-    results && { ...results, items: update(results.items) },
+  queryClient.setQueriesData<SearchResults>(
+    { queryKey: ['search', media] },
+    (results) => results && { ...results, items: update(results.items) },
   )
   for (const id of ids) {
-    queryClient.setQueryData<TitlePage>(['title', media, id], (page) =>
-      page && { ...page, card: { ...page.card, status } },
+    queryClient.setQueryData<TitlePage>(
+      ['title', media, id],
+      (page) => page && { ...page, card: { ...page.card, status } },
     )
   }
   // A title leaves its progress list once it no longer belongs there.
@@ -83,8 +84,9 @@ export async function changeStatus(item: Trackable, to: Status, options: { quiet
       to,
       spot: spotOf(item),
     })
-    queryClient.setQueryData<TitlePage>(['title', item.media, item.id], (page) =>
-      page && { ...page, entry, card: { ...page.card, status: entry.status } },
+    queryClient.setQueryData<TitlePage>(
+      ['title', item.media, item.id],
+      (page) => page && { ...page, entry, card: { ...page.card, status: entry.status } },
     )
     refetchLibrary(item.media)
     if (!options.quiet) {

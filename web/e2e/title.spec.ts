@@ -1,0 +1,155 @@
+import { expect, expectConsole, test } from './test'
+
+test('a review is written, changed and deleted', async ({ page, kronoir }) => {
+  const [title] = await kronoir.titles('movie')
+  await page.goto(`/movie/${title!.id}`)
+  await page.getByRole('button', { name: 'Write a review' }).click()
+  const form = page.getByRole('form', { name: `Review of ${title!.title}` })
+  await form.getByRole('radio', { name: '4.5 stars' }).check()
+  await form.getByRole('button', { name: 'Liked it' }).click()
+  await form.getByLabel('Impression').fill('Two rooms, one lamp.')
+  await form.getByRole('button', { name: 'Save review' }).click()
+  await expect(page.getByText('Two rooms, one lamp.')).toBeVisible()
+  // The own rating joins the others.
+  await expect(page.getByText('Your rating')).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('img', { name: '4.5 out of 5 stars' })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await form.getByRole('button', { name: 'Liked it' }).click()
+  await form.getByRole('button', { name: 'Save review' }).click()
+  await expect(form).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText('Two rooms, one lamp.')).toBeVisible()
+  await expect(page.getByText('Liked it')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete this review?' }).click()
+  await expect(page.getByText('You have not reviewed this yet.')).toBeVisible()
+})
+
+test('a review that cannot be saved stays in the editor', async ({ page, kronoir }) => {
+  expectConsole('500')
+  const [title] = await kronoir.titles('movie')
+  await page.goto(`/movie/${title!.id}`)
+  await page.route('**/review', (route) => route.fulfill({ status: 500, json: {} }))
+  await page.getByRole('button', { name: 'Write a review' }).click()
+  await page.getByLabel('Impression').fill('Not lost.')
+  await page.getByRole('button', { name: 'Save review' }).click()
+  await expect(page.getByText(/status 500/)).toBeVisible()
+  await expect(page.getByLabel('Impression')).toHaveValue('Not lost.')
+  await page.unroute('**/review')
+  await page.getByRole('button', { name: 'Save review' }).click()
+  await expect(page.getByRole('blockquote')).toHaveText('Not lost.')
+})
+
+test('a title is stashed, resumed, finished and reviewed from the panel', async ({ page, kronoir }) => {
+  const [title] = await kronoir.titles('tv')
+  await page.goto('/tv/progress')
+  await page.getByRole('button', { name: title!.title }).first().click()
+  const panel = page.getByRole('dialog', { name: title!.title })
+  await panel.getByRole('button', { name: 'Stash' }).click()
+  await expect(panel.getByText(/^Stashed/)).toBeVisible()
+  await expect(panel.locator('.packing-box')).toBeVisible()
+  await expect(panel.locator('.packing-box')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Resume' }).click()
+  await expect(panel.getByText(/^Watching/)).toBeVisible()
+  await panel.getByRole('button', { name: 'Finish' }).click()
+  await panel.getByRole('button', { name: 'Write a review' }).click()
+  await panel.getByRole('radio', { name: '4 stars' }).check()
+  await panel.getByRole('button', { name: 'Save review' }).click()
+  await expect(panel.getByRole('img', { name: '4 out of 5 stars' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await page.getByRole('link', { name: /^Completed/ }).click()
+  await expect(page.getByRole('button', { name: title!.title }).first()).toBeVisible()
+})
+
+test('the panel keeps the page still and returns the focus', async ({ page, kronoir }) => {
+  const [title] = await kronoir.titles('anime')
+  await page.goto('/anime/progress')
+  const opener = page.getByRole('button', { name: title!.title }).first()
+  const place = () => opener.evaluate((element) => element.getBoundingClientRect().x)
+  const before = await place()
+  await opener.focus()
+  await page.keyboard.press('Enter')
+  const panel = page.getByRole('dialog', { name: title!.title })
+  await expect(panel).toBeVisible()
+  expect(await place()).toBe(before)
+  for (let step = 0; step < 24; step++) await page.keyboard.press('Tab')
+  expect(await panel.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(opener).toBeFocused()
+})
+
+test('a status that changed elsewhere is shown instead of overwritten', async ({ page, kronoir }) => {
+  expectConsole('409')
+  const [title] = await kronoir.titles('movie')
+  await page.goto(`/movie/${title!.id}`)
+  await expect(page.getByRole('button', { name: 'Finish' })).toBeVisible()
+  // This page does not hear about it in time.
+  await page.route('**/api/titles/**', (route) => route.abort())
+  expectConsole('ERR_FAILED')
+  await kronoir.track('movie', title!.id, 'watching', 'dropped')
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await expect(page.getByText(/The page now shows the current state/)).toBeVisible()
+  await page.unroute('**/api/titles/**')
+  await page.reload()
+  await expect(page.getByText(/^Dropped/)).toBeVisible()
+})
+
+test('play time and achievements lead from the panel to their part of the page', async ({
+  page,
+  kronoir,
+}) => {
+  const game = (await kronoir.titles('game')).find((item) => item.activity)!
+  await page.goto('/game/progress')
+  await page.getByRole('button', { name: game.title }).first().click()
+  const panel = page.getByRole('dialog', { name: game.title })
+  await expect(panel.getByText('Latest unlock')).toBeVisible()
+  await panel.getByRole('link', { name: `${game.activity!.unlocked}/${game.activity!.achievements}` }).click()
+  await expect(page.getByRole('heading', { name: 'Achievements' })).toBeInViewport()
+
+  const section = page.locator('#achievements')
+  await expect(section.getByRole('listitem')).toHaveCount(12)
+  // Every unlocked one comes first; what a hidden one is stays secret.
+  await expect(section.getByRole('listitem').first()).toContainText('Unlocked')
+  for (let page = 0; page < 2; page++) await section.getByRole('button', { name: 'Show more' }).click()
+  await expect(section.getByRole('listitem')).toHaveCount(game.activity!.achievements)
+  await expect(section.getByText('Hidden achievement').first()).toBeVisible()
+  await expect(section.getByRole('button', { name: 'Show more' })).toHaveCount(0)
+  await section.getByRole('button', { name: 'Grid' }).click()
+  await expect(section.getByRole('listitem')).toHaveCount(0)
+})
+
+test('the play history is a chart, a calendar and a table', async ({ page, kronoir }) => {
+  const game = (await kronoir.titles('game')).find((item) => item.activity)!
+  await page.goto(`/game/${game.id}`)
+  const section = page.locator('#play-history')
+  const chart = section.getByRole('slider', { name: 'Play time by day' })
+  await chart.focus()
+  const latest = await chart.getAttribute('aria-valuetext')
+  await page.keyboard.press('ArrowLeft')
+  await expect(chart).not.toHaveAttribute('aria-valuetext', latest!)
+  await section.getByRole('button', { name: 'Calendar' }).click()
+  await expect(chart).toBeVisible()
+  await section.getByRole('button', { name: 'Table' }).click()
+  await expect(section.getByRole('row').nth(1)).toContainText(/session|\d/)
+})
+
+test('a title nobody has opened yet is fetched, and an unknown one explained', async ({ page, kronoir }) => {
+  expectConsole('404')
+  kronoir.providers.answer('/tmdb/movie/777', {
+    body: {
+      id: 777,
+      title: 'Arrival of the Tide',
+      release_date: '2027-05-01',
+      overview: 'It rises.',
+      genres: [],
+    },
+  })
+  await page.goto('/movie/777')
+  await expect(page.getByRole('heading', { name: 'Arrival of the Tide' })).toBeVisible()
+  await page.goto('/movie/778')
+  await expect(page.getByRole('alert')).toContainText('This title could not be loaded')
+})

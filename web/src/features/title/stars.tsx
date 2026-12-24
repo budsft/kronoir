@@ -28,10 +28,10 @@ export function Stars(props: { value: number; onChange?: (value: number) => void
         <span class="absolute inset-0 grid grid-cols-10">
           <For each={steps}>
             {(step) => (
-              <label class="cursor-pointer rounded-xs has-focus-visible:outline-2 has-focus-visible:outline-foreground">
+              <label class="relative cursor-pointer rounded-xs has-focus-visible:outline-2 has-focus-visible:outline-foreground">
                 <input
                   type="radio"
-                  class="sr-only"
+                  class="unseen-input"
                   name={name}
                   value={step}
                   checked={props.value === step}

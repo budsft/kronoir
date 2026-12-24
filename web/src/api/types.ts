@@ -410,7 +410,7 @@ export type TitlePage = { card: TitleCard, detail: Detail | null, detailAt: numb
 /**
  * Newer details are being fetched; an event follows when they arrive.
  */
-refreshing: boolean, entry: LibraryEntry | null, externalRatings: Array<ExternalRating>, steamExact: SteamExact | null, };
+refreshing: boolean, entry: LibraryEntry | null, externalRatings: Array<ExternalRating>, steamExact: SteamExact | null, imdbId: string | null, };
 
 export type Trailer = { title: string, youtubeId: string, kind: string | null, };
 

@@ -406,6 +406,47 @@ async fn jobs_run_report_and_keep_their_history() {
 }
 
 #[tokio::test]
+async fn opening_a_list_refreshes_what_it_shows_once() {
+    let server = MockServer::start().await;
+    // The first of the batch is gone, so the other is asked for without it.
+    Mock::given(path("/tenrai/anime/1/full"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "data": {
+            "mal_id": 1, "title": "Anime 1", "type": "TV", "status": "Finished Airing",
+            "aired": { "from": "2026-10-01T00:00:00+00:00", "to": "2026-12-20T00:00:00+00:00" } } })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(path("/tenrai/anime/8/full"))
+        .respond_with(ResponseTemplate::new(404))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut client = client(&server).await;
+    for (id, name) in [(1, "Anime 1"), (8, "Gone")] {
+        client.add_title("anime", id, name, "2026-10-01").await;
+        let status = json!({ "from": "planned", "to": "watching" });
+        client.put(&format!("/api/library/anime/{id}/status"), status).await;
+    }
+    sqlx::query("UPDATE titles SET refreshed_at = IIF(external_id = 8, 1, 2)")
+        .execute(client.app.db.writer())
+        .await
+        .unwrap();
+
+    let list = "/api/progress/anime?tab=current";
+    let ended = |page: &Value| {
+        let items = page["main"]["items"].as_array().unwrap();
+        items.iter().any(|item| item["id"] == 1 && item["endedOn"] == "2026-12-20")
+    };
+    assert!(!ended(&client.get(list).await.json));
+    eventually(&mut client, list, ended).await;
+    // Neither is due any more, so further visits ask for nothing.
+    for path in [list, "/api/overview", list] {
+        assert_eq!(client.get(path).await.status, StatusCode::OK);
+        tokio::time::sleep(Duration::from_millis(40)).await;
+    }
+}
+
+#[tokio::test]
 async fn jobs_can_be_stopped_switched_off_and_rescheduled() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))

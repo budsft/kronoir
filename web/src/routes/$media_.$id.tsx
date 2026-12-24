@@ -1,7 +1,8 @@
 import { createFileRoute, notFound } from '@tanstack/solid-router'
-import { queryClient, titleQuery } from '~/api/queries'
+import { titleQuery } from '~/api/queries'
 import { TitlePage } from '~/features/title/title-page'
 import { isMedia } from '~/lib/media'
+import { prefetch } from '~/lib/prefetch'
 
 export const Route = createFileRoute('/$media_/$id')({
   params: {
@@ -12,7 +13,7 @@ export const Route = createFileRoute('/$media_/$id')({
     stringify: (params) => params,
   },
   loader: ({ params }) => {
-    void queryClient.prefetchQuery(titleQuery(params.media, Number(params.id)))
+    prefetch(titleQuery(params.media, Number(params.id)))
   },
   component: () => {
     const params = Route.useParams()

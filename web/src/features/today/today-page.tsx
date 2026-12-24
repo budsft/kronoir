@@ -10,20 +10,20 @@ import { PhoneTools, visibleShelves } from '~/components/shell/rail'
 import { buttonVariants } from '~/components/ui/button'
 import { cardLabel, OnAir } from '~/features/progress/cards'
 import { openPeek } from '~/features/title/peek-state'
-import { ahead, daysBetween, formatDate, formatTime, localDate, today } from '~/lib/dates'
+import { today } from '~/lib/clock'
+import { ahead, daysBetween, formatDate, formatTime, localDate } from '~/lib/dates'
 import { allMedia, mediaIcon, mediaLabel } from '~/lib/media'
 
 export function TodayPage() {
-  const date = today()
   return (
     <Page class="pt-10 sm:pt-14">
       <header class="pb-10 sm:pb-14">
         <div class="flex items-center justify-between">
-          <p class="text-lg text-muted">{formatDate(date, 'weekday')}</p>
+          <p class="text-lg text-muted">{formatDate(today(), 'weekday')}</p>
           <PhoneTools />
         </div>
         <h1 class="display mt-1 text-[clamp(3.75rem,13vw,11.5rem)] leading-[0.86]">
-          {formatDate(date, 'month')} <span class="figures text-now">{Number(date.slice(8))}</span>
+          {formatDate(today(), 'month')} <span class="figures text-now">{Number(today().slice(8))}</span>
         </h1>
       </header>
       <Async problem="Your overview could not be loaded" fallback={<TodaySkeleton />}>
@@ -231,8 +231,8 @@ function FirstSteps() {
     <div class="border-t py-12">
       <h2 class="display text-4xl">Start with a timeline</h2>
       <p class="mt-4 max-w-prose text-muted">
-        Pick what you follow. Its timeline shows everything that comes out, day by day. Watch what interests you,
-        skip the rest, and your own story builds up from there.
+        Pick what you follow. Its timeline shows everything that comes out, day by day. Watch what interests
+        you, skip the rest, and your own story builds up from there.
       </p>
       <div class="mt-8 flex flex-wrap gap-3">
         <For each={allMedia}>{(media) => <TimelineButton media={media} />}</For>

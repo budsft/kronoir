@@ -3,11 +3,18 @@ import { ApiError, get } from './client'
 import type {
   AchievementPage,
   AddedPeriod,
+  ApiToken,
+  Device,
   GameActivity,
+  JobId,
+  JobList,
+  JobRun,
   JourneyItem,
+  LocaleOptions,
   Media,
   Overview,
   ProgressPage,
+  SearchResults,
   Tab,
   TimelinePage,
   TimelineYear,
@@ -15,6 +22,12 @@ import type {
 } from './types'
 
 const MINUTE = 60_000
+
+/**
+ * An event says when something has been read. One can be missed, though, such
+ * as while a page is still connecting, so it also asks from time to time.
+ */
+const STILL_READING = 3000
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,6 +63,7 @@ export const timelineQuery = (media: Media, year: number, period: number) =>
   queryOptions({
     queryKey: ['timeline', media, year, period],
     queryFn: ({ signal }) => get<TimelinePage>(`/timeline/${media}/${year}/${period}`, signal),
+    refetchInterval: ({ state }) => state.data?.syncing === true && STILL_READING,
   })
 
 export const timelineYearQuery = (media: Media, year: number) =>
@@ -68,6 +82,57 @@ export const titleQuery = (media: Media, id: number) =>
   queryOptions({
     queryKey: ['title', media, id],
     queryFn: ({ signal }) => get<TitlePage>(`/titles/${media}/${id}`, signal),
+    refetchInterval: ({ state }) => state.data?.refreshing === true && STILL_READING,
+  })
+
+/** Titles that are stored already, by name. */
+export const knownTitlesQuery = (text: string) =>
+  queryOptions({
+    queryKey: ['search', 'known', text],
+    queryFn: ({ signal }) => get<SearchResults>(`/search?q=${encodeURIComponent(text)}`, signal),
+    staleTime: 0,
+  })
+
+/** Titles at a shelf's provider, by name. */
+export const searchQuery = (media: Media, text: string) =>
+  queryOptions({
+    queryKey: ['search', media, text],
+    queryFn: ({ signal }) => get<SearchResults>(`/search/${media}?q=${encodeURIComponent(text)}`, signal),
+  })
+
+export const jobsQuery = () =>
+  queryOptions({
+    queryKey: ['jobs'],
+    queryFn: ({ signal }) => get<JobList>('/jobs', signal),
+    staleTime: 0,
+  })
+
+export const jobRunsQuery = (job: JobId) =>
+  queryOptions({
+    queryKey: ['jobs', job],
+    queryFn: ({ signal }) => get<JobRun[]>(`/jobs/${job}/runs`, signal),
+    staleTime: 0,
+  })
+
+export const devicesQuery = () =>
+  queryOptions({
+    queryKey: ['devices'],
+    queryFn: ({ signal }) => get<Device[]>('/account/devices', signal),
+    staleTime: 0,
+  })
+
+export const tokensQuery = () =>
+  queryOptions({
+    queryKey: ['tokens'],
+    queryFn: ({ signal }) => get<ApiToken[]>('/account/tokens', signal),
+    staleTime: 0,
+  })
+
+export const localesQuery = () =>
+  queryOptions({
+    queryKey: ['locales'],
+    queryFn: ({ signal }) => get<LocaleOptions>('/locales', signal),
+    staleTime: Number.POSITIVE_INFINITY,
   })
 
 export const activityQuery = (appId: number) =>

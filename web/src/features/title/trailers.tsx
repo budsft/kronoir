@@ -1,5 +1,11 @@
 import { createSignal, For, Show } from 'solid-js'
 import type { Trailer } from '~/api/types'
+import { copy } from '~/lib/copy'
+
+const address = (trailer: Trailer) =>
+  `https://www.youtube.com/watch?v=${encodeURIComponent(trailer.youtubeId)}`
+
+const link = 'underline decoration-line-strong underline-offset-4 hover:text-foreground'
 
 /** Loads YouTube's player only when a trailer is started. */
 export function Trailers(props: { trailers: readonly Trailer[] }) {
@@ -42,14 +48,19 @@ export function Trailers(props: { trailers: readonly Trailer[] }) {
             </div>
             <p class="mt-2.5 flex items-baseline justify-between gap-4 text-sm">
               <span class="min-w-0 truncate">{trailer().title}</span>
-              <a
-                href={`https://www.youtube.com/watch?v=${encodeURIComponent(trailer().youtubeId)}`}
-                target="_blank"
-                rel="noreferrer"
-                class="shrink-0 text-muted underline decoration-line-strong underline-offset-4 hover:text-foreground"
-              >
-                YouTube
-              </a>
+              <span class="flex shrink-0 gap-4 text-muted">
+                <a href={address(trailer())} target="_blank" rel="noreferrer" class={link}>
+                  YouTube
+                </a>
+                <button
+                  type="button"
+                  class={link}
+                  aria-label={`Copy the link to ${trailer().title}`}
+                  onClick={() => void copy(address(trailer()))}
+                >
+                  Copy link
+                </button>
+              </span>
             </p>
           </li>
         )}

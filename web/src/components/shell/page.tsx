@@ -8,7 +8,11 @@ import { cn } from '~/lib/cn'
 export const gutter = 'px-5 sm:px-8 lg:px-12 xl:px-16'
 
 export function Page(props: { class?: string; children: JSX.Element }) {
-  return <div class={cn(gutter, 'mx-auto w-full max-w-[108rem] pb-28 md:pb-20', props.class)}>{props.children}</div>
+  return (
+    <div class={cn(gutter, 'mx-auto w-full max-w-[108rem] pb-28 md:pb-20', props.class)}>
+      {props.children}
+    </div>
+  )
 }
 
 export function Problem(props: { title: string; message: string; onRetry?: () => void }) {

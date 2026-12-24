@@ -11,7 +11,14 @@ describe('dates', () => {
 
   test('relative wording', () => {
     expect([0, 1, 5, 45, 46, 364, 365, 800].map(ago)).toEqual([
-      'today', 'yesterday', '5 days ago', '45 days ago', '1 month ago', '12 months ago', '1 year ago', '2 years ago',
+      'today',
+      'yesterday',
+      '5 days ago',
+      '45 days ago',
+      '1 month ago',
+      '12 months ago',
+      '1 year ago',
+      '2 years ago',
     ])
     expect([0, 1, 60, 90].map(ahead)).toEqual(['today', 'tomorrow', 'in 60 days', 'in 3 months'])
   })
@@ -22,8 +29,12 @@ describe('periods', () => {
     expect(parsePeriod('anime', '2026', 'fall')).toEqual({ year: 2026, period: 4 })
     expect(parsePeriod('movie', '2026', '10')).toEqual({ year: 2026, period: 10 })
     for (const [media, year, slug] of [
-      ['anime', '2026', '10'], ['movie', '2026', 'fall'], ['movie', '2026', '13'],
-      ['tv', '1960', '1'], ['tv', 'soon', '1'], ['tv', '2026', '1.5'],
+      ['anime', '2026', '10'],
+      ['movie', '2026', 'fall'],
+      ['movie', '2026', '13'],
+      ['tv', '1960', '1'],
+      ['tv', 'soon', '1'],
+      ['tv', '2026', '1.5'],
     ] as const) {
       expect(parsePeriod(media, year, slug)).toBeNull()
     }

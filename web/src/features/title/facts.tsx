@@ -14,7 +14,9 @@ const money = new Intl.NumberFormat(undefined, {
 })
 
 const runtime = (minutes: number) =>
-  minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60 ? `${minutes % 60} min` : ''}`.trim()
+  minutes < 60
+    ? `${minutes} min`
+    : `${Math.floor(minutes / 60)} h ${minutes % 60 ? `${minutes % 60} min` : ''}`.trim()
 
 const countries = new Intl.DisplayNames(undefined, { type: 'region' })
 
@@ -56,7 +58,10 @@ export function factsOf(page: TitlePage): Fact[] {
   add('Source', detail.source)
   add('Seasons', detail.seasonCount)
   if (card.episodes !== null && card.media !== 'movie') add('Episodes', card.episodes)
-  add(card.media === 'movie' ? 'Runtime' : 'Episode length', detail.runtimeMinutes ? runtime(detail.runtimeMinutes) : null)
+  add(
+    card.media === 'movie' ? 'Runtime' : 'Episode length',
+    detail.runtimeMinutes ? runtime(detail.runtimeMinutes) : null,
+  )
   add('Broadcast', detail.broadcast)
   add('Rated', card.audience ?? detail.certification)
   add('Collection', detail.collection)
@@ -100,7 +105,11 @@ export function Tags(props: { tags: readonly string[]; class?: string }) {
 
 export function Section(props: { id: string; title: string; class?: string; children: JSX.Element }) {
   return (
-    <section id={props.id} class={['scroll-mt-10 border-t pt-7', props.class]} aria-labelledby={`${props.id}-title`}>
+    <section
+      id={props.id}
+      class={['scroll-mt-10 border-t pt-7', props.class]}
+      aria-labelledby={`${props.id}-title`}
+    >
       <h2 id={`${props.id}-title`} class="display text-3xl">
         {props.title}
       </h2>

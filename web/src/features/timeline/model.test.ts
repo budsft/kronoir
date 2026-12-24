@@ -3,23 +3,59 @@ import type { Settings, Status, TimelinePage, TitleCard } from '~/api/types'
 import { cardCredit, groupDays, isComplete, nearestDay } from './model'
 
 const timeline: Settings['timeline'] = {
-  showSkipped: true, showDropped: true, steamMinimumEnabled: false, steamMinimum: 100,
-  showKids: false, showAdult: false, showKorean: false, showChinese: false,
+  showSkipped: true,
+  showDropped: true,
+  steamMinimumEnabled: false,
+  steamMinimum: 100,
+  showKids: false,
+  showAdult: false,
+  showKorean: false,
+  showChinese: false,
 }
 
 const card = (id: number, date: string, status: Status, extra: Partial<TitleCard> = {}): TitleCard => ({
-  media: 'game', id, title: `Title ${id}`, originalTitle: null, imageUrl: null, sourceUrl: null,
-  format: null, category: 'steam', releasedOn: date, seasonNumber: null, endedOn: null,
-  airingStatus: null, episodes: null, score: null, votes: null, synopsis: null, genres: [], themes: [],
-  demographics: [], audience: null, origin: null, credits: [], platforms: [], steam: null,
-  activity: null, tint: null, status, ...extra,
+  media: 'game',
+  id,
+  title: `Title ${id}`,
+  originalTitle: null,
+  imageUrl: null,
+  sourceUrl: null,
+  format: null,
+  category: 'steam',
+  releasedOn: date,
+  seasonNumber: null,
+  endedOn: null,
+  airingStatus: null,
+  episodes: null,
+  score: null,
+  votes: null,
+  synopsis: null,
+  genres: [],
+  themes: [],
+  demographics: [],
+  audience: null,
+  origin: null,
+  credits: [],
+  platforms: [],
+  steam: null,
+  activity: null,
+  tint: null,
+  status,
+  ...extra,
 })
 
 const steam = (total: number) => ({ appId: 1, total, percent: 80, score: 8, label: 'Very Positive' })
 
 const page = (items: TitleCard[]): TimelinePage => ({
-  media: 'game', year: 2026, period: 10, startsOn: '2026-10-01', endsOn: '2026-11-01',
-  syncedAt: 1, syncing: false, error: null, items,
+  media: 'game',
+  year: 2026,
+  period: 10,
+  startsOn: '2026-10-01',
+  endsOn: '2026-11-01',
+  syncedAt: 1,
+  syncing: false,
+  error: null,
+  items,
 })
 
 describe('groupDays', () => {
@@ -55,7 +91,11 @@ describe('groupDays', () => {
 })
 
 test('nearestDay glides forward, then back', () => {
-  const days = groupDays(page([card(1, '2026-10-05', 'planned'), card(2, '2026-10-20', 'planned')]), 'all', timeline)
+  const days = groupDays(
+    page([card(1, '2026-10-05', 'planned'), card(2, '2026-10-20', 'planned')]),
+    'all',
+    timeline,
+  )
   expect(nearestDay(days, '2026-10-01')?.date).toBe('2026-10-05')
   expect(nearestDay(days, '2026-10-06')?.date).toBe('2026-10-20')
   expect(nearestDay(days, '2026-10-31')?.date).toBe('2026-10-20')
@@ -63,9 +103,13 @@ test('nearestDay glides forward, then back', () => {
 })
 
 test('cardCredit names the makers', () => {
-  expect(cardCredit(card(1, '2026-10-02', 'planned', { steam: steam(5) }))).toBe('Very Positive')
+  expect(cardCredit(card(1, '2026-10-02', 'planned', { steam: steam(5_200) }))).toBe('80% positive · 5.2K')
+  const few = { ...steam(1), score: 0, label: '1 user reviews' }
+  expect(cardCredit(card(1, '2026-10-02', 'planned', { steam: few }))).toBe('1 review')
   const show = { media: 'tv', credits: ['Northlight'], seasonNumber: 3 } as const
-  expect(cardCredit(card(1, '2026-10-02', 'planned', { ...show, credits: ['Northlight'] }))).toBe('Season 3 · Northlight')
+  expect(cardCredit(card(1, '2026-10-02', 'planned', { ...show, credits: ['Northlight'] }))).toBe(
+    'Season 3 · Northlight',
+  )
   const anime = { media: 'anime', credits: [], episodes: 12 } as const
   expect(cardCredit(card(1, '2026-10-02', 'planned', { ...anime, credits: [] }))).toBe('12 episodes')
 })

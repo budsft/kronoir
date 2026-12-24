@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Show } from 'solid-js'
-import type { ProgressItem } from '~/api/types'
+import type { GlassSettings, ProgressItem } from '~/api/types'
 import { openPeek } from '~/features/title/peek-state'
 import { cardLabel, OnAir, TimelineLink } from './cards'
 import { playtime } from './labels'
@@ -8,9 +8,13 @@ import { followPointer, straighten } from './pointer'
 import { treatmentOf } from './treatment'
 
 /** The cover cast in a block of glass, which turns to face the pointer. */
-export function GlassCard(props: { item: ProgressItem }) {
+export function GlassCard(props: {
+  item: ProgressItem
+  /** Shown instead of the shelf's own look, for previews. */
+  look?: GlassSettings
+}) {
   const [failed, setFailed] = createSignal<string | null>(null)
-  const glass = () => glassOf(props.item.media)
+  const glass = () => props.look ?? glassOf(props.item.media)
   const image = () => (props.item.imageUrl === failed() ? null : props.item.imageUrl)
   const treatment = createMemo(() => treatmentOf(glass(), props.item.media, props.item.id))
   const Art = (art: { class: string; watch?: boolean }) => (
@@ -33,7 +37,9 @@ export function GlassCard(props: { item: ProgressItem }) {
       data-treatment={treatment()}
       data-light={glass().highlight ? glass().highlightColor : undefined}
       style={{ '--tint': props.item.tint ?? 'oklch(0.6 0 0)' }}
-      onPointerMove={(event) => followPointer(event, event.currentTarget.getBoundingClientRect(), event.currentTarget)}
+      onPointerMove={(event) =>
+        followPointer(event, event.currentTarget.getBoundingClientRect(), event.currentTarget)
+      }
       onPointerLeave={(event) => straighten(event.currentTarget)}
     >
       <span class="glass-ground" aria-hidden="true" />
@@ -65,7 +71,11 @@ export function GlassCard(props: { item: ProgressItem }) {
               <OnAir item={props.item} class="shrink-0" />
               <span class="truncate">{cardLabel(props.item)}</span>
               <Show when={props.item.activity}>
-                {(activity) => <span class="figures ml-auto shrink-0">{playtime(activity().playtimeSeconds)}</span>}
+                {(activity) => (
+                  <span class="figures ml-auto shrink-0 pointer-coarse:mr-9">
+                    {playtime(activity().playtimeSeconds)}
+                  </span>
+                )}
               </Show>
             </p>
           </div>
@@ -77,7 +87,10 @@ export function GlassCard(props: { item: ProgressItem }) {
         aria-label={`${props.item.title}, ${cardLabel(props.item)}`}
         onClick={() => openPeek(props.item)}
       />
-      <TimelineLink item={props.item} class="absolute bottom-10 right-10 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100" />
+      <TimelineLink
+        item={props.item}
+        class="absolute bottom-10 right-10 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+      />
     </article>
   )
 }

@@ -13,6 +13,7 @@ use crate::{
     domain::media::{Media, Status},
     error::{Error, Result},
     providers::{Lane, tmdb::LocaleOptions},
+    search,
     state::AppState,
     titles::{self, TitleCard},
 };
@@ -30,17 +31,32 @@ pub struct SearchResults {
     items: Vec<TitleCard>,
 }
 
+fn checked(query: &str) -> Result<&str> {
+    let text = query.trim();
+    if (2..=MAX_QUERY).contains(&text.chars().count()) {
+        Ok(text)
+    } else {
+        Err(Error::bad_request("invalid_query", "a search needs 2 to 100 characters"))
+    }
+}
+
+/// Titles that are stored already, on every shelf.
+pub async fn known(
+    State(app): State<AppState>,
+    _owner: Owner,
+    Query(query): Query<SearchQuery>,
+) -> Result<Json<SearchResults>> {
+    Ok(Json(SearchResults { items: search::known(&app.db, checked(&query.q)?).await? }))
+}
+
 /// Titles by name, in the provider's order of relevance.
-pub async fn search(
+pub async fn at_provider(
     State(app): State<AppState>,
     _owner: Owner,
     Path(media): Path<Media>,
     Query(query): Query<SearchQuery>,
 ) -> Result<Json<SearchResults>> {
-    let text = query.q.trim();
-    if text.chars().count() < 2 || text.chars().count() > MAX_QUERY {
-        return Err(Error::bad_request("invalid_query", "a search needs 2 to 100 characters"));
-    }
+    let text = checked(&query.q)?;
     let ids = app.sync.search(media, text).await?;
     let statuses = titles::statuses(&app.db, media, &ids).await?;
     let mut items = Vec::with_capacity(ids.len());

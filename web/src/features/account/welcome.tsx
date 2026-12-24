@@ -28,9 +28,7 @@ export function Welcome(props: { firstRun: boolean }) {
       <div class="flex flex-col justify-center px-6 py-12 sm:px-14 lg:border-l">
         <div class="mx-auto w-full max-w-sm">
           <Logo class="size-10 lg:hidden" />
-          <h1 class="display mt-8 text-5xl lg:mt-0">
-            {props.firstRun ? 'Set up Kronoir' : 'Welcome back'}
-          </h1>
+          <h1 class="display mt-8 text-5xl lg:mt-0">{props.firstRun ? 'Set up Kronoir' : 'Welcome back'}</h1>
           <p class="mt-4 text-muted">
             {props.firstRun
               ? 'Create the one account this Kronoir will have. The setup code is in the server log, so only someone with access to the server can do this.'
@@ -98,7 +96,10 @@ function Dial() {
   const turn = ((now.getHours() * 60 + now.getMinutes()) / 1440) * 360
   return (
     <div class="relative hidden overflow-hidden lg:block" aria-hidden="true">
-      <svg viewBox="0 0 800 800" class="absolute left-1/2 top-1/2 size-[min(86vh,52vw)] -translate-x-1/2 -translate-y-1/2">
+      <svg
+        viewBox="0 0 800 800"
+        class="absolute left-1/2 top-1/2 size-[min(86vh,52vw)] -translate-x-1/2 -translate-y-1/2"
+      >
         {Array.from({ length: 96 }, (_, index) => (
           <line
             x1="400"
@@ -111,7 +112,15 @@ function Dial() {
             transform={`rotate(${index * 3.75} 400 400)`}
           />
         ))}
-        <line x1="400" x2="400" y1="400" y2="110" stroke="var(--now)" stroke-width="3" transform={`rotate(${turn} 400 400)`} />
+        <line
+          x1="400"
+          x2="400"
+          y1="400"
+          y2="110"
+          stroke="var(--now)"
+          stroke-width="3"
+          transform={`rotate(${turn} 400 400)`}
+        />
         <circle cx="400" cy="400" r="9" fill="currentColor" />
         <text x="400" y="560" text-anchor="middle" fill="currentColor" class="display" font-size="64">
           Kronoir

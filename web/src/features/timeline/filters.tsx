@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js'
-import type { Media } from '~/api/types'
+import type { Category, Media } from '~/api/types'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
@@ -11,6 +11,8 @@ import type { CategoryFilter } from './model'
 export function CategoryTabs(props: {
   media: Media
   value: CategoryFilter
+  /** Categories in which everything is settled. */
+  complete: ReadonlySet<Category>
   onChange: (value: CategoryFilter) => void
 }) {
   const options = createMemo((): CategoryFilter[] => {
@@ -28,6 +30,13 @@ export function CategoryTabs(props: {
             onClick={() => props.onChange(option)}
           >
             {option === 'all' ? 'All' : categoryLabel[option]}
+            <Show when={option !== 'all' && props.complete.has(option)}>
+              <i
+                class="icon-[lucide--check] ml-1 inline-block size-3.5 align-[-0.125em]"
+                aria-hidden="true"
+              />
+              <span class="sr-only">, complete</span>
+            </Show>
           </button>
         )}
       </For>

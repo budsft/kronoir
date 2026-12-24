@@ -12,7 +12,7 @@ use tokio::{sync::Mutex, time::Instant};
 
 use super::{
     gate::{Lane, Limits},
-    transport::{ProviderError, Transport, lenient_list, or_default, text},
+    transport::{ProviderError, Transport, lenient_list, or_default, text, web_address},
 };
 use crate::{
     catalog::GAMES_PER_DAY,
@@ -24,6 +24,8 @@ use crate::{
 
 const MISSING_KEYS: &str = "Games need IGDB_CLIENT_ID and IGDB_CLIENT_SECRET on the server";
 /// IGDB's maximum per request.
+/// Games to ask the details of at once.
+pub const BATCH: usize = 100;
 const PAGE_SIZE: usize = 500;
 /// Most queries in one multi-query.
 const QUERIES: usize = 10;
@@ -561,7 +563,7 @@ impl Game {
         let steam = self.steam_app_ids();
         let mut title = Title::new(Media::Game, self.id, name, store);
         title.image_url = self.cover.as_ref().map(|cover| image(cover, "cover_big_2x"));
-        title.source_url = text(self.url.clone())
+        title.source_url = web_address(self.url.clone())
             .or_else(|| self.slug.as_ref().map(|slug| format!("https://www.igdb.com/games/{slug}")));
         title.format = self.game_type.as_ref().map(|kind| kind.name.clone());
         title.released_on = self.first_release_date.and_then(date_from_seconds);

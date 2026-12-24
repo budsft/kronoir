@@ -29,8 +29,6 @@ export function localDate(instant: number) {
   return toDate(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
 }
 
-export const today = () => localDate(Date.now())
-
 export const addDays = (date: string, days: number) => toDate(dateValue(date) + days * DAY)
 
 /** Whole days from one calendar date to another. */
@@ -43,8 +41,7 @@ export const formatDate = (date: string, style: keyof typeof formats = 'full') =
 export const formatInstant = (instant: number, style: keyof typeof formats = 'full') =>
   formatDate(localDate(instant), style)
 
-export const formatTime = (instant: number) =>
-  format({ hour: 'numeric', minute: '2-digit' }).format(instant)
+export const formatTime = (instant: number) => format({ hour: 'numeric', minute: '2-digit' }).format(instant)
 
 export const monthName = (month: number) => formats.month.format(Date.UTC(2026, month - 1, 1))
 export const monthShort = (month: number) => formats.monthShort.format(Date.UTC(2026, month - 1, 1))
@@ -66,4 +63,13 @@ export function ahead(days: number) {
   if (days === 1) return 'tomorrow'
   if (days <= 60) return `in ${plural(days, 'day')}`
   return `in ${plural(Math.round(days / 30), 'month')}`
+}
+
+/** How long ago an instant was: "just now", "5 minutes ago", "yesterday". */
+export function since(instant: number, now: number) {
+  const minutes = Math.max(0, Math.floor((now - instant) / 60_000))
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`
+  const hours = Math.floor(minutes / 60)
+  return hours < 12 ? `${plural(hours, 'hour')} ago` : ago(daysBetween(localDate(instant), localDate(now)))
 }

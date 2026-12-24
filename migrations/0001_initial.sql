@@ -135,6 +135,8 @@ CREATE TABLE window_titles (
     PRIMARY KEY (window_id, external_id)
 ) STRICT, WITHOUT ROWID;
 
+CREATE INDEX window_titles_title ON window_titles(external_id);
+
 CREATE TABLE steam_reviews (
     steam_app_id INTEGER PRIMARY KEY,
     total INTEGER NOT NULL,

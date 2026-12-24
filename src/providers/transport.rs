@@ -226,6 +226,11 @@ pub fn text(value: Option<String>) -> Option<String> {
     }
 }
 
+/// An address that is safe to link to.
+pub fn web_address(value: Option<String>) -> Option<String> {
+    text(value).filter(|address| address.starts_with("https://"))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

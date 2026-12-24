@@ -1,12 +1,12 @@
-import { createEffect, createMemo, createSignal, createUniqueId, onCleanup, Show } from 'solid-js'
-import type { ProgressItem } from '~/api/types'
+import { createEffect, createSignal, createUniqueId, onCleanup, Show } from 'solid-js'
+import type { BoxSettings, ProgressItem } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { StatusMark } from '~/components/status-mark'
 import { openPeek, peeked } from '~/features/title/peek-state'
+import { now } from '~/lib/clock'
 import { settings } from '~/lib/session'
 import { OnAir, TimelineLink } from './cards'
 import { playtime, progressLabel } from './labels'
-import { boxesOf } from './looks'
 import { followPointer, lean, straighten } from './pointer'
 
 /** `ajar` slides the box out a little and lifts its lid. */
@@ -21,13 +21,13 @@ const OPENS_AT = 0.85
  * An archive box with the title on its label. Opening it brings out the case;
  * pressing the case opens the title.
  */
-export function BoxCard(props: { item: ProgressItem }) {
+export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
   let card!: HTMLElement
   let opener!: HTMLButtonElement
   let caseButton!: HTMLButtonElement
   const caseId = createUniqueId()
-  const look = createMemo(() => boxesOf(props.item.media))
-  const label = () => progressLabel(props.item, settings().shelves[props.item.media].progress.boxDates[props.item.group])
+  const label = () =>
+    progressLabel(props.item, settings().shelves[props.item.media].progress.boxDates[props.item.group], now())
   const [state, setState] = createSignal<State>('closed')
 
   const putAway = () => {
@@ -69,7 +69,7 @@ export function BoxCard(props: { item: ProgressItem }) {
   }
   const startPull = (event: ButtonEvent) => {
     pulled = false
-    if (look().opening !== 'drag' || state() === 'open' || event.button !== 0) return
+    if (props.look.opening !== 'drag' || state() === 'open' || event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     // Both ends of the slide are measured before anything is painted.
     card.style.transition = 'none'
@@ -107,7 +107,7 @@ export function BoxCard(props: { item: ProgressItem }) {
   let resting: DOMRect | undefined
   const startTurn = (event: ButtonEvent) => {
     turned = false
-    if (!look().draggable || event.button !== 0) return
+    if (!props.look.draggable || event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     const { width, height } = event.currentTarget.getBoundingClientRect()
     turn = { id: event.pointerId, x: event.clientX, y: event.clientY, width, height }
@@ -117,7 +117,7 @@ export function BoxCard(props: { item: ProgressItem }) {
       const [x, y] = [event.clientX - turn.x, event.clientY - turn.y]
       if (Math.hypot(x, y) >= 6) turned = true
       lean(card, (x / turn.width) * 1.6, (y / turn.height) * 1.6)
-    } else if (!look().draggable) {
+    } else if (!props.look.draggable) {
       // The case moves under the pointer, so its resting place is the measure.
       resting ??= event.currentTarget.getBoundingClientRect()
       followPointer(event, resting, card)
@@ -139,14 +139,19 @@ export function BoxCard(props: { item: ProgressItem }) {
       ref={(element) => (card = element)}
       class="box"
       data-state={state()}
-      data-opening={look().opening}
+      data-opening={props.look.opening}
       style={{ '--tint': props.item.tint ?? 'oklch(0.6 0.02 60)' }}
       onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse' && look().opening === 'hover' && state() === 'closed') setState('ajar')
+        if (event.pointerType === 'mouse' && props.look.opening === 'hover' && state() === 'closed')
+          setState('ajar')
       }}
       onPointerLeave={() => state() === 'ajar' && setState('closed')}
       onFocusIn={(event) => {
-        if (look().opening === 'hover' && state() === 'closed' && event.target.matches(':focus-visible')) {
+        if (
+          props.look.opening === 'hover' &&
+          state() === 'closed' &&
+          event.target.matches(':focus-visible')
+        ) {
           setState('ajar')
         }
       }}
@@ -194,7 +199,7 @@ export function BoxCard(props: { item: ProgressItem }) {
                 <button
                   ref={(element) => (caseButton = element)}
                   type="button"
-                  class={['box-case-open', { 'cursor-grab active:cursor-grabbing': look().draggable }]}
+                  class={['box-case-open', { 'cursor-grab active:cursor-grabbing': props.look.draggable }]}
                   aria-label={`Open ${props.item.title}`}
                   onPointerDown={startTurn}
                   onPointerMove={moveTurn}
@@ -241,7 +246,7 @@ export function BoxCard(props: { item: ProgressItem }) {
             onClick={(event) => {
               const byKeyboard = event.detail === 0
               // A box that opens by dragging ignores a plain press.
-              const needsDrag = look().opening === 'drag' && state() !== 'open' && !byKeyboard
+              const needsDrag = props.look.opening === 'drag' && state() !== 'open' && !byKeyboard
               if (!pulled && !needsDrag) toggle(byKeyboard)
               pulled = false
             }}

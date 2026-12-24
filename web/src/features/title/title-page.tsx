@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/solid-query'
 import { Link, useCanGoBack, useRouter } from '@tanstack/solid-router'
-import { createEffect, createMemo, For, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { titleQuery } from '~/api/queries'
 import type { Media, TitlePage as TitleData } from '~/api/types'
-import { Cover } from '~/components/cover'
 import { Async, Page, Skeleton } from '~/components/shell/page'
 import { StatusActions, StatusLine } from '~/components/status-actions'
 import { Tinted } from '~/components/tinted'
@@ -15,6 +14,8 @@ import { mediaLabel } from '~/lib/media'
 import { periodOf, periodSlug } from '~/lib/periods'
 import { Audience } from './audience'
 import { Facts, factsOf, Section, Tags } from './facts'
+import { Links } from './links'
+import { PackingCover } from './packing-cover'
 import { Ratings } from './ratings'
 import { Review } from './review'
 import { SteamReviews } from './steam-reviews'
@@ -51,8 +52,11 @@ function Body(props: { page: TitleData }) {
   const detail = () => props.page.detail
   const facts = createMemo(() => factsOf(props.page))
   const line = createMemo(() =>
-    [mediaLabel[card().media], card().releasedOn?.slice(0, 4), card().credits.slice(0, 2).join(', ')].filter(Boolean),
+    [mediaLabel[card().media], card().releasedOn?.slice(0, 4), card().credits.slice(0, 2).join(', ')].filter(
+      Boolean,
+    ),
   )
+  const [packing, setPacking] = createSignal(false)
   createEffect(
     () => card().title,
     (title) => {
@@ -77,7 +81,7 @@ function Body(props: { page: TitleData }) {
                     year: date().slice(0, 4),
                     period: periodSlug(card().media, periodOf(card().media, date()).period),
                   }}
-                  search={{ date: date() }}
+                  search={{ date: date(), title: card().id }}
                   class="ml-auto inline-flex items-center gap-2 text-sm underline decoration-line-strong underline-offset-4 hover:decoration-foreground"
                 >
                   <i class="icon-[lucide--calendar-days] size-4" aria-hidden="true" />
@@ -87,12 +91,11 @@ function Body(props: { page: TitleData }) {
             </Show>
           </div>
           <div class="mt-6 grid items-end gap-x-12 gap-y-7 sm:grid-cols-[13rem_1fr] lg:grid-cols-[19rem_1fr]">
-            <Cover
-              src={card().imageUrl}
-              title={card().title}
-              tint={card().tint}
-              eager
-              class="w-44 shadow-float sm:w-full"
+            <PackingCover
+              card={card()}
+              packing={packing()}
+              onPacked={() => setPacking(false)}
+              class="w-44 sm:w-full"
             />
             <div class="min-w-0">
               <p class="text-sm">{line().join(' · ')}</p>
@@ -112,7 +115,11 @@ function Body(props: { page: TitleData }) {
                 entry={props.page.entry}
                 class="mt-7 font-medium"
               />
-              <StatusActions item={card()} class="mt-3" />
+              <StatusActions
+                item={card()}
+                onChanged={(status) => setPacking(status === 'stashed')}
+                class="mt-3"
+              />
             </div>
           </div>
         </Page>
@@ -177,6 +184,7 @@ function Body(props: { page: TitleData }) {
         <aside class="min-w-0">
           <Section id="facts" title="Facts">
             <Facts facts={facts()} class="-mt-2" />
+            <Links page={props.page} class="mt-5" />
             <Show when={detail()?.seasons.length ? detail()?.seasons : null}>
               {(seasons) => (
                 <>
@@ -204,7 +212,11 @@ function Body(props: { page: TitleData }) {
 function TitleSkeleton() {
   return (
     <Page class="pt-16">
-      <div role="status" aria-label="Loading the title" class="grid items-end gap-12 sm:grid-cols-[13rem_1fr] lg:grid-cols-[19rem_1fr]">
+      <div
+        role="status"
+        aria-label="Loading the title"
+        class="grid items-end gap-12 sm:grid-cols-[13rem_1fr] lg:grid-cols-[19rem_1fr]"
+      >
         <Skeleton class="aspect-[2/3] w-44 sm:w-full" />
         <div>
           <Skeleton class="h-24 w-3/4" />

@@ -13,7 +13,7 @@ use crate::{
     domain::media::{Media, Period},
     error::{Error, Result},
     events::Event,
-    providers::{Lane, tenrai},
+    providers::{Lane, igdb, tenrai},
 };
 
 /// Backups kept, one a day.
@@ -102,34 +102,8 @@ impl Jobs {
         })
     }
 
-    /// Unfinished titles of a shelf that were not refreshed since `active`,
-    /// or, once nothing about them moves any more, since `settled`.
-    async fn followed(
-        &self,
-        media: Media,
-        moving: &str,
-        active: i64,
-        settled: i64,
-    ) -> Result<Vec<(i64, String)>> {
-        let query = format!(
-            "SELECT t.external_id, t.title FROM library l
-               JOIN titles t ON t.media = l.media AND t.external_id = l.external_id
-              WHERE l.media = ?1 AND l.status IN ('planned', 'watching', 'stashed')
-                AND t.refreshed_at < IIF({moving}, ?2, ?3)
-              ORDER BY t.refreshed_at"
-        );
-        let now = now_ms();
-        Ok(sqlx::query_as(sqlx::AssertSqlSafe(query))
-            .bind(media)
-            .bind(now - active)
-            .bind(now - settled)
-            .fetch_all(&self.db.read)
-            .await?)
-    }
-
     async fn refresh_anime(&self, run: &Run) -> Result<String> {
-        let moving = "COALESCE(t.airing_status, '') NOT LIKE '%finished%'";
-        let due = self.followed(Media::Anime, moving, 2 * HOUR, 7 * DAY).await?;
+        let due = self.sync.followed(Media::Anime).await?;
         run.expect(due.len());
         for batch in due.chunks(tenrai::BATCH) {
             let ids: Vec<i64> = batch.iter().map(|(id, _)| *id).collect();
@@ -145,12 +119,7 @@ impl Jobs {
     }
 
     async fn refresh_one_by_one(&self, run: &Run, media: Media) -> Result<String> {
-        let moving = if media == Media::Tv {
-            "COALESCE(t.airing_status, '') NOT IN ('Ended', 'Canceled')"
-        } else {
-            "COALESCE(t.released_on, '9999') > date('now', '-1 year')"
-        };
-        let due = self.followed(media, moving, 20 * HOUR, 30 * DAY).await?;
+        let due = self.sync.followed(media).await?;
         run.expect(due.len());
         let sync = &self.sync;
         stream::iter(&due)
@@ -168,10 +137,9 @@ impl Jobs {
     }
 
     async fn refresh_games(&self, run: &Run) -> Result<String> {
-        let moving = "COALESCE(t.released_on, '9999') > date('now', '-1 year')";
-        let due = self.followed(Media::Game, moving, 20 * HOUR, 30 * DAY).await?;
+        let due = self.sync.followed(Media::Game).await?;
         run.expect(due.len());
-        for batch in due.chunks(100) {
+        for batch in due.chunks(igdb::BATCH) {
             let ids: Vec<i64> = batch.iter().map(|(id, _)| *id).collect();
             match self.sync.refresh_games(Lane::Job, &ids).await {
                 Ok(changed) => {

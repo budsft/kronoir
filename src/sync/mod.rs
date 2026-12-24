@@ -4,6 +4,7 @@
 //! a refresh runs in the background, and an event tells the browser when it is
 //! done. The jobs use the same functions, in the slower lane.
 
+mod followed;
 mod tints;
 mod titles;
 mod windows;
@@ -38,6 +39,8 @@ const RETRY_AFTER: Duration = Duration::from_secs(90);
 enum Target {
     Window(Part),
     Title(Media, i64),
+    /// Followed titles of a shelf, for the pages that list them.
+    Followed(Media),
 }
 
 #[derive(Default)]

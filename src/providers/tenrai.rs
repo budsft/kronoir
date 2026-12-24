@@ -7,7 +7,7 @@ use serde::Deserialize;
 use super::{
     gate::{Lane, Limits},
     origin,
-    transport::{ProviderError, Transport, lenient_list, or_default, text},
+    transport::{ProviderError, Transport, lenient_list, or_default, text, web_address},
 };
 use crate::{
     clock::iso_date,
@@ -297,7 +297,7 @@ impl Anime {
         title.original_title = native;
         title.image_url = jpg
             .and_then(|jpg| text(jpg.large_image_url.clone()).or_else(|| text(jpg.image_url.clone())));
-        title.source_url = text(self.url.clone());
+        title.source_url = web_address(self.url.clone());
         title.format = format;
         title.released_on = self.aired.from.as_deref().and_then(iso_date);
         title.ended_on = self.aired.to.as_deref().and_then(iso_date);

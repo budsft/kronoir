@@ -1,13 +1,11 @@
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
-import type { Media, ProgressItem } from '~/api/types'
+import type { BoxSettings, ProgressItem } from '~/api/types'
 import { BoxCard } from './box-card'
-import { boxesOf } from './looks'
 
 /** Rows of boxes, on boards when shelving is on. */
-export function BoxShelves(props: { media: Media; items: readonly ProgressItem[] }) {
+export function BoxShelves(props: { look: BoxSettings; items: readonly ProgressItem[] }) {
   let shelves!: HTMLDivElement
   const [columns, setColumns] = createSignal(5)
-  const look = createMemo(() => boxesOf(props.media))
   const rows = createMemo(() => {
     const size = columns()
     return Array.from({ length: Math.ceil(props.items.length / size) }, (_, row) =>
@@ -25,8 +23,8 @@ export function BoxShelves(props: { media: Media; items: readonly ProgressItem[]
     <div
       ref={(element) => (shelves = element)}
       class="shelves"
-      data-camera={look().shelving ? look().shelfVersion : 'none'}
-      data-material={look().shelfMaterial}
+      data-camera={props.look.shelving ? props.look.shelfVersion : 'none'}
+      data-material={props.look.shelfMaterial}
       style={{ '--columns': columns() }}
     >
       <For each={rows()} keyed={(row) => row[0]!.id}>
@@ -34,9 +32,9 @@ export function BoxShelves(props: { media: Media; items: readonly ProgressItem[]
           <div class="shelf">
             <div class="shelf-scene">
               <For each={row()} keyed={(item) => item.id}>
-                {(item) => <BoxCard item={item()} />}
+                {(item) => <BoxCard item={item()} look={props.look} />}
               </For>
-              <Show when={look().shelving}>
+              <Show when={props.look.shelving}>
                 <span class="board" aria-hidden="true">
                   <i class="board-top" />
                   <i class="board-edge" />

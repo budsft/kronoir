@@ -26,7 +26,10 @@ pub async fn get_overview(
     _owner: Owner,
     Zone(zone): Zone,
 ) -> Result<Json<Overview>> {
-    Ok(Json(overview::overview(&app.db, &Viewer::new(zone)).await?))
+    let overview = overview::overview(&app.db, &Viewer::new(zone)).await?;
+    let shown = [&overview.on_today, &overview.in_rotation, &overview.coming_up];
+    app.sync.freshen(shown.into_iter().flatten().map(|item| (item.media, item.id)));
+    Ok(Json(overview))
 }
 
 #[derive(Deserialize)]
@@ -43,7 +46,10 @@ pub async fn get_progress(
 ) -> Result<Json<ProgressPage>> {
     let settings = app.settings.load().await?;
     let progress = &settings.shelf(media).progress;
-    Ok(Json(progress::page(&app.db, media, query.tab, progress, &Viewer::new(zone)).await?))
+    let page = progress::page(&app.db, media, query.tab, progress, &Viewer::new(zone)).await?;
+    let shown = [&page.airing.items, &page.main.items];
+    app.sync.freshen(shown.into_iter().flatten().map(|item| (item.media, item.id)));
+    Ok(Json(page))
 }
 
 pub async fn get_journey(

@@ -17,6 +17,14 @@ import { Route as MediaJourneyRouteImport } from './routes/$media.journey'
 import { Route as MediaProgressRouteImport } from './routes/$media.progress'
 import { Route as MediaSettingsRouteImport } from './routes/$media.settings'
 import { Route as MediaIdRouteImport } from './routes/$media_.$id'
+import { Route as SettingsIndexRouteImport } from './routes/settings.index'
+import { Route as SettingsAboutRouteImport } from './routes/settings.about'
+import { Route as SettingsAccountRouteImport } from './routes/settings.account'
+import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
+import { Route as SettingsConnectionsRouteImport } from './routes/settings.connections'
+import { Route as SettingsJobsRouteImport } from './routes/settings.jobs'
+import { Route as SettingsRatingsRouteImport } from './routes/settings.ratings'
+import { Route as SettingsViewsRouteImport } from './routes/settings.views'
 import { Route as MediaTimelineIndexRouteImport } from './routes/$media.timeline.index'
 import { Route as MediaTimelineYearPeriodRouteImport } from './routes/$media.timeline.$year.$period'
 
@@ -60,6 +68,46 @@ const MediaIdRoute = MediaIdRouteImport.update({
   path: '/$media/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAboutRoute = SettingsAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAccountRoute = SettingsAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsConnectionsRoute = SettingsConnectionsRouteImport.update({
+  id: '/connections',
+  path: '/connections',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsJobsRoute = SettingsJobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsRatingsRoute = SettingsRatingsRouteImport.update({
+  id: '/ratings',
+  path: '/ratings',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsViewsRoute = SettingsViewsRouteImport.update({
+  id: '/views',
+  path: '/views',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const MediaTimelineIndexRoute = MediaTimelineIndexRouteImport.update({
   id: '/timeline/',
   path: '/timeline/',
@@ -74,23 +122,38 @@ const MediaTimelineYearPeriodRoute = MediaTimelineYearPeriodRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$media': typeof MediaRouteWithChildren
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/$media/journey': typeof MediaJourneyRoute
   '/$media/progress': typeof MediaProgressRoute
   '/$media/settings': typeof MediaSettingsRoute
   '/$media/$id': typeof MediaIdRoute
+  '/settings/about': typeof SettingsAboutRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/jobs': typeof SettingsJobsRoute
+  '/settings/ratings': typeof SettingsRatingsRoute
+  '/settings/views': typeof SettingsViewsRoute
   '/$media/': typeof MediaIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/$media/timeline/': typeof MediaTimelineIndexRoute
   '/$media/timeline/$year/$period': typeof MediaTimelineYearPeriodRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/settings': typeof SettingsRoute
   '/$media/journey': typeof MediaJourneyRoute
   '/$media/progress': typeof MediaProgressRoute
   '/$media/settings': typeof MediaSettingsRoute
   '/$media/$id': typeof MediaIdRoute
+  '/settings/about': typeof SettingsAboutRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/jobs': typeof SettingsJobsRoute
+  '/settings/ratings': typeof SettingsRatingsRoute
+  '/settings/views': typeof SettingsViewsRoute
   '/$media': typeof MediaIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/$media/timeline': typeof MediaTimelineIndexRoute
   '/$media/timeline/$year/$period': typeof MediaTimelineYearPeriodRoute
 }
@@ -98,12 +161,20 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$media': typeof MediaRouteWithChildren
-  '/settings': typeof SettingsRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/$media/journey': typeof MediaJourneyRoute
   '/$media/progress': typeof MediaProgressRoute
   '/$media/settings': typeof MediaSettingsRoute
   '/$media_/$id': typeof MediaIdRoute
+  '/settings/about': typeof SettingsAboutRoute
+  '/settings/account': typeof SettingsAccountRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/connections': typeof SettingsConnectionsRoute
+  '/settings/jobs': typeof SettingsJobsRoute
+  '/settings/ratings': typeof SettingsRatingsRoute
+  '/settings/views': typeof SettingsViewsRoute
   '/$media/': typeof MediaIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/$media/timeline/': typeof MediaTimelineIndexRoute
   '/$media/timeline/$year/$period': typeof MediaTimelineYearPeriodRoute
 }
@@ -117,18 +188,33 @@ export interface FileRouteTypes {
     | '/$media/progress'
     | '/$media/settings'
     | '/$media/$id'
+    | '/settings/about'
+    | '/settings/account'
+    | '/settings/appearance'
+    | '/settings/connections'
+    | '/settings/jobs'
+    | '/settings/ratings'
+    | '/settings/views'
     | '/$media/'
+    | '/settings/'
     | '/$media/timeline/'
     | '/$media/timeline/$year/$period'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/settings'
     | '/$media/journey'
     | '/$media/progress'
     | '/$media/settings'
     | '/$media/$id'
+    | '/settings/about'
+    | '/settings/account'
+    | '/settings/appearance'
+    | '/settings/connections'
+    | '/settings/jobs'
+    | '/settings/ratings'
+    | '/settings/views'
     | '/$media'
+    | '/settings'
     | '/$media/timeline'
     | '/$media/timeline/$year/$period'
   id:
@@ -140,7 +226,15 @@ export interface FileRouteTypes {
     | '/$media/progress'
     | '/$media/settings'
     | '/$media_/$id'
+    | '/settings/about'
+    | '/settings/account'
+    | '/settings/appearance'
+    | '/settings/connections'
+    | '/settings/jobs'
+    | '/settings/ratings'
+    | '/settings/views'
     | '/$media/'
+    | '/settings/'
     | '/$media/timeline/'
     | '/$media/timeline/$year/$period'
   fileRoutesById: FileRoutesById
@@ -148,7 +242,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   MediaRoute: typeof MediaRouteWithChildren
-  SettingsRoute: typeof SettingsRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
   MediaIdRoute: typeof MediaIdRoute
 }
 
@@ -210,6 +304,62 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof MediaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/': {
+      id: '/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/about': {
+      id: '/settings/about'
+      path: '/about'
+      fullPath: '/settings/about'
+      preLoaderRoute: typeof SettingsAboutRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/account': {
+      id: '/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof SettingsAccountRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/appearance': {
+      id: '/settings/appearance'
+      path: '/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof SettingsAppearanceRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/connections': {
+      id: '/settings/connections'
+      path: '/connections'
+      fullPath: '/settings/connections'
+      preLoaderRoute: typeof SettingsConnectionsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/jobs': {
+      id: '/settings/jobs'
+      path: '/jobs'
+      fullPath: '/settings/jobs'
+      preLoaderRoute: typeof SettingsJobsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/ratings': {
+      id: '/settings/ratings'
+      path: '/ratings'
+      fullPath: '/settings/ratings'
+      preLoaderRoute: typeof SettingsRatingsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/views': {
+      id: '/settings/views'
+      path: '/views'
+      fullPath: '/settings/views'
+      preLoaderRoute: typeof SettingsViewsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/$media/timeline/': {
       id: '/$media/timeline/'
       path: '/timeline'
@@ -247,10 +397,36 @@ const MediaRouteChildren: MediaRouteChildren = {
 
 const MediaRouteWithChildren = MediaRoute._addFileChildren(MediaRouteChildren)
 
+interface SettingsRouteChildren {
+  SettingsAboutRoute: typeof SettingsAboutRoute
+  SettingsAccountRoute: typeof SettingsAccountRoute
+  SettingsAppearanceRoute: typeof SettingsAppearanceRoute
+  SettingsConnectionsRoute: typeof SettingsConnectionsRoute
+  SettingsJobsRoute: typeof SettingsJobsRoute
+  SettingsRatingsRoute: typeof SettingsRatingsRoute
+  SettingsViewsRoute: typeof SettingsViewsRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsAboutRoute: SettingsAboutRoute,
+  SettingsAccountRoute: SettingsAccountRoute,
+  SettingsAppearanceRoute: SettingsAppearanceRoute,
+  SettingsConnectionsRoute: SettingsConnectionsRoute,
+  SettingsJobsRoute: SettingsJobsRoute,
+  SettingsRatingsRoute: SettingsRatingsRoute,
+  SettingsViewsRoute: SettingsViewsRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   MediaRoute: MediaRouteWithChildren,
-  SettingsRoute: SettingsRoute,
+  SettingsRoute: SettingsRouteWithChildren,
   MediaIdRoute: MediaIdRoute,
 }
 export const routeTree = rootRouteImport

@@ -5,7 +5,7 @@ import { queryClient, timelineYearQuery } from '~/api/queries'
 import type { Media, PeriodState } from '~/api/types'
 import { Button } from '~/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
-import { today } from '~/lib/dates'
+import { today } from '~/lib/clock'
 import { usesSeasons } from '~/lib/media'
 import { notifyError } from '~/lib/notify'
 import { periodCount, periodName, periodOf, type Period } from '~/lib/periods'
@@ -47,7 +47,12 @@ export function PeriodPicker(props: { media: Media; period: Period; onSelect: (p
           >
             <i class="icon-[lucide--chevron-left] size-4.5" aria-hidden="true" />
           </Button>
-          <YearInput value={year()} onChange={setYear} />
+          <div class="text-center">
+            <YearInput value={year()} onChange={setYear} />
+            <Loading>
+              <YearState media={props.media} year={year()} />
+            </Loading>
+          </div>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -92,6 +97,16 @@ function YearInput(props: { value: number; onChange: (year: number) => void }) {
       onKeyDown={(event) => event.key === 'Enter' && commit()}
       class="display figures w-28 rounded-xs bg-transparent text-center text-3xl"
     />
+  )
+}
+
+/** Whether every season or month of the year is settled. */
+function YearState(props: { media: Media; year: number }) {
+  const query = useQuery(() => timelineYearQuery(props.media, props.year))
+  return (
+    <Show when={query.data?.year === props.year && query.data.complete}>
+      <p class="text-xs font-medium">Year complete</p>
+    </Show>
   )
 }
 

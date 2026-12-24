@@ -380,6 +380,25 @@ pub async fn airing_state(db: &Db, media: Media, ids: &[i64]) -> Result<HashMap<
     Ok(states.into_iter().map(|state| (state.external_id, state)).collect())
 }
 
+/// Notes that a provider was asked about these titles, whatever it said.
+pub async fn mark_refreshed(
+    connection: &mut SqliteConnection,
+    media: Media,
+    ids: &[i64],
+    now: i64,
+) -> Result<()> {
+    sqlx::query(
+        "UPDATE titles SET refreshed_at = ?1
+          WHERE media = ?2 AND external_id IN (SELECT value FROM json_each(?3))",
+    )
+    .bind(now)
+    .bind(media)
+    .bind(id_list(ids))
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
 /// Titles whose cover colour is unknown or belongs to an older cover.
 pub async fn untinted(db: &Db, media: Media, ids: &[i64]) -> Result<Vec<(i64, String)>> {
     Ok(sqlx::query_as(

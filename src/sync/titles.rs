@@ -11,7 +11,7 @@ use crate::{
     clock::{DAY, HOUR, now_ms, today},
     details::{self, Detail, ExternalRating, TitlePage},
     domain::media::Media,
-    error::Result,
+    error::{Error, Result},
     events::Event,
     providers::{Lane, ProviderError, steam, tenrai},
     steam_reviews,
@@ -197,6 +197,14 @@ impl Sync {
         Ok(())
     }
 
+    /// Titles a provider no longer knows would otherwise stay due for ever.
+    async fn mark_asked(&self, media: Media, ids: &[i64]) -> Result<()> {
+        let mut tx = self.db.write().await?;
+        titles::mark_refreshed(&mut tx, media, ids, now_ms()).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// Returns whether a score changed.
     pub(crate) async fn refresh_ratings(&self, lane: Lane, imdb_id: &str) -> Result<bool> {
         let ratings: Vec<ExternalRating> = match self.providers.omdb.ratings(lane, imdb_id).await {
@@ -284,6 +292,7 @@ impl Sync {
         let found = self.providers.tenrai.batch(lane, ids).await?;
         let before = titles::airing_state(&self.db, Media::Anime, ids).await?;
         self.store_titles(&found).await?;
+        self.mark_asked(Media::Anime, ids).await?;
         let after = titles::airing_state(&self.db, Media::Anime, ids).await?;
         Ok(after.iter().filter(|(id, state)| before.get(id) != Some(state)).count())
     }
@@ -297,7 +306,11 @@ impl Sync {
         id: i64,
     ) -> Result<bool> {
         let before = titles::airing_state(&self.db, media, &[id]).await?;
-        self.fetch_detail(lane, media, id).await?;
+        let fetched = self.fetch_detail(lane, media, id).await;
+        if matches!(fetched, Err(Error::NotFound { .. })) {
+            self.mark_asked(media, &[id]).await?;
+        }
+        fetched?;
         Ok(titles::airing_state(&self.db, media, &[id]).await? != before)
     }
 
@@ -306,6 +319,7 @@ impl Sync {
         let before = titles::airing_state(&self.db, Media::Game, ids).await?;
         let found = self.providers.igdb.details(lane, ids).await?;
         self.store_details(found).await?;
+        self.mark_asked(Media::Game, ids).await?;
         self.resolve_steam_apps(lane, ids).await?;
         let after = titles::airing_state(&self.db, Media::Game, ids).await?;
         Ok(after.iter().filter(|(id, state)| before.get(id) != Some(state)).count())
@@ -315,7 +329,10 @@ impl Sync {
     pub async fn search(self: &Arc<Self>, media: Media, query: &str) -> Result<Vec<i64>> {
         let ids = match media {
             Media::Game => {
-                let found = self.providers.igdb.search(Lane::Page, query).await?;
+                let mut found = self.providers.igdb.search(Lane::Page, query).await?;
+                crate::search::rank(&mut found, query, |(title, _)| {
+                    (&title.title, title.meta.votes.unwrap_or(0))
+                });
                 let ids = found.iter().map(|(title, _)| title.external_id).collect();
                 self.store_details(found).await?;
                 ids

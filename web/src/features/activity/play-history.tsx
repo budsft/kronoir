@@ -1,10 +1,13 @@
+import type { JSX } from '@solidjs/web'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { activityQuery } from '~/api/queries'
 import type { GameActivity, PlayDay } from '~/api/types'
 import { Async, Skeleton } from '~/components/shell/page'
+import { IconChoice } from '~/components/ui/icon-choice'
 import { Select } from '~/components/ui/select'
-import { dateValue, formatDate, formatInstant, monthShort, today } from '~/lib/dates'
+import { today } from '~/lib/clock'
+import { dateValue, formatDate, formatInstant, monthShort } from '~/lib/dates'
 import { playtime } from '~/features/progress/labels'
 import { levelOf, scaleOf, yearOf, yearsOf } from './play-days'
 
@@ -22,12 +25,18 @@ function Loaded(props: { appId: number }) {
   return <Show when={query.data}>{(activity) => <History activity={activity()} />}</Show>
 }
 
-export function Figure(props: { label: string; value: string; note?: string }) {
+export function Figure(props: {
+  label: string
+  value: string
+  note?: string
+  /** Wraps the value in a link. */
+  link?: (value: string) => JSX.Element
+}) {
   return (
     <div>
       <dt class="text-[0.8125rem] text-muted">{props.label}</dt>
       <dd class="mt-1">
-        <span class="display figures block text-3xl">{props.value}</span>
+        <span class="display figures block text-3xl">{props.link?.(props.value) ?? props.value}</span>
         <Show when={props.note}>
           <span class="mt-0.5 block text-xs text-muted">{props.note}</span>
         </Show>
@@ -45,10 +54,12 @@ const views = [
 type View = (typeof views)[number]['value']
 
 function History(props: { activity: GameActivity }) {
-  const currentYear = Number(today().slice(0, 4))
+  const currentYear = () => Number(today().slice(0, 4))
   const [view, setView] = createSignal<View>('chart')
-  const years = createMemo(() => yearsOf(props.activity.days, currentYear))
-  const [year, setYear] = createSignal(() => Number(props.activity.days.at(-1)?.date.slice(0, 4) ?? currentYear))
+  const years = createMemo(() => yearsOf(props.activity.days, currentYear()))
+  const [year, setYear] = createSignal(() =>
+    Number(props.activity.days.at(-1)?.date.slice(0, 4) ?? currentYear()),
+  )
   const days = createMemo(() => yearOf(props.activity.days, year()))
   const played = createMemo(() => days().filter((day) => day.sessions > 0))
   const [chosen, setChosen] = createSignal<string | null>(null)
@@ -65,10 +76,7 @@ function History(props: { activity: GameActivity }) {
       </dl>
       <div class="mt-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <p class="figures min-h-10 text-sm" aria-live="polite">
-          <Show
-            when={shown()}
-            fallback={<span class="text-muted">Not played in {year()}</span>}
-          >
+          <Show when={shown()} fallback={<span class="text-muted">Not played in {year()}</span>}>
             {(day) => (
               <>
                 <span class="font-medium">{playtime(day().seconds)}</span>{' '}
@@ -91,22 +99,7 @@ function History(props: { activity: GameActivity }) {
               setChosen(null)
             }}
           />
-          <div role="group" aria-label="View" class="flex">
-            <For each={views}>
-              {(option) => (
-                <button
-                  type="button"
-                  aria-pressed={view() === option.value ? 'true' : 'false'}
-                  aria-label={option.label}
-                  title={option.label}
-                  class="flex size-9 items-center justify-center border-b border-transparent text-faint transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
-                  onClick={() => setView(option.value)}
-                >
-                  <i class={[option.icon, 'size-4.5']} aria-hidden="true" />
-                </button>
-              )}
-            </For>
-          </div>
+          <IconChoice label="View" value={view()} options={views} onChange={setView} />
         </div>
       </div>
       <div class="mt-4">
@@ -220,8 +213,13 @@ function Calendar(props: ViewProps) {
           <For each={months}>{(month) => <span>{monthShort(month)}</span>}</For>
         </div>
         <div class="flex gap-2">
-          <div class="grid w-7 grid-rows-7 gap-[3px] text-[0.6875rem] leading-none text-faint" aria-hidden="true">
-            <For each={['Mon', '', 'Wed', '', 'Fri', '', '']}>{(day) => <span class="self-center">{day}</span>}</For>
+          <div
+            class="grid w-7 grid-rows-7 gap-[3px] text-[0.6875rem] leading-none text-faint"
+            aria-hidden="true"
+          >
+            <For each={['Mon', '', 'Wed', '', 'Fri', '', '']}>
+              {(day) => <span class="self-center">{day}</span>}
+            </For>
           </div>
           <div
             class="grid flex-1 auto-cols-fr grid-flow-col grid-rows-7 gap-[3px]"

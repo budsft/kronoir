@@ -59,8 +59,9 @@ function Written(props: { media: Media; id: number; review: ReviewData; onEdit: 
     }
     try {
       await remove(`/library/${props.media}/${props.id}/review`)
-      queryClient.setQueryData<TitlePage>(['title', props.media, props.id], (page) =>
-        page && { ...page, entry: page.entry && { ...page.entry, review: null } },
+      queryClient.setQueryData<TitlePage>(
+        ['title', props.media, props.id],
+        (page) => page && { ...page, entry: page.entry && { ...page.entry, review: null } },
       )
       refresh(props.media)
       notify('Review deleted')
@@ -134,7 +135,10 @@ function Editor(props: {
         rating: rating(),
         impression: impression(),
       })
-      queryClient.setQueryData<TitlePage>(['title', props.media, props.id], (page) => page && { ...page, entry })
+      queryClient.setQueryData<TitlePage>(
+        ['title', props.media, props.id],
+        (page) => page && { ...page, entry },
+      )
       refresh(props.media)
       props.onDone()
     } catch (error) {

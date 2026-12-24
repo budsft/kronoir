@@ -20,9 +20,7 @@ export const periodSlug = (media: Media, period: number) =>
 
 export function parsePeriod(media: Media, year: string, slug: string): Period | null {
   const parsedYear = Number(year)
-  const period = usesSeasons(media)
-    ? seasons.indexOf(slug as (typeof seasons)[number]) + 1
-    : Number(slug)
+  const period = usesSeasons(media) ? seasons.indexOf(slug as (typeof seasons)[number]) + 1 : Number(slug)
   const valid =
     Number.isInteger(parsedYear) &&
     parsedYear >= 1970 &&

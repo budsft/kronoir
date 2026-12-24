@@ -1,24 +1,43 @@
 import { useInfiniteQuery } from '@tanstack/solid-query'
+import { Link } from '@tanstack/solid-router'
 import { createMemo, For, Loading, Show } from 'solid-js'
 import { achievementsQuery } from '~/api/queries'
 import type { ActivitySummary } from '~/api/types'
 import { playtime } from '~/features/progress/labels'
+import { closePeek } from '~/features/title/peek-state'
 import { formatInstant } from '~/lib/dates'
 import { AchievementIcon, achievementName, achievementText } from './achievement'
 import { Figure } from './play-history'
 
 /** Play time and the latest achievements, for the side panel. */
-export function ActivityPeek(props: { summary: ActivitySummary }) {
+export function ActivityPeek(props: { summary: ActivitySummary; game: number }) {
+  /** Goes to a part of the full page. */
+  const to = (section: string) => (value: string) => (
+    <Link
+      to="/$media/$id"
+      params={{ media: 'game', id: String(props.game) }}
+      hash={section}
+      class="decoration-line-strong decoration-1 underline-offset-4 hover:underline"
+      onClick={closePeek}
+    >
+      {value}
+    </Link>
+  )
   return (
     <section aria-label="Your play time">
       <dl class="grid grid-cols-3 gap-4">
-        <Figure label="Play time" value={playtime(props.summary.playtimeSeconds)} />
+        <Figure label="Play time" value={playtime(props.summary.playtimeSeconds)} link={to('play-history')} />
         <Figure
           label="Last played"
           value={props.summary.lastPlayedAt ? formatInstant(props.summary.lastPlayedAt, 'short') : 'Never'}
+          link={to('play-history')}
         />
         <Show when={props.summary.achievements > 0}>
-          <Figure label="Achievements" value={`${props.summary.unlocked}/${props.summary.achievements}`} />
+          <Figure
+            label="Achievements"
+            value={`${props.summary.unlocked}/${props.summary.achievements}`}
+            link={to('achievements')}
+          />
         </Show>
       </dl>
       <Show when={props.summary.unlocked > 0}>

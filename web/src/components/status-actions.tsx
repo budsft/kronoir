@@ -9,7 +9,11 @@ type Action = { to: Status; label: string; icon: string; main?: boolean }
 
 /** What can be done next, most likely first. */
 function actionsFor(status: Status, media: Media): Action[] {
-  const start = { to: 'watching', label: media === 'game' ? 'Play' : 'Watch', icon: statusIcon.watching } as const
+  const start = {
+    to: 'watching',
+    label: media === 'game' ? 'Play' : 'Watch',
+    icon: statusIcon.watching,
+  } as const
   switch (status) {
     case 'planned':
       return [

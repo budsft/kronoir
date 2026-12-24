@@ -1,6 +1,8 @@
 import { Link, Outlet } from '@tanstack/solid-router'
 import { For, Loading } from 'solid-js'
 import type { Media } from '~/api/types'
+import { openSearch } from '~/features/search/search-state'
+import { cn } from '~/lib/cn'
 import { mediaLabel } from '~/lib/media'
 import { gutter } from './page'
 
@@ -17,9 +19,9 @@ export function ShelfLayout(props: { media: Media }) {
   return (
     <>
       <header class={[gutter, 'mx-auto flex max-w-[108rem] items-center']}>
-        <div class="flex w-full items-center gap-6 border-b sm:gap-8">
-          <p class="display py-3 text-2xl">{mediaLabel[props.media]}</p>
-          <nav aria-label={mediaLabel[props.media]} class="flex gap-5 sm:gap-7">
+        <div class="flex w-full items-center gap-4 border-b sm:gap-8">
+          <p class="display py-3 text-2xl max-[23.5rem]:sr-only">{mediaLabel[props.media]}</p>
+          <nav aria-label={mediaLabel[props.media]} class="flex gap-4 sm:gap-7">
             <For each={views}>
               {(view) => (
                 <Link to={view.to} params={{ media: props.media }} class={tab}>
@@ -28,10 +30,18 @@ export function ShelfLayout(props: { media: Media }) {
               )}
             </For>
           </nav>
+          <button
+            type="button"
+            class="ml-auto inline-flex py-4 text-muted md:hidden"
+            aria-label="Search"
+            onClick={openSearch}
+          >
+            <i class="icon-[lucide--search] size-4.5" aria-hidden="true" />
+          </button>
           <Link
             to="/$media/settings"
             params={{ media: props.media }}
-            class={[tab, 'ml-auto inline-flex']}
+            class={cn(tab, 'inline-flex md:ml-auto')}
             aria-label={`${mediaLabel[props.media]} settings`}
             title={`${mediaLabel[props.media]} settings`}
           >

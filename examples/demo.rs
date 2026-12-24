@@ -66,9 +66,16 @@ const GENRES: [&str; 9] = [
     "Romance",
 ];
 
+/// Every title has a name of its own; after 240 of them, sequels begin.
 fn name(id: i64) -> String {
     let id = id as usize;
-    format!("{} {}", FIRST[(id * 7) % FIRST.len()], SECOND[(id * 4 + id / 16) % SECOND.len()])
+    let count = FIRST.len() * SECOND.len();
+    let sequel = ["", " II", " III", " IV", " V"][(id / count) % 5];
+    format!(
+        "{} {}{sequel}",
+        FIRST[(id * 7) % FIRST.len()],
+        SECOND[(id + id / FIRST.len()) % SECOND.len()]
+    )
 }
 
 fn hue(id: i64) -> i64 {
@@ -285,7 +292,15 @@ impl Demo {
                     let film = title.category == Category::AnimeMovie;
                     title.format = Some(if film { "Movie" } else { "TV" }.into());
                     title.episodes = Some(if film { 1 } else { 12 });
-                    let status = if *date > self.today { "Not yet aired" } else { "Currently Airing" };
+                    let ends = date.saturating_add(84.days());
+                    let status = if ends < self.today {
+                        title.ended_on = Some(ends.to_string());
+                        "Finished Airing"
+                    } else if *date > self.today {
+                        "Not yet aired"
+                    } else {
+                        "Currently Airing"
+                    };
                     title.airing_status = Some(status.into());
                     title.broadcast_day = Some(
                         ["Mondays", "Thursdays", "Fridays", "Saturdays", "Sundays"][index % 5].into(),

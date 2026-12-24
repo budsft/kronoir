@@ -1,5 +1,6 @@
 import type { Category, Settings, TimelinePage, TitleCard } from '~/api/types'
 import { isSettled } from '~/lib/media'
+import { steamShare } from '~/lib/steam'
 
 export type CategoryFilter = Category | 'all'
 
@@ -58,12 +59,23 @@ export function groupDays(
 export const nearestDay = (days: readonly Day[], date: string) =>
   days.find((day) => day.date >= date) ?? days.at(-1)
 
+/** The categories in which every title is settled. */
+export function completeCategories(page: TimelinePage): ReadonlySet<Category> {
+  const open = new Set(page.items.filter((item) => !isSettled(item.status)).map((item) => item.category))
+  return new Set(page.items.map((item) => item.category).filter((category) => !open.has(category)))
+}
+
 /** What identifies the makers of a title on its card. */
 export function cardCredit(item: TitleCard) {
-  if (item.media === 'game') return item.steam?.label ?? item.credits[0] ?? null
+  if (item.media === 'game') {
+    const { steam } = item
+    return steam?.total ? steamShare(steam) : (item.credits[0] ?? null)
+  }
   if (item.media === 'anime') {
     const episodes = item.episodes && item.episodes > 1 ? `${item.episodes} episodes` : null
-    return [item.credits[0], episodes].filter(Boolean).join(' · ') || null
+    // A series on TV is what everybody expects; anything else is worth saying.
+    const format = item.format !== 'TV' && item.format !== 'Movie' ? item.format : null
+    return [item.credits[0], format, episodes].filter(Boolean).join(' · ') || null
   }
   const season = item.seasonNumber && item.seasonNumber > 1 ? `Season ${item.seasonNumber}` : null
   return [season, item.credits[0]].filter(Boolean).join(' · ') || null

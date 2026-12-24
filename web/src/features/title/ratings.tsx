@@ -1,20 +1,7 @@
 import { createMemo, For, Show } from 'solid-js'
 import type { RatingSource, TitlePage } from '~/api/types'
-
-const names: Record<RatingSource, string> = {
-  kronoir: 'Kronoir',
-  myanimelist: 'MyAnimeList',
-  tmdb: 'TMDB',
-  imdb: 'IMDb',
-  rottentomatoes: 'Rotten Tomatoes',
-  metacritic: 'Metacritic',
-  igdb: 'IGDB',
-  steam: 'Steam',
-}
-
-export const ratingSourceName = (source: RatingSource) => names[source]
-
-const providers = { anime: 'myanimelist', tv: 'tmdb', movie: 'tmdb', game: 'igdb' } as const
+import { providerOf, RatingBadge, ratingSources } from '~/components/rating-badge'
+import { steamVerdict } from '~/lib/steam'
 
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
 
@@ -23,9 +10,11 @@ type Rating = { source: RatingSource; value: string; unit: string; note: string 
 export function ratingsOf(page: TitlePage): Rating[] {
   const { card } = page
   const ratings: Rating[] = []
+  const own = page.entry?.review?.rating
+  if (own) ratings.push({ source: 'kronoir', value: String(own), unit: '/5', note: null })
   if (card.score !== null) {
     ratings.push({
-      source: providers[card.media],
+      source: providerOf[card.media],
       value: card.score.toFixed(1),
       unit: '/10',
       note: card.votes ? `${compact.format(card.votes)} ratings` : null,
@@ -44,7 +33,7 @@ export function ratingsOf(page: TitlePage): Rating[] {
       source: 'steam',
       value: String(card.steam.percent),
       unit: '%',
-      note: `${card.steam.label}, ${compact.format(card.steam.total)} reviews`,
+      note: steamVerdict(card.steam),
     })
   }
   return ratings
@@ -57,8 +46,11 @@ export function Ratings(props: { page: TitlePage; class?: string }) {
       <dl class={['flex flex-wrap gap-x-9 gap-y-5', props.class]}>
         <For each={ratings()}>
           {(rating) => (
-            <div>
-              <dt class="text-[0.8125rem] text-muted">{names[rating.source]}</dt>
+            <div class="grid grid-cols-[auto_1fr] items-start gap-x-3">
+              <RatingBadge source={rating.source} class="row-span-2 mt-0.5" />
+              <dt class="text-[0.8125rem] leading-tight text-muted">
+                {rating.source === 'kronoir' ? 'Your rating' : ratingSources[rating.source].name}
+              </dt>
               <dd class="mt-1">
                 <span class="display figures text-3xl">{rating.value}</span>
                 <span class="ml-0.5 text-sm text-muted">{rating.unit}</span>

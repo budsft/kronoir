@@ -2,7 +2,12 @@ import { expect, test } from 'vitest'
 import type { GlassSettings } from '~/api/types'
 import { treatmentOf } from './treatment'
 
-const glass: GlassSettings = { highlight: true, highlightColor: 'cover', randomTreatment: false, treatment: 'echo' }
+const glass: GlassSettings = {
+  highlight: true,
+  highlightColor: 'cover',
+  randomTreatment: false,
+  treatment: 'echo',
+}
 
 test('mixed glass treatments are varied but stable', () => {
   expect(treatmentOf(glass, 'anime', 1)).toBe('echo')

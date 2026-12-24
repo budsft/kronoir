@@ -1,10 +1,11 @@
 import { createFileRoute } from '@tanstack/solid-router'
-import { overviewQuery, queryClient } from '~/api/queries'
+import { overviewQuery } from '~/api/queries'
 import { TodayPage } from '~/features/today/today-page'
+import { prefetch } from '~/lib/prefetch'
 
 export const Route = createFileRoute('/')({
   loader: () => {
-    void queryClient.prefetchQuery(overviewQuery())
+    prefetch(overviewQuery())
   },
   component: TodayPage,
 })

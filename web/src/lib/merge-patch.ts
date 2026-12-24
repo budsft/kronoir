@@ -1,6 +1,10 @@
 /** The parts of a document to change; lists are replaced as a whole. */
 export type Patch<T> = {
-  [K in keyof T]?: T[K] extends readonly unknown[] ? T[K] : T[K] extends object | null ? Patch<NonNullable<T[K]>> | null : T[K]
+  [K in keyof T]?: T[K] extends readonly unknown[]
+    ? T[K]
+    : T[K] extends object | null
+      ? Patch<NonNullable<T[K]>> | null
+      : T[K]
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

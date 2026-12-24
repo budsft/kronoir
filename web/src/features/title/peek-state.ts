@@ -13,5 +13,6 @@ export type Peeked = {
 const [peeked, setPeeked] = createSignal<Peeked | null>(null)
 
 export { peeked }
-export const openPeek = (title: Peeked) => void setPeeked(title)
+/** The invented titles of the settings previews have nothing to show. */
+export const openPeek = (title: Peeked) => void (title.id > 0 && setPeeked(title))
 export const closePeek = () => void setPeeked(null)

@@ -11,10 +11,13 @@ const action =
   'flex size-9 items-center justify-center bg-background/90 text-foreground transition-colors hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background'
 
 /** One arrival: opens the title, and tracks or skips it without opening. */
-export function TimelineCard(props: { item: TitleCard; eager?: boolean }) {
+export function TimelineCard(props: { item: TitleCard; eager?: boolean; highlighted?: boolean }) {
   const planned = () => props.item.status === 'planned'
   return (
-    <article class="group relative min-w-0" data-title={props.item.id}>
+    <article
+      class={['group relative min-w-0', { arrival: props.highlighted ?? false }]}
+      data-title={props.item.id}
+    >
       <div class="relative">
         <Cover
           src={props.item.imageUrl}

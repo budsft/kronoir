@@ -5,6 +5,7 @@
 @import '@fontsource-variable/bodoni-moda/opsz-italic.css';
 @import '../features/progress/glass.css';
 @import '../features/progress/boxes.css';
+@import '../features/title/packing.css';
 
 @plugin '@iconify/tailwind4';
 
@@ -22,8 +23,21 @@
   }
 }
 
+/* An element that sets a dark theme itself, not what is inside it. */
+@custom-variant inky {
+  &:where([data-theme='noir'], [data-theme='black']) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme='system']) {
+      @slot;
+    }
+  }
+}
+
 @layer base {
-  :root {
+  :root,
+  [data-theme] {
     color-scheme: light;
     --background: oklch(0.976 0.002 250);
     --surface: oklch(0.996 0.001 250);
@@ -42,14 +56,8 @@
     --shadow: oklch(0.21 0.02 264 / 0.18);
   }
 
-  :root:where([data-theme='noir'], [data-theme='black']) {
-    @variant dark {
-      color-scheme: dark;
-    }
-  }
-
-  :root {
-    @variant dark {
+  [data-theme] {
+    @variant inky {
       color-scheme: dark;
       --background: oklch(0.165 0.004 264);
       --surface: oklch(0.198 0.005 264);
@@ -69,7 +77,7 @@
     }
   }
 
-  :root[data-theme='black'] {
+  [data-theme='black'] {
     --background: oklch(0 0 0);
     --surface: oklch(0.155 0.004 264);
     --raised: oklch(0.195 0.005 264);
@@ -194,6 +202,38 @@
 /* Lining figures that line up in columns. */
 @utility figures {
   font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Marks a title that was travelled to. */
+@utility arrival {
+  animation: arrival 2.6s var(--ease-out);
+}
+
+@keyframes arrival {
+  0%,
+  55% {
+    outline: 3px solid var(--foreground);
+    outline-offset: 8px;
+  }
+  100% {
+    outline: 3px solid transparent;
+    outline-offset: 14px;
+  }
+}
+
+/* A radio button or checkbox that is drawn by its label. It lies over it
+   unseen, so that a finger or a screen reader finds it where it seems to be.
+   The label has to be positioned. */
+@utility unseen-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  cursor: inherit;
+  outline: none;
 }
 
 @utility no-scrollbar {

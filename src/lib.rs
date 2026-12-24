@@ -17,6 +17,7 @@ pub mod library;
 pub mod overview;
 pub mod progress;
 pub mod providers;
+pub mod search;
 pub mod settings;
 pub mod state;
 pub mod steam_reviews;
@@ -42,6 +43,8 @@ pub async fn serve(config: Config) -> Result<()> {
     let listener = tokio::net::TcpListener::bind(address)
         .await
         .map_err(|error| Error::internal("could not listen on the configured address", error))?;
+    // Port 0 lets the system choose one, so the log has to name it.
+    let address = listener.local_addr().unwrap_or(address);
     tracing::info!(version = env!("CARGO_PKG_VERSION"), %address, "Kronoir is running");
 
     let scheduler = app.config.run_jobs.then(|| tokio::spawn(app.jobs.clone().run_scheduler()));

@@ -5,7 +5,9 @@ import { followEvents } from '~/api/live'
 import { queryClient } from '~/api/queries'
 import { Rail } from '~/components/shell/rail'
 import { Welcome } from '~/features/account/welcome'
+import { SearchWindow } from '~/features/search/search-window'
 import { Peek } from '~/features/title/peek'
+import { keepTime } from '~/lib/clock'
 import { bootstrap } from '~/lib/session'
 
 export const Route = createRootRoute({ component: Root })
@@ -50,9 +52,12 @@ function Root() {
 
 function SignedIn() {
   onSettled(() => {
-    const stop = followEvents()
+    const stopEvents = followEvents()
+    // What is current, upcoming or on today depends on the date.
+    const stopTime = keepTime(() => void queryClient.invalidateQueries())
     return () => {
-      stop()
+      stopEvents()
+      stopTime()
       queryClient.clear()
     }
   })
@@ -65,6 +70,7 @@ function SignedIn() {
         Skip to content
       </a>
       <Peek />
+      <SearchWindow />
       <Rail />
       <main id="content" tabindex="-1" class="outline-none md:pl-19">
         <Loading>

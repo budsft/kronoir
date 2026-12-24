@@ -41,9 +41,7 @@ export async function reloadSettings() {
  */
 export async function changeSettings(change: Patch<Settings>): Promise<boolean> {
   setBootstrap((current) =>
-    current?.settings
-      ? { ...current, settings: mergePatch(current.settings, change) as Settings }
-      : current,
+    current?.settings ? { ...current, settings: mergePatch(current.settings, change) as Settings } : current,
   )
   try {
     setSettings(await sendPatch<Settings>('/settings', change))

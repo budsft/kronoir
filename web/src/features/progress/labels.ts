@@ -2,7 +2,7 @@ import type { DateLabel, ProgressItem } from '~/api/types'
 import { ago, ahead, daysBetween, formatDate, formatTime, localDate } from '~/lib/dates'
 
 /** A date in words, e.g. "Finished 3 days ago" or "Airs tomorrow". */
-export function progressLabel(item: ProgressItem, label: DateLabel, now = Date.now()): string {
+export function progressLabel(item: ProgressItem, label: DateLabel, now: number): string {
   const today = localDate(now)
   const exact = label.format === 'exact'
   /** Something that happened on a calendar date, or will. */
@@ -49,5 +49,7 @@ export function playtime(seconds: number) {
   const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return `${minutes} min`
   const hours = minutes / 60
-  return hours < 10 ? `${(Math.floor(hours * 10) / 10).toLocaleString()} h` : `${Math.floor(hours).toLocaleString()} h`
+  return hours < 10
+    ? `${(Math.floor(hours * 10) / 10).toLocaleString()} h`
+    : `${Math.floor(hours).toLocaleString()} h`
 }

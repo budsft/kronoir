@@ -6,10 +6,23 @@ import { playtime, progressLabel } from './labels'
 const now = new Date(2026, 9, 10, 12).getTime()
 
 const item = (extra: Partial<ProgressItem> = {}): ProgressItem => ({
-  media: 'anime', id: 1, title: 'Slow Light', imageUrl: null, tint: null, status: 'watching',
-  group: 'current', addedAt: now - 40 * DAY, startedAt: now - DAY, completedAt: null,
-  releasedOn: '2026-10-01', endedOn: null, seasonNumber: null, airsToday: false, nextAiringAt: null,
-  activity: null, ...extra,
+  media: 'anime',
+  id: 1,
+  title: 'Slow Light',
+  imageUrl: null,
+  tint: null,
+  status: 'watching',
+  group: 'current',
+  addedAt: now - 40 * DAY,
+  startedAt: now - DAY,
+  completedAt: null,
+  releasedOn: '2026-10-01',
+  endedOn: null,
+  seasonNumber: null,
+  airsToday: false,
+  nextAiringAt: null,
+  activity: null,
+  ...extra,
 })
 
 const label = (field: DateField, extra?: Partial<ProgressItem>, format: 'relative' | 'exact' = 'relative') =>
@@ -41,13 +54,24 @@ describe('progressLabel', () => {
 
   test('games without sessions fall back to their release', () => {
     expect(label('last-played', { media: 'game' })).toBe('Released 9 days ago')
-    const activity = { appId: 1, playtimeSeconds: 1, lastPlayedAt: now - 2 * DAY, achievements: 0, unlocked: 0 }
+    const activity = {
+      appId: 1,
+      playtimeSeconds: 1,
+      lastPlayedAt: now - 2 * DAY,
+      achievements: 0,
+      unlocked: 0,
+    }
     expect(label('last-played', { media: 'game', activity })).toBe('Played 2 days ago')
   })
 })
 
 test('playtime', () => {
   expect([59, 2700, 3600, 12_900, 36_000, 432_000].map(playtime)).toEqual([
-    '0 min', '45 min', '1 h', '3.5 h', '10 h', '120 h',
+    '0 min',
+    '45 min',
+    '1 h',
+    '3.5 h',
+    '10 h',
+    '120 h',
   ])
 })

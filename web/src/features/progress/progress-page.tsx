@@ -5,11 +5,13 @@ import { overviewQuery, progressQuery } from '~/api/queries'
 import type { Counts, Layout, Media, ProgressItem, ProgressPage as ProgressData, Tab } from '~/api/types'
 import { Async, Empty, Page, Skeleton } from '~/components/shell/page'
 import { buttonVariants } from '~/components/ui/button'
+import { IconChoice } from '~/components/ui/icon-choice'
 import { mediaLabel } from '~/lib/media'
 import { changeSettings, settings } from '~/lib/session'
 import { BoxShelves } from './box-shelves'
 import { CompactCard, PosterCard } from './cards'
 import { GlassCard } from './glass-card'
+import { boxesOf, layoutOptions } from './looks'
 
 const tabs: readonly Tab[] = ['current', 'stash', 'upcoming', 'completed']
 
@@ -23,13 +25,6 @@ export const tabLabel = (tab: Tab, media: Media) =>
     completed: 'Completed',
   })[tab]
 
-const layouts: readonly { value: Layout; label: string; icon: string }[] = [
-  { value: 'compact', label: 'Compact', icon: 'icon-[lucide--panel-left]' },
-  { value: 'poster', label: 'Posters', icon: 'icon-[lucide--gallery-vertical]' },
-  { value: 'glass', label: 'Glass3D', icon: 'icon-[lucide--gem]' },
-  { value: 'boxes', label: 'TheBox', icon: 'icon-[lucide--package-open]' },
-]
-
 export function ProgressPage(props: { media: Media; tab: Tab }) {
   const layout = createMemo((): Layout => {
     const choice = settings().shelves[props.media].progress.views[props.tab]
@@ -38,7 +33,10 @@ export function ProgressPage(props: { media: Media; tab: Tab }) {
   return (
     <Page>
       <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-8 pt-8 sm:pt-12">
-        <nav aria-label="Progress" class="no-scrollbar -mx-1 -my-3 flex gap-6 overflow-x-auto px-1 py-3 sm:gap-9">
+        <nav
+          aria-label="Progress"
+          class="no-scrollbar -mx-1 -my-3 flex gap-6 overflow-x-auto px-1 py-3 sm:gap-9"
+        >
           <For each={tabs}>
             {(tab) => (
               <Link
@@ -84,26 +82,15 @@ function TabCount(props: { media: Media; tab: Tab }) {
 
 function LayoutSwitch(props: { media: Media; tab: Tab; value: Layout }) {
   return (
-    <div role="group" aria-label="View" class="ml-auto flex">
-      <For each={layouts}>
-        {(layout) => (
-          <button
-            type="button"
-            aria-pressed={props.value === layout.value ? 'true' : 'false'}
-            aria-label={layout.label}
-            title={layout.label}
-            class="flex size-9 items-center justify-center border-b border-transparent text-faint transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
-            onClick={() =>
-              void changeSettings({
-                shelves: { [props.media]: { progress: { views: { [props.tab]: layout.value } } } },
-              })
-            }
-          >
-            <i class={[layout.icon, 'size-4.5']} aria-hidden="true" />
-          </button>
-        )}
-      </For>
-    </div>
+    <IconChoice
+      label="View"
+      class="ml-auto"
+      value={props.value}
+      options={layoutOptions}
+      onChange={(layout) =>
+        void changeSettings({ shelves: { [props.media]: { progress: { views: { [props.tab]: layout } } } } })
+      }
+    />
   )
 }
 
@@ -158,7 +145,8 @@ function Lists(props: { page: ProgressData; media: Media; tab: Tab; layout: Layo
 
 const grids: Record<Exclude<Layout, 'boxes'>, string> = {
   compact: 'grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-5',
-  poster: 'grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-5 gap-y-9 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]',
+  poster:
+    'grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-5 gap-y-9 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]',
   glass: 'grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-4 gap-y-10',
 }
 
@@ -166,7 +154,7 @@ function Titles(props: { items: readonly ProgressItem[]; media: Media; layout: L
   return (
     <Show
       when={props.layout !== 'boxes' ? props.layout : null}
-      fallback={<BoxShelves media={props.media} items={props.items} />}
+      fallback={<BoxShelves look={boxesOf(props.media)} items={props.items} />}
     >
       {(layout) => (
         <div class={['grid', grids[layout()]]}>
@@ -192,7 +180,10 @@ function NothingHere(props: { media: Media; tab: Tab }) {
   const text = () =>
     ({
       current: ['Nothing in progress', 'Start something from the timeline or a search and it shows up here.'],
-      stash: ['The stash is empty', 'Stash something you are watching or playing to pause it without losing your place.'],
+      stash: [
+        'The stash is empty',
+        'Stash something you are watching or playing to pause it without losing your place.',
+      ],
       upcoming: ['Nothing to look forward to yet', 'Titles you follow before their release wait here.'],
       completed: ['Nothing completed yet', 'Finished and dropped titles collect here.'],
     })[props.tab]

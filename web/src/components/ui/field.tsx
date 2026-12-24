@@ -33,10 +33,7 @@ export function Field(props: {
         {props.label}
       </label>
       {props.children({ id, describedBy: `${id}-note` })}
-      <p
-        id={`${id}-note`}
-        class={['mt-1.5 text-[0.8125rem]', props.error ? 'text-danger' : 'text-muted']}
-      >
+      <p id={`${id}-note`} class={['mt-1.5 text-[0.8125rem]', props.error ? 'text-danger' : 'text-muted']}>
         <Show when={props.error} fallback={props.hint}>
           {props.error}
         </Show>

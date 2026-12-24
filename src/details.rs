@@ -111,6 +111,7 @@ pub struct TitlePage {
     pub entry: Option<LibraryEntry>,
     pub external_ratings: Vec<ExternalRating>,
     pub steam_exact: Option<SteamExact>,
+    pub imdb_id: Option<String>,
 }
 
 /// Reads a title page from what is stored. `None` if the title is unknown.
@@ -141,11 +142,12 @@ pub async fn stored(db: &Db, library: &Library, media: Media, id: i64) -> Result
         detail_at,
         refreshing: false,
         entry,
-        external_ratings: match imdb_id {
-            Some(imdb_id) => external_ratings(db, &imdb_id).await?,
+        external_ratings: match &imdb_id {
+            Some(imdb_id) => external_ratings(db, imdb_id).await?,
             None => Vec::new(),
         },
         steam_exact,
+        imdb_id,
     }))
 }
 

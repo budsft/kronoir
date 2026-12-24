@@ -4,7 +4,11 @@
  */
 export function followPointer(event: PointerEvent, area: DOMRect, target: HTMLElement) {
   if (event.pointerType !== 'mouse') return
-  lean(target, ((event.clientX - area.left) / area.width) * 2 - 1, ((event.clientY - area.top) / area.height) * 2 - 1)
+  lean(
+    target,
+    ((event.clientX - area.left) / area.width) * 2 - 1,
+    ((event.clientY - area.top) / area.height) * 2 - 1,
+  )
 }
 
 export function lean(target: HTMLElement, x: number, y: number) {

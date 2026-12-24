@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, Show } from 'solid-js'
-import { daysBetween, formatDate, monthName, today } from '~/lib/dates'
+import { today } from '~/lib/clock'
+import { daysBetween, formatDate, monthName } from '~/lib/dates'
 import { datesOf } from '~/lib/periods'
 import { isComplete, type Day } from './model'
 
@@ -29,6 +30,17 @@ export function DayStrip(props: {
   const todayIndex = createMemo(() => dates().indexOf(today()))
   const center = (position: number) => `${((position + 0.5) / dates().length) * 100}%`
   const manyMonths = createMemo(() => dates().length > 31)
+  /** The names of the months, or every fifth day of a single one. */
+  const marks = createMemo(() =>
+    dates().flatMap((date, position) => {
+      const day = Number(date.slice(8))
+      if (manyMonths()) {
+        const left = `${(position / dates().length) * 100}%`
+        return day === 1 ? [{ label: monthName(Number(date.slice(5, 7))), left }] : []
+      }
+      return day === 1 || day % 5 === 0 ? [{ label: String(day), left: center(position) }] : []
+    }),
+  )
 
   const describe = (date: string) => {
     const day = byDate().get(date)
@@ -140,27 +152,15 @@ export function DayStrip(props: {
         </div>
       </div>
       <div class="figures relative mt-2 h-4 text-xs text-faint" aria-hidden="true">
-        <For each={dates()}>
-          {(date, position) => {
-            const dayOfMonth = Number(date.slice(8))
-            const label = manyMonths()
-              ? dayOfMonth === 1
-                ? monthName(Number(date.slice(5, 7)))
-                : null
-              : dayOfMonth === 1 || dayOfMonth % 5 === 0
-                ? String(dayOfMonth)
-                : null
-            return (
-              label && (
-                <span
-                  class={['absolute top-0', { '-translate-x-1/2': !manyMonths() }]}
-                  style={{ left: manyMonths() ? `${(position() / dates().length) * 100}%` : center(position()) }}
-                >
-                  {label}
-                </span>
-              )
-            )
-          }}
+        <For each={marks()}>
+          {(mark) => (
+            <span
+              class={['absolute top-0', { '-translate-x-1/2': !manyMonths() }]}
+              style={{ left: mark.left }}
+            >
+              {mark.label}
+            </span>
+          )}
         </For>
         <Show when={todayIndex() >= 0}>
           <span

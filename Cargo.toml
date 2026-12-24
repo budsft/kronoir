@@ -47,6 +47,9 @@ wiremock = "0.6"
 [profile.dev]
 # Enough for backtraces, and much faster to link.
 debug = "line-tables-only"
+# Rust 1.100 crashes now and then when it reuses its incremental cache here
+# ("unstable fingerprints for evaluate_obligation").
+incremental = false
 
 [profile.dev.package."*"]
 opt-level = 1

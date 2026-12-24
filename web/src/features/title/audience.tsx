@@ -23,7 +23,10 @@ export function Audience(props: { audience: AudienceData }) {
           <div class="grid grid-cols-[7rem_1fr_5.5rem] items-center gap-4">
             <dt class="text-muted">{row.label}</dt>
             <span class="h-1.5" aria-hidden="true">
-              <span class="block h-full rounded-r-xs bg-foreground/70" style={{ width: `${(row.count / most()) * 100}%` }} />
+              <span
+                class="block h-full rounded-r-xs bg-foreground/70"
+                style={{ width: `${(row.count / most()) * 100}%` }}
+              />
             </span>
             <dd class="figures text-right">{number.format(row.count)}</dd>
           </div>
