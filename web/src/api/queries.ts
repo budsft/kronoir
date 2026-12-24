@@ -1,7 +1,9 @@
-import { QueryClient, queryOptions } from '@tanstack/solid-query'
+import { infiniteQueryOptions, QueryClient, queryOptions } from '@tanstack/solid-query'
 import { ApiError, get } from './client'
 import type {
+  AchievementPage,
   AddedPeriod,
+  GameActivity,
   JourneyItem,
   Media,
   Overview,
@@ -66,4 +68,21 @@ export const titleQuery = (media: Media, id: number) =>
   queryOptions({
     queryKey: ['title', media, id],
     queryFn: ({ signal }) => get<TitlePage>(`/titles/${media}/${id}`, signal),
+  })
+
+export const activityQuery = (appId: number) =>
+  queryOptions({
+    queryKey: ['activity', appId],
+    queryFn: ({ signal }) => get<GameActivity>(`/activity/${appId}`, signal),
+  })
+
+export const achievementsQuery = (appId: number, state: 'unlocked' | 'locked') =>
+  infiniteQueryOptions({
+    queryKey: ['activity', appId, 'achievements', state],
+    queryFn: ({ pageParam, signal }) => {
+      const query = new URLSearchParams(pageParam ? { state, cursor: pageParam } : { state })
+      return get<AchievementPage>(`/activity/${appId}/achievements?${query}`, signal)
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
   })

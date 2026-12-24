@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use super::{
     gate::{Lane, Limits},
     igdb::plain,
+    steamhunters::file_name,
     transport::{ProviderError, Transport, lenient_list, or_default},
 };
 use crate::steam_reviews::{SteamExact, SteamPeriod, SteamSummary};
@@ -100,6 +101,38 @@ impl Steam {
             self.call::<Reviews>(lane, method, recent),
         )?;
         Ok(SteamExact { overall: overall.query_summary.into(), recent: recent.query_summary.into() })
+    }
+
+    /// Achievement keys with the file names of their pictures.
+    pub async fn achievement_icons(
+        &self,
+        lane: Lane,
+        app_id: &str,
+        language: &str,
+    ) -> Result<Vec<(String, String)>, ProviderError> {
+        #[derive(Deserialize)]
+        struct Answer {
+            response: List,
+        }
+        #[derive(Deserialize)]
+        struct List {
+            #[serde(default, deserialize_with = "lenient_list")]
+            achievements: Vec<Achievement>,
+        }
+        #[derive(Deserialize)]
+        struct Achievement {
+            internal_name: String,
+            icon: String,
+        }
+        let url = format!("{}/IPlayerService/GetGameAchievements/v1/", self.api_base);
+        let query = [("appid", app_id), ("language", language), ("format", "json")];
+        let answer: Answer = self.api.json(lane, || self.api.http.get(&url).query(&query)).await?;
+        Ok(answer
+            .response
+            .achievements
+            .into_iter()
+            .filter_map(|achievement| Some((achievement.internal_name, file_name(&achievement.icon)?)))
+            .collect())
     }
 
     /// The app that an id leads to, if it carries the expected name. Old and

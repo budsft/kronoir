@@ -44,6 +44,10 @@ tokio = { version = "1", features = ["test-util"] }
 ts-rs = { version = "12", features = ["serde-json-impl", "no-serde-warnings"] }
 wiremock = "0.6"
 
+[profile.dev]
+# Enough for backtraces, and much faster to link.
+debug = "line-tables-only"
+
 [profile.dev.package."*"]
 opt-level = 1
 

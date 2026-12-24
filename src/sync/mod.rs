@@ -47,16 +47,16 @@ struct Activity {
 }
 
 pub struct Sync {
-    db: Db,
-    events: Events,
-    settings: SettingsStore,
-    catalog: Catalog,
+    pub(crate) db: Db,
+    pub(crate) events: Events,
+    pub(crate) settings: SettingsStore,
+    pub(crate) catalog: Catalog,
     library: Library,
     pub providers: Providers,
     images: reqwest::Client,
     activity: Mutex<Activity>,
     tasks: TaskTracker,
-    shutdown: CancellationToken,
+    pub(crate) shutdown: CancellationToken,
 }
 
 impl Sync {
@@ -105,7 +105,7 @@ impl Sync {
     }
 
     /// Runs in the background until it is done or the server stops.
-    fn spawn(self: &Arc<Self>, work: impl Future<Output = ()> + Send + 'static) {
+    pub(crate) fn spawn(self: &Arc<Self>, work: impl Future<Output = ()> + Send + 'static) {
         let shutdown = self.shutdown.clone();
         self.tasks.spawn(async move {
             tokio::select! {

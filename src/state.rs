@@ -3,6 +3,7 @@ use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
+    activity::{assets::Assets, images::Images},
     auth::{Accounts, Sessions, Throttle, Tokens},
     catalog::Catalog,
     config::Config,
@@ -31,6 +32,8 @@ pub struct App {
     pub catalog: Catalog,
     pub sync: Arc<Sync>,
     pub jobs: Arc<Jobs>,
+    pub assets: Assets,
+    pub images: Arc<Images>,
     /// Cancelled when the server starts shutting down.
     pub shutdown: CancellationToken,
 }
@@ -52,15 +55,11 @@ impl App {
             library.clone(),
             shutdown.clone(),
         )?);
-        let jobs = Jobs::new(
-            db.clone(),
-            events.clone(),
-            settings.clone(),
-            catalog.clone(),
-            sync.clone(),
-            config.backup_dir(),
-            shutdown.clone(),
-        );
+        let assets = Assets::open(db.clone(), config.asset_dir()).await?;
+        let images =
+            Images::new(db.clone(), assets.clone(), sync.clone(), config.endpoints.steam_cdn.clone())?;
+        let images = Arc::new(images);
+        let jobs = Jobs::new(sync.clone(), images.clone(), config.backup_dir());
         Ok(Arc::new(Self {
             accounts: Accounts::new(db.clone(), config.setup_code.clone()),
             sessions: Sessions::new(db.clone()),
@@ -70,6 +69,8 @@ impl App {
             catalog,
             sync,
             jobs: Arc::new(jobs),
+            assets,
+            images,
             settings,
             shutdown,
             events,

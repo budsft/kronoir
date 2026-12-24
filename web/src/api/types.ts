@@ -2,6 +2,22 @@
 
 export type AccountState = { "state": "setup" } | { "state": "signed-out" } | { "state": "signed-in", username: string, };
 
+export type Achievement = { apiName: string, title: string | null, description: string | null, hidden: boolean, 
+/**
+ * Share of players who have it, in percent.
+ */
+rarity: number | null, unlocked: boolean, unlockedAt: number | null, lockedAssetHash: string | null, lockedAssetMimeType: string | null, lockedAssetSourceUrl: string | null, unlockedAssetHash: string | null, unlockedAssetMimeType: string | null, unlockedAssetSourceUrl: string | null, unlockedAssetIdentifier: string | null, imageAvailable: boolean, };
+
+/**
+ * An achievement as it may be shown: a hidden one keeps its secret until it
+ * is unlocked.
+ */
+export type AchievementCard = { key: string, title: string | null, description: string | null, secret: boolean, rarity: number | null, unlocked: boolean, unlockedAt: number | null, hasImage: boolean, };
+
+export type AchievementList = { achievements: Array<Achievement>, nextCursor: string | null, };
+
+export type AchievementPage = { items: Array<AchievementCard>, nextCursor: string | null, };
+
 export type ActivitySummary = { appId: number, playtimeSeconds: number, lastPlayedAt: number | null, achievements: number, unlocked: number, };
 
 export type AddedPeriod = { year: number, period: number, };
@@ -88,6 +104,12 @@ value: string,
  */
 scale: number, votes: number | null, };
 
+export type GameActivity = { summary: ActivitySummary, sessions: number, 
+/**
+ * Days with play time, oldest first.
+ */
+days: Array<PlayDay>, };
+
 export type GlassHighlight = "cover" | "warm" | "cool";
 
 export type GlassSettings = { highlight: boolean, highlightColor: GlassHighlight, 
@@ -103,7 +125,7 @@ export type GlassTreatment = "studio" | "optical" | "echo";
  */
 export type Group = "current" | "stash" | "airing" | "ended" | "upcoming" | "completed";
 
-export type JobId = "timelines" | "anime" | "shows" | "movies" | "games" | "steam-reviews" | "scores" | "cleanup" | "backup";
+export type JobId = "timelines" | "anime" | "shows" | "movies" | "games" | "steam-reviews" | "scores" | "achievement-images" | "cleanup" | "backup";
 
 export type JobList = { 
 /**
@@ -206,6 +228,17 @@ added: boolean, synced: boolean,
 total: number, settled: number, complete: boolean, };
 
 /**
+ * Play time on one of the viewer's calendar days.
+ */
+export type PlayDay = { date: string, seconds: number, 
+/**
+ * Sessions that touched this day.
+ */
+sessions: number, };
+
+export type PlaySession = { id: string, durationSeconds: number, endedAt: number, receivedAt: number, };
+
+/**
  * Something a run could not do.
  */
 export type Problem = { title: string, message: string, };
@@ -279,6 +312,8 @@ export type SearchResults = { items: Array<TitleCard>, };
 export type Season = { number: number, releasedOn: string, };
 
 export type ServerEvent = { "type": "window", media: Media, year: number, period: number, } | { "type": "titles", media: Media, ids: Array<number>, } | { "type": "library", media: Media, } | { "type": "activity" } | { "type": "settings" } | { "type": "jobs" } | { "type": "resync" };
+
+export type SessionList = { sessions: Array<PlaySession>, nextCursor: string | null, };
 
 export type Settings = { theme: Theme, layout: LayoutSettings, ratings: RatingSettings, timeline: TimelineSettings, shelves: Shelves, };
 

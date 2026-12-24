@@ -7,6 +7,7 @@ use jiff::tz::TimeZone;
 
 use super::{JobId, Jobs, run::Run};
 use crate::{
+    activity::{images, upload::GameRef},
     catalog::Part,
     clock::{DAY, HOUR, now_ms, today},
     domain::media::{Media, Period},
@@ -58,6 +59,7 @@ impl Jobs {
             JobId::Games => self.refresh_games(run).await,
             JobId::SteamReviews => self.refresh_steam_reviews(run).await,
             JobId::Scores => self.refresh_scores(run).await,
+            JobId::AchievementImages => self.look_up_achievement_images(run).await,
             JobId::Cleanup => self.clean_up(run).await,
             JobId::Backup => back_up(&self.db, &self.backup_dir, run).await,
         }
@@ -239,6 +241,23 @@ impl Jobs {
             })
             .await;
         Ok(checked(due.len(), run))
+    }
+
+    async fn look_up_achievement_images(&self, run: &Run) -> Result<String> {
+        let due = images::due_for_lookup(&self.db).await?;
+        run.expect(due.len());
+        for (app_id, language) in &due {
+            let game = GameRef { source: "steam".into(), source_game_id: app_id.clone() };
+            if self.images.look_up(Lane::Job, &game, language, 30 * DAY).await {
+                run.done(1, 1);
+            } else {
+                run.failed(1, format!("Steam app {app_id}"), "no provider listed its pictures");
+            }
+        }
+        Ok(match due.len() {
+            0 => "Every picture was looked up less than a month ago.".into(),
+            due => format!("{} looked up.", count(due, "game was", "games were")),
+        })
     }
 
     async fn clean_up(&self, run: &Run) -> Result<String> {

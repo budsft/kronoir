@@ -8,12 +8,16 @@ import { Async, Page, Skeleton } from '~/components/shell/page'
 import { StatusActions, StatusLine } from '~/components/status-actions'
 import { Tinted } from '~/components/tinted'
 import { Button } from '~/components/ui/button'
+import { Achievements } from '~/features/activity/achievements'
+import { PlayHistory } from '~/features/activity/play-history'
 import { formatDate } from '~/lib/dates'
 import { mediaLabel } from '~/lib/media'
 import { periodOf, periodSlug } from '~/lib/periods'
+import { Audience } from './audience'
 import { Facts, factsOf, Section, Tags } from './facts'
 import { Ratings } from './ratings'
 import { Review } from './review'
+import { SteamReviews } from './steam-reviews'
 import { Trailers } from './trailers'
 
 export function TitlePage(props: { media: Media; id: number }) {
@@ -126,6 +130,20 @@ function Body(props: { page: TitleData }) {
               </Section>
             )}
           </Show>
+          <Show when={card().activity}>
+            {(activity) => (
+              <>
+                <Section id="play-history" title="Play history">
+                  <PlayHistory appId={activity().appId} />
+                </Section>
+                <Show when={activity().achievements + activity().unlocked > 0}>
+                  <Section id="achievements" title="Achievements">
+                    <Achievements summary={activity()} />
+                  </Section>
+                </Show>
+              </>
+            )}
+          </Show>
           <Section id="review" title="Your review">
             <Review
               media={card().media}
@@ -134,6 +152,20 @@ function Body(props: { page: TitleData }) {
               review={props.page.entry?.review ?? null}
             />
           </Section>
+          <Show when={props.page.steamExact}>
+            {(exact) => (
+              <Section id="steam-reviews" title="Steam reviews">
+                <SteamReviews exact={exact()} />
+              </Section>
+            )}
+          </Show>
+          <Show when={detail()?.audience}>
+            {(audience) => (
+              <Section id="audience" title="On MyAnimeList">
+                <Audience audience={audience()} />
+              </Section>
+            )}
+          </Show>
           <Show when={detail()?.trailers.length ? detail()?.trailers : null}>
             {(trailers) => (
               <Section id="trailers" title={trailers().length > 1 ? 'Trailers' : 'Trailer'}>

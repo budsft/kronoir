@@ -9,6 +9,7 @@ import { StatusActions, StatusLine } from '~/components/status-actions'
 import { Tinted } from '~/components/tinted'
 import { buttonVariants } from '~/components/ui/button'
 import { CloseButton, Dialog, DialogContent } from '~/components/ui/dialog'
+import { ActivityPeek } from '~/features/activity/activity-peek'
 import { mediaLabel } from '~/lib/media'
 import { Facts, factsOf, Tags } from './facts'
 import { closePeek, peeked, type Peeked } from './peek-state'
@@ -77,6 +78,13 @@ function PeekBody(props: { page: TitlePage; title: Peeked }) {
             seasonNumber: props.title.seasonNumber ?? null,
           }}
         />
+        <Show when={card().activity}>
+          {(activity) => (
+            <div class="mt-8">
+              <ActivityPeek summary={activity()} />
+            </div>
+          )}
+        </Show>
         <Ratings page={props.page} class="mt-8" />
         <Show when={props.page.detail?.story ?? card().synopsis}>
           {(story) => <p class="mt-7 line-clamp-6 leading-relaxed">{story()}</p>}

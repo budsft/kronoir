@@ -1,6 +1,8 @@
-//! HTTP surface. `/api/*` serves the web app and needs a session cookie.
+//! HTTP surface. `/api/*` serves the web app and needs a session cookie;
+//! `/api/v1/*` takes uploads from Krotrek and needs a token.
 
 pub mod account;
+pub mod activity;
 mod events;
 mod extract;
 mod guard;
@@ -8,6 +10,7 @@ mod jobs;
 mod search;
 mod settings;
 mod shelf;
+pub mod v1;
 
 use axum::{
     Json, Router,
@@ -52,6 +55,9 @@ pub fn router(app: AppState) -> Router {
         .route("/library/{media}/skip", post(shelf::skip_many))
         .route("/library/{media}/{id}/status", put(shelf::change_status))
         .route("/library/{media}/{id}/review", put(shelf::save_review).delete(shelf::delete_review))
+        .route("/activity/{app_id}", get(activity::activity))
+        .route("/activity/{app_id}/achievements", get(activity::achievements))
+        .route("/activity/{app_id}/achievements/image", get(activity::achievement_image))
         .route("/search/{media}", get(search::search))
         .route("/locales", get(search::locales))
         .route("/jobs", get(jobs::list))
@@ -65,7 +71,9 @@ pub fn router(app: AppState) -> Router {
         .layer(middleware::from_fn(guard::no_store));
 
     Router::new()
+        .nest("/api/v1", v1::router())
         .nest("/api", ui)
+        .merge(v1::health())
         .route("/healthz", get(health))
         .fallback(get(web::serve))
         .with_state(app)
@@ -75,7 +83,7 @@ pub fn router(app: AppState) -> Router {
         .layer(CatchPanicLayer::custom(guard::panicked))
 }
 
-async fn unknown_route() -> Error {
+pub(crate) async fn unknown_route() -> Error {
     Error::not_found("unknown_route", "there is nothing at this address")
 }
 

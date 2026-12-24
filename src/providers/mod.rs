@@ -5,6 +5,7 @@ pub mod igdb;
 pub mod omdb;
 mod origin;
 pub mod steam;
+pub mod steamhunters;
 pub mod tenrai;
 pub mod tmdb;
 mod transport;
@@ -28,6 +29,7 @@ pub struct Providers {
     pub omdb: omdb::Omdb,
     pub igdb: igdb::Igdb,
     pub steam: steam::Steam,
+    pub steam_hunters: steamhunters::SteamHunters,
 }
 
 impl Providers {
@@ -41,6 +43,7 @@ impl Providers {
             tmdb: tmdb::Tmdb::new(http.clone(), endpoints.tmdb, config.tmdb_access_token.clone()),
             omdb: omdb::Omdb::new(http.clone(), endpoints.omdb, config.omdb_api_key.clone()),
             igdb: igdb::Igdb::new(http.clone(), endpoints.igdb, endpoints.twitch_token, igdb),
+            steam_hunters: steamhunters::SteamHunters::new(http.clone(), endpoints.steam_hunters),
             steam: steam::Steam::new(http, endpoints.steam_api, endpoints.steam_store),
         })
     }

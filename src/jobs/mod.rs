@@ -17,6 +17,7 @@ use tokio::sync::{Notify, Semaphore};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use crate::{
+    activity::images::Images,
     catalog::Catalog,
     clock::now_ms,
     db::Db,
@@ -45,6 +46,7 @@ text_enum! {
         Games = "games",
         SteamReviews = "steam-reviews",
         Scores = "scores",
+        AchievementImages = "achievement-images",
         Cleanup = "cleanup",
         Backup = "backup",
     }
@@ -60,6 +62,7 @@ impl JobId {
             Self::Games => "Games you follow",
             Self::SteamReviews => "Steam reviews",
             Self::Scores => "IMDb, Rotten Tomatoes and Metacritic",
+            Self::AchievementImages => "Achievement pictures",
             Self::Cleanup => "Cleanup",
             Self::Backup => "Backup",
         }
@@ -78,6 +81,7 @@ impl JobId {
             Self::Games => "Updates release dates and details of games you have not finished.",
             Self::SteamReviews => "Counts the reviews of games on your timelines and in your library.",
             Self::Scores => "Updates the scores of shows and movies in your library.",
+            Self::AchievementImages => "Looks up where Steam keeps the pictures of your achievements.",
             Self::Cleanup => "Clears expired sign-ins, old job history and titles nothing refers to.",
             Self::Backup => "Saves a copy of the database and keeps the last 7.",
         }
@@ -94,6 +98,7 @@ impl JobId {
             Self::Games => Schedule::daily("05:30"),
             Self::SteamReviews => Schedule::daily("05:45"),
             Self::Scores => Schedule::daily("06:00"),
+            Self::AchievementImages => Schedule::daily("06:15"),
         }
     }
 }
@@ -150,6 +155,7 @@ pub struct Jobs {
     settings: SettingsStore,
     catalog: Catalog,
     sync: Arc<Sync>,
+    images: Arc<Images>,
     backup_dir: PathBuf,
     zone: TimeZone,
     running: Mutex<HashMap<JobId, Running>>,
@@ -160,28 +166,21 @@ pub struct Jobs {
 }
 
 impl Jobs {
-    pub fn new(
-        db: Db,
-        events: Events,
-        settings: SettingsStore,
-        catalog: Catalog,
-        sync: Arc<Sync>,
-        backup_dir: PathBuf,
-        shutdown: CancellationToken,
-    ) -> Self {
+    pub fn new(sync: Arc<Sync>, images: Arc<Images>, backup_dir: PathBuf) -> Self {
         Self {
-            db,
-            events,
-            settings,
-            catalog,
+            db: sync.db.clone(),
+            events: sync.events.clone(),
+            settings: sync.settings.clone(),
+            catalog: sync.catalog.clone(),
+            shutdown: sync.shutdown.clone(),
             sync,
+            images,
             backup_dir,
             zone: TimeZone::system(),
             running: Mutex::default(),
             slots: Semaphore::new(PARALLEL),
             changed: Notify::new(),
             tasks: TaskTracker::new(),
-            shutdown,
         }
     }
 
