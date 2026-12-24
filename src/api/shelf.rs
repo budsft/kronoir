@@ -11,7 +11,7 @@ use super::extract::{Body, Zone};
 use crate::{
     auth::Owner,
     catalog::{TimelinePage, TimelineYear},
-    details::{self, TitlePage},
+    details::TitlePage,
     domain::media::{Media, Period},
     error::Result,
     journey::{self, JourneyItem},
@@ -60,7 +60,20 @@ pub async fn get_timeline(
     _owner: Owner,
     Path((media, year, period)): Path<(Media, i16, u8)>,
 ) -> Result<Json<TimelinePage>> {
-    Ok(Json(app.catalog.page(Period::new(media, year, period)?).await?))
+    let period = Period::new(media, year, period)?;
+    // Asked first, so a refresh that ends meanwhile is not missed.
+    let syncing = app.sync.open_period(period).await?;
+    Ok(Json(TimelinePage { syncing, ..app.catalog.page(period).await? }))
+}
+
+/// Reads a season or month from its provider again, however fresh it is.
+pub async fn refresh_timeline(
+    State(app): State<AppState>,
+    _owner: Owner,
+    Path((media, year, period)): Path<(Media, i16, u8)>,
+) -> Result<StatusCode> {
+    app.sync.refresh_period(Period::new(media, year, period)?).await?;
+    Ok(StatusCode::ACCEPTED)
 }
 
 #[derive(Serialize)]
@@ -119,6 +132,7 @@ pub async fn change_status(
     Path((media, id)): Path<(Media, i64)>,
     Body(change): Body<StatusChange>,
 ) -> Result<Json<LibraryEntry>> {
+    app.sync.require_title(media, id).await?;
     Ok(Json(app.library.change_status(media, id, change).await?))
 }
 
@@ -127,8 +141,7 @@ pub async fn get_title(
     _owner: Owner,
     Path((media, id)): Path<(Media, i64)>,
 ) -> Result<Json<TitlePage>> {
-    let page = details::stored(&app.db, &app.library, media, id).await?;
-    page.map(Json).ok_or_else(details::unknown_title)
+    Ok(Json(app.sync.title_page(media, id).await?))
 }
 
 #[derive(Deserialize)]
@@ -157,6 +170,7 @@ pub async fn save_review(
     Path((media, id)): Path<(Media, i64)>,
     Body(input): Body<ReviewInput>,
 ) -> Result<Json<LibraryEntry>> {
+    app.sync.require_title(media, id).await?;
     Ok(Json(app.library.save_review(media, id, input).await?))
 }
 

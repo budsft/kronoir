@@ -1,6 +1,6 @@
 //! Provider metadata for titles, kept apart from what the owner did with them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use sqlx::{QueryBuilder, Sqlite, SqliteConnection};
@@ -8,6 +8,7 @@ use sqlx::{QueryBuilder, Sqlite, SqliteConnection};
 use crate::{
     activity::ActivitySummary,
     db::Db,
+    details::Detail,
     domain::media::{Category, Media, Origin, Status},
     error::Result,
     steam_reviews::SteamSummary,
@@ -46,6 +47,9 @@ pub struct Meta {
     pub steam_app_ids: Vec<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub imdb_id: Option<String>,
+    /// When a show's next episode airs, if that is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_on: Option<String>,
 }
 
 /// A title as a provider described it.
@@ -114,6 +118,30 @@ pub struct TitleRow {
     pub steam_app_id: Option<i64>,
     pub meta: String,
     pub tint: Option<String>,
+}
+
+impl From<TitleRow> for Title {
+    fn from(row: TitleRow) -> Self {
+        Self {
+            meta: row.meta(),
+            media: row.media,
+            external_id: row.external_id,
+            title: row.title,
+            original_title: row.original_title,
+            image_url: row.image_url,
+            source_url: row.source_url,
+            format: row.format,
+            category: row.category,
+            released_on: row.released_on,
+            ended_on: row.ended_on,
+            airing_status: row.airing_status,
+            broadcast_day: row.broadcast_day,
+            broadcast_time: row.broadcast_time,
+            broadcast_timezone: row.broadcast_timezone,
+            episodes: row.episodes,
+            steam_app_id: row.steam_app_id,
+        }
+    }
 }
 
 pub const TITLE_COLUMNS: &str = "t.media, t.external_id, t.title, t.original_title, t.image_url, \
@@ -262,6 +290,134 @@ pub async fn find(db: &Db, media: Media, id: i64) -> Result<Option<TitleRow>> {
     let query =
         format!("SELECT {TITLE_COLUMNS} FROM titles t WHERE t.media = ?1 AND t.external_id = ?2");
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(query)).bind(media).bind(id).fetch_optional(&db.read).await?)
+}
+
+/// Ids as one JSON parameter, for `IN (SELECT value FROM json_each(?))`.
+pub(crate) fn id_list(ids: &[i64]) -> String {
+    serde_json::to_string(ids).unwrap_or_else(|_| "[]".into())
+}
+
+pub async fn store_detail(
+    connection: &mut SqliteConnection,
+    media: Media,
+    id: i64,
+    detail: &Detail,
+    now: i64,
+) -> Result<()> {
+    sqlx::query("UPDATE titles SET detail = ?3, detail_at = ?4 WHERE media = ?1 AND external_id = ?2")
+        .bind(media)
+        .bind(id)
+        .bind(serde_json::to_string(detail)?)
+        .bind(now)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+/// Stored titles together with their details; titles without any are absent.
+pub async fn details(db: &Db, media: Media, ids: &[i64]) -> Result<Vec<(Title, Detail)>> {
+    let query = format!(
+        "SELECT {TITLE_COLUMNS} FROM titles t WHERE t.media = ?1 AND t.detail IS NOT NULL
+            AND t.external_id IN (SELECT value FROM json_each(?2))"
+    );
+    let rows: Vec<TitleRow> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+        .bind(media)
+        .bind(id_list(ids))
+        .fetch_all(&db.read)
+        .await?;
+    let stored: HashMap<i64, String> = sqlx::query_as(
+        "SELECT external_id, detail FROM titles WHERE media = ?1 AND detail IS NOT NULL
+            AND external_id IN (SELECT value FROM json_each(?2))",
+    )
+    .bind(media)
+    .bind(id_list(ids))
+    .fetch_all(&db.read)
+    .await?
+    .into_iter()
+    .collect();
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| {
+            let detail = serde_json::from_str(stored.get(&row.external_id)?).ok()?;
+            Some((Title::from(row), detail))
+        })
+        .collect())
+}
+
+/// Which of the titles have details newer than an instant.
+pub async fn detailed_since(db: &Db, media: Media, ids: &[i64], since: i64) -> Result<HashSet<i64>> {
+    let known: Vec<i64> = sqlx::query_scalar(
+        "SELECT external_id FROM titles WHERE media = ?1 AND detail_at >= ?3
+            AND external_id IN (SELECT value FROM json_each(?2))",
+    )
+    .bind(media)
+    .bind(id_list(ids))
+    .bind(since)
+    .fetch_all(&db.read)
+    .await?;
+    Ok(known.into_iter().collect())
+}
+
+/// What a refresh of a title may change that matters to its followers.
+#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
+pub struct AiringState {
+    external_id: i64,
+    released_on: Option<String>,
+    ended_on: Option<String>,
+    airing_status: Option<String>,
+    episodes: Option<i64>,
+}
+
+pub async fn airing_state(db: &Db, media: Media, ids: &[i64]) -> Result<HashMap<i64, AiringState>> {
+    let states: Vec<AiringState> = sqlx::query_as(
+        "SELECT external_id, released_on, ended_on, airing_status, episodes FROM titles
+          WHERE media = ?1 AND external_id IN (SELECT value FROM json_each(?2))",
+    )
+    .bind(media)
+    .bind(id_list(ids))
+    .fetch_all(&db.read)
+    .await?;
+    Ok(states.into_iter().map(|state| (state.external_id, state)).collect())
+}
+
+/// Titles whose cover colour is unknown or belongs to an older cover.
+pub async fn untinted(db: &Db, media: Media, ids: &[i64]) -> Result<Vec<(i64, String)>> {
+    Ok(sqlx::query_as(
+        "SELECT external_id, image_url FROM titles
+          WHERE media = ?1 AND image_url IS NOT NULL AND tint_source IS NOT image_url
+            AND external_id IN (SELECT value FROM json_each(?2))",
+    )
+    .bind(media)
+    .bind(id_list(ids))
+    .fetch_all(&db.read)
+    .await?)
+}
+
+/// The Steam apps of the given games.
+pub async fn steam_apps(db: &Db, ids: &[i64]) -> Result<Vec<i64>> {
+    Ok(sqlx::query_scalar(
+        "SELECT DISTINCT steam_app_id FROM titles WHERE media = 'game' AND steam_app_id IS NOT NULL
+            AND external_id IN (SELECT value FROM json_each(?1))",
+    )
+    .bind(id_list(ids))
+    .fetch_all(&db.read)
+    .await?)
+}
+
+/// Puts the apps that turned out to be the game itself first.
+pub async fn set_steam_apps(db: &Db, id: i64, app_ids: &[i64]) -> Result<()> {
+    let mut tx = db.write().await?;
+    sqlx::query(
+        "UPDATE titles SET steam_app_id = ?2, meta = json_set(meta, '$.steamAppIds', json(?3))
+          WHERE media = 'game' AND external_id = ?1",
+    )
+    .bind(id)
+    .bind(app_ids.first())
+    .bind(id_list(app_ids))
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 /// Statuses of the given titles. Titles that are not in the library are absent.

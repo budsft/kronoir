@@ -103,6 +103,33 @@ export type GlassTreatment = "studio" | "optical" | "echo";
  */
 export type Group = "current" | "stash" | "airing" | "ended" | "upcoming" | "completed";
 
+export type JobId = "timelines" | "anime" | "shows" | "movies" | "games" | "steam-reviews" | "scores" | "cleanup" | "backup";
+
+export type JobList = { 
+/**
+ * The zone clock times are in, e.g. "Europe/London".
+ */
+timeZone: string, jobs: Array<JobState>, };
+
+export type JobRun = { id: number, trigger: Trigger, status: RunStatus, startedAt: number, finishedAt: number | null, 
+/**
+ * Items worked through so far, out of `total`.
+ */
+done: number, total: number, 
+/**
+ * Items that brought something new.
+ */
+changed: number, failed: number, summary: string, problems: Array<Problem>, };
+
+/**
+ * A job as the settings page shows it.
+ */
+export type JobState = { id: JobId, name: string, description: string, enabled: boolean, schedule: Schedule, defaultSchedule: Schedule, nextRunAt: number | null, 
+/**
+ * Why the job cannot run, such as a missing key.
+ */
+blocked: string | null, running: JobRun | null, lastRun: JobRun | null, };
+
 export type JourneyItem = { media: Media, id: number, title: string, imageUrl: string | null, tint: string | null, 
 /**
  * Always `finished` or `dropped`.
@@ -119,6 +146,10 @@ export type LayoutChoice = "default" | "compact" | "poster" | "glass" | "boxes";
 export type LayoutSettings = { views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
 
 export type LibraryEntry = { status: Status, addedAt: number, startedAt: number | null, finishedAt: number | null, droppedAt: number | null, review: Review | null, };
+
+export type LocaleOption = { code: string, label: string, };
+
+export type LocaleOptions = { countries: Array<LocaleOption>, languages: Array<LocaleOption>, };
 
 export type Media = "anime" | "tv" | "movie" | "game";
 
@@ -174,6 +205,11 @@ added: boolean, synced: boolean,
  */
 total: number, settled: number, complete: boolean, };
 
+/**
+ * Something a run could not do.
+ */
+export type Problem = { title: string, message: string, };
+
 export type ProgressItem = { media: Media, id: number, title: string, imageUrl: string | null, tint: string | null, status: Status, group: Group, addedAt: number, startedAt: number | null, 
 /**
  * When it was finished or dropped.
@@ -226,10 +262,19 @@ export type Review = { liked: boolean | null,
  */
 rating: number, impression: string, reviewedAt: number | null, };
 
+export type RunStatus = "running" | "succeeded" | "partial" | "failed" | "cancelled" | "interrupted";
+
+/**
+ * Clock times are written "HH:MM" and mean the server's time zone.
+ */
+export type Schedule = { "kind": "interval", minutes: number, } | { "kind": "daily", at: string, } | { "kind": "weekly", day: Weekday, at: string, };
+
 /**
  * What an API token may do. `admin` includes the other two.
  */
 export type Scope = "ingest" | "read" | "admin";
+
+export type SearchResults = { items: Array<TitleCard>, };
 
 export type Season = { number: number, releasedOn: string, };
 
@@ -333,3 +378,7 @@ export type TitlePage = { card: TitleCard, detail: Detail | null, detailAt: numb
 refreshing: boolean, entry: LibraryEntry | null, externalRatings: Array<ExternalRating>, steamExact: SteamExact | null, };
 
 export type Trailer = { title: string, youtubeId: string, kind: string | null, };
+
+export type Trigger = "schedule" | "manual";
+
+export type Weekday = "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";

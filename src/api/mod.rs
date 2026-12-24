@@ -4,6 +4,8 @@ pub mod account;
 mod events;
 mod extract;
 mod guard;
+mod jobs;
+mod search;
 mod settings;
 mod shelf;
 
@@ -11,7 +13,7 @@ use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, State},
     middleware,
-    routing::{delete, get, post, put},
+    routing::{delete, get, patch, post, put},
 };
 use serde::Serialize;
 use tower_http::{catch_panic::CatchPanicLayer, compression::CompressionLayer};
@@ -45,10 +47,17 @@ pub fn router(app: AppState) -> Router {
             "/timeline/{media}/{year}/{period}",
             get(shelf::get_timeline).put(shelf::add_period).delete(shelf::remove_period),
         )
+        .route("/timeline/{media}/{year}/{period}/refresh", post(shelf::refresh_timeline))
         .route("/titles/{media}/{id}", get(shelf::get_title))
         .route("/library/{media}/skip", post(shelf::skip_many))
         .route("/library/{media}/{id}/status", put(shelf::change_status))
         .route("/library/{media}/{id}/review", put(shelf::save_review).delete(shelf::delete_review))
+        .route("/search/{media}", get(search::search))
+        .route("/locales", get(search::locales))
+        .route("/jobs", get(jobs::list))
+        .route("/jobs/{id}", patch(jobs::change))
+        .route("/jobs/{id}/runs", get(jobs::history))
+        .route("/jobs/{id}/run", post(jobs::start).delete(jobs::stop))
         .route("/events", get(events::stream))
         .fallback(unknown_route)
         .layer(DefaultBodyLimit::max(MAX_BODY))

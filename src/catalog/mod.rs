@@ -1,8 +1,11 @@
 //! The timeline catalogue: which titles arrive in a season or month.
 
 mod read;
+mod store;
 
+pub(crate) use read::GAMES_PER_DAY;
 pub use read::{PeriodState, TimelinePage, TimelineYear};
+pub(crate) use store::{Entry, Page, Window, lifetime};
 
 use crate::{
     clock::now_ms,
@@ -39,6 +42,15 @@ impl Part {
                 .map(|category| part(category.as_str(), shelf.filter_key()))
                 .collect(),
         }
+    }
+
+    /// The countries and languages in the filter.
+    pub fn locale(&self) -> (Vec<String>, Vec<String>) {
+        let list =
+            |codes: &str| codes.split('|').filter(|code| !code.is_empty()).map(str::to_owned).collect();
+        self.filter
+            .split_once(':')
+            .map_or_else(Default::default, |(countries, languages)| (list(countries), list(languages)))
     }
 }
 

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     activity,
+    clock::now_ms,
     db::Db,
     domain::media::{Media, Status},
     error::{Error, Result},
@@ -155,6 +156,28 @@ pub async fn external_ratings(db: &Db, imdb_id: &str) -> Result<Vec<ExternalRati
             .fetch_optional(&db.read)
             .await?;
     Ok(stored.and_then(|stored| serde_json::from_str(&stored).ok()).unwrap_or_default())
+}
+
+pub(crate) async fn ratings_at(db: &Db, imdb_id: &str) -> Result<Option<i64>> {
+    Ok(sqlx::query_scalar("SELECT fetched_at FROM external_ratings WHERE imdb_id = ?1")
+        .bind(imdb_id)
+        .fetch_optional(&db.read)
+        .await?)
+}
+
+pub(crate) async fn store_ratings(db: &Db, imdb_id: &str, ratings: &[ExternalRating]) -> Result<()> {
+    let mut tx = db.write().await?;
+    sqlx::query(
+        "INSERT INTO external_ratings(imdb_id, ratings, fetched_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT(imdb_id) DO UPDATE SET ratings = excluded.ratings, fetched_at = excluded.fetched_at",
+    )
+    .bind(imdb_id)
+    .bind(serde_json::to_string(ratings)?)
+    .bind(now_ms())
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 pub fn unknown_title() -> Error {

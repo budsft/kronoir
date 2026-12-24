@@ -1325,6 +1325,7 @@ version = "1.0.0"
 dependencies = [
  "argon2",
  "axum",
+ "bytes",
  "clap",
  "dotenvy",
  "futures-util",
@@ -2336,6 +2337,8 @@ dependencies = [
  "serde_json",
  "sha2",
  "sqlx-core",
+ "sqlx-mysql",
+ "sqlx-postgres",
  "sqlx-sqlite",
  "syn 2.0.119",
  "thiserror",

@@ -141,6 +141,9 @@ fn item(row: TrackedRow, viewer: &Viewer, today: &str) -> ProgressItem {
     // A show tracked from a later season's premiere is dated by that season.
     let released_on = row.timeline_on.filter(|_| title.media == Media::Tv).or(title.released_on.clone());
     let group = group_of(title.media, status, &title, released_on.as_deref(), today);
+    let episode_today = title.media == Media::Tv
+        && group == Group::Current
+        && title.meta().next_on.as_deref() == Some(today);
     let airing = (group == Group::Airing)
         .then(|| {
             Broadcast::parse(
@@ -169,7 +172,7 @@ fn item(row: TrackedRow, viewer: &Viewer, today: &str) -> ProgressItem {
         released_on,
         ended_on: title.ended_on,
         season_number: row.season_number,
-        airs_today: airing.is_some_and(|airing| airing.today),
+        airs_today: episode_today || airing.is_some_and(|airing| airing.today),
         next_airing_at: airing.and_then(|airing| airing.next_at),
         activity: None,
     }
@@ -416,6 +419,19 @@ mod tests {
 
     fn ids(list: &ProgressList) -> Vec<i64> {
         list.items.iter().map(|item| item.id).collect()
+    }
+
+    #[test]
+    fn a_show_with_an_episode_today_is_on_the_air() {
+        let show = |next: &str| TitleRow {
+            meta: format!(r#"{{"nextOn":"{next}"}}"#),
+            released_on: Some("2020-01-01".into()),
+            ..title(Media::Tv)
+        };
+        let airs = |next, status| item(row(show(next), status), &viewer(), "2026-10-10").airs_today;
+        assert!(airs("2026-10-10", Status::Watching));
+        assert!(!airs("2026-10-11", Status::Watching));
+        assert!(!airs("2026-10-10", Status::Stashed));
     }
 
     #[test]

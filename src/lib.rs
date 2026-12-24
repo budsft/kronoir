@@ -2,6 +2,7 @@ pub mod activity;
 mod airing;
 pub mod api;
 pub mod auth;
+pub mod cache;
 pub mod catalog;
 pub mod clock;
 pub mod config;
@@ -10,13 +11,16 @@ pub mod details;
 pub mod domain;
 pub mod error;
 pub mod events;
+pub mod jobs;
 pub mod journey;
 pub mod library;
 pub mod overview;
 pub mod progress;
+pub mod providers;
 pub mod settings;
 pub mod state;
 pub mod steam_reviews;
+pub mod sync;
 pub mod titles;
 mod web;
 
@@ -40,8 +44,10 @@ pub async fn serve(config: Config) -> Result<()> {
         .map_err(|error| Error::internal("could not listen on the configured address", error))?;
     tracing::info!(version = env!("CARGO_PKG_VERSION"), %address, "Kronoir is running");
 
+    let scheduler = app.config.run_jobs.then(|| tokio::spawn(app.jobs.clone().run_scheduler()));
+
     let shutdown = app.shutdown.clone();
-    let service = api::router(app).into_make_service_with_connect_info::<SocketAddr>();
+    let service = api::router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, service)
         .with_graceful_shutdown(async move {
             stop_signal().await;
@@ -49,7 +55,12 @@ pub async fn serve(config: Config) -> Result<()> {
             shutdown.cancel();
         })
         .await
-        .map_err(|error| Error::internal("the server stopped unexpectedly", error))
+        .map_err(|error| Error::internal("the server stopped unexpectedly", error))?;
+    if let Some(scheduler) = scheduler {
+        let _ = scheduler.await;
+    }
+    app.sync.stopped().await;
+    Ok(())
 }
 
 async fn stop_signal() {

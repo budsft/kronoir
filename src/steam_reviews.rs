@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use sqlx::{QueryBuilder, Sqlite};
 
-use crate::{db::Db, error::Result};
+use crate::{clock::now_ms, db::Db, error::Result, providers::steam::Totals, titles::id_list};
 
 /// All-time totals, in the store's own words.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -67,4 +67,63 @@ pub async fn exact(db: &Db, app_id: i64) -> Result<Option<SteamExact>> {
             .fetch_optional(&db.read)
             .await?;
     Ok(stored.flatten().and_then(|stored| serde_json::from_str(&stored).ok()))
+}
+
+/// When the exact counts of an app were read.
+pub(crate) async fn exact_at(db: &Db, app_id: i64) -> Result<Option<i64>> {
+    let at: Option<Option<i64>> =
+        sqlx::query_scalar("SELECT exact_at FROM steam_reviews WHERE steam_app_id = ?1")
+            .bind(app_id)
+            .fetch_optional(&db.read)
+            .await?;
+    Ok(at.flatten())
+}
+
+/// The apps whose totals are missing or were read before an instant.
+pub(crate) async fn stale(db: &Db, app_ids: &[i64], since: i64) -> Result<Vec<i64>> {
+    Ok(sqlx::query_scalar(
+        "SELECT value FROM json_each(?1)
+          WHERE value NOT IN (SELECT steam_app_id FROM steam_reviews WHERE fetched_at >= ?2)",
+    )
+    .bind(id_list(app_ids))
+    .bind(since)
+    .fetch_all(&db.read)
+    .await?)
+}
+
+pub(crate) async fn store_totals(db: &Db, totals: &[Totals]) -> Result<()> {
+    let now = now_ms();
+    let mut tx = db.write().await?;
+    for Totals { summary, counts_all_purchases } in totals {
+        sqlx::query(
+            "INSERT INTO steam_reviews(steam_app_id, total, percent, score, label, counts_all_purchases, fetched_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(steam_app_id) DO UPDATE SET total = excluded.total, percent = excluded.percent,
+                 score = excluded.score, label = excluded.label,
+                 counts_all_purchases = excluded.counts_all_purchases, fetched_at = excluded.fetched_at",
+        )
+        .bind(summary.app_id)
+        .bind(summary.total)
+        .bind(summary.percent)
+        .bind(summary.score)
+        .bind(&summary.label)
+        .bind(counts_all_purchases)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+pub(crate) async fn store_exact(db: &Db, app_id: i64, exact: &SteamExact) -> Result<()> {
+    let mut tx = db.write().await?;
+    sqlx::query("UPDATE steam_reviews SET exact = ?2, exact_at = ?3 WHERE steam_app_id = ?1")
+        .bind(app_id)
+        .bind(serde_json::to_string(exact)?)
+        .bind(now_ms())
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
 }
