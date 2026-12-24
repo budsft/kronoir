@@ -3,7 +3,7 @@ import { For, Show } from 'solid-js'
 import type { TitlePage } from '~/api/types'
 import { formatDate } from '~/lib/dates'
 
-export type Fact = { label: string; value: string }
+type Fact = { label: string; value: string }
 
 const number = new Intl.NumberFormat()
 const money = new Intl.NumberFormat(undefined, {

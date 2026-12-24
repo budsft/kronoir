@@ -1,0 +1,11 @@
+*
+!Cargo.toml
+!Cargo.lock
+!migrations
+!src
+!web
+web/node_modules
+web/dist
+web/e2e
+web/test-results
+web/playwright-report

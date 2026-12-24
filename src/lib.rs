@@ -2,6 +2,7 @@ pub mod activity;
 mod airing;
 pub mod api;
 pub mod auth;
+pub mod backup;
 pub mod cache;
 pub mod catalog;
 pub mod clock;
@@ -11,6 +12,7 @@ pub mod details;
 pub mod domain;
 pub mod error;
 pub mod events;
+pub mod import;
 pub mod jobs;
 pub mod journey;
 pub mod library;
@@ -63,6 +65,7 @@ pub async fn serve(config: Config) -> Result<()> {
         let _ = scheduler.await;
     }
     app.sync.stopped().await;
+    app.db.close().await;
     Ok(())
 }
 

@@ -5,8 +5,6 @@ import { cn } from '~/lib/cn'
 import { Button } from './button'
 
 export const Dialog = Primitive.Dialog
-export const DialogTrigger = Primitive.DialogTrigger
-export const DialogClose = Primitive.DialogClose
 
 type ContentProps = Omit<ComponentProps<typeof Primitive.DialogContent>, 'class' | 'children'> & {
   class?: string

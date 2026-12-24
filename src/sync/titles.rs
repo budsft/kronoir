@@ -287,12 +287,13 @@ impl Sync {
 
     /// Current facts of tracked anime, many in one request. Returns the
     /// number that changed.
-    pub(crate) async fn refresh_anime(&self, lane: Lane, ids: &[i64]) -> Result<usize> {
+    pub(crate) async fn refresh_anime(self: &Arc<Self>, lane: Lane, ids: &[i64]) -> Result<usize> {
         debug_assert!(ids.len() <= tenrai::BATCH);
         let found = self.providers.tenrai.batch(lane, ids).await?;
         let before = titles::airing_state(&self.db, Media::Anime, ids).await?;
         self.store_titles(&found).await?;
         self.mark_asked(Media::Anime, ids).await?;
+        self.tint(Media::Anime, ids).await;
         let after = titles::airing_state(&self.db, Media::Anime, ids).await?;
         Ok(after.iter().filter(|(id, state)| before.get(id) != Some(state)).count())
     }
@@ -315,12 +316,13 @@ impl Sync {
     }
 
     /// Current facts and details of tracked games, many in one request.
-    pub(crate) async fn refresh_games(&self, lane: Lane, ids: &[i64]) -> Result<usize> {
+    pub(crate) async fn refresh_games(self: &Arc<Self>, lane: Lane, ids: &[i64]) -> Result<usize> {
         let before = titles::airing_state(&self.db, Media::Game, ids).await?;
         let found = self.providers.igdb.details(lane, ids).await?;
         self.store_details(found).await?;
         self.mark_asked(Media::Game, ids).await?;
         self.resolve_steam_apps(lane, ids).await?;
+        self.tint(Media::Game, ids).await;
         let after = titles::airing_state(&self.db, Media::Game, ids).await?;
         Ok(after.iter().filter(|(id, state)| before.get(id) != Some(state)).count())
     }

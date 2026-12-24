@@ -1,23 +1,21 @@
 //! What each job does.
 
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
 use futures_util::{StreamExt, stream};
-use jiff::tz::TimeZone;
 
 use super::{JobId, Jobs, run::Run};
 use crate::{
     activity::{images, upload::GameRef},
+    backup,
     catalog::Part,
-    clock::{DAY, HOUR, now_ms, today},
+    clock::{DAY, HOUR, now_ms},
     domain::media::{Media, Period},
-    error::{Error, Result},
+    error::Result,
     events::Event,
     providers::{Lane, igdb, tenrai},
 };
 
-/// Backups kept, one a day.
-const BACKUPS: usize = 7;
 /// OMDb allows 1,000 requests a day, which opened pages also draw from.
 const SCORES_PER_RUN: i64 = 500;
 
@@ -61,7 +59,7 @@ impl Jobs {
             JobId::Scores => self.refresh_scores(run).await,
             JobId::AchievementImages => self.look_up_achievement_images(run).await,
             JobId::Cleanup => self.clean_up(run).await,
-            JobId::Backup => back_up(&self.db, &self.backup_dir, run).await,
+            JobId::Backup => self.back_up(run).await,
         }
     }
 
@@ -228,6 +226,15 @@ impl Jobs {
         })
     }
 
+    async fn back_up(&self, run: &Run) -> Result<String> {
+        run.expect(1);
+        let backup = backup::create(&self.db, &self.backup_dir).await?;
+        let size = std::fs::metadata(&backup).map_or(0, |file| file.len());
+        run.done(1, 1);
+        let name = backup.file_name().unwrap_or_default().to_string_lossy();
+        Ok(format!("Saved {name} ({:.1} MB).", size as f64 / 1e6))
+    }
+
     async fn clean_up(&self, run: &Run) -> Result<String> {
         let now = now_ms();
         let settings = self.settings.load().await?;
@@ -286,50 +293,4 @@ fn checked(due: usize, run: &Run) -> String {
             format!("{} checked, {changed} with news.", count(due, "title was", "titles were"))
         }
     }
-}
-
-/// Writes a complete copy of the database. The copy is made under another
-/// name, so a file with the final name is always whole.
-async fn back_up(db: &crate::db::Db, dir: &Path, run: &Run) -> Result<String> {
-    let failed = |error: std::io::Error| Error::internal("the backup could not be written", error);
-    run.expect(1);
-    tokio::fs::create_dir_all(dir).await.map_err(failed)?;
-    let date = today(&TimeZone::system());
-    let target = dir.join(format!("kronoir-{date}.db"));
-    let partial = dir.join(format!("kronoir-{date}.db.partial"));
-    match tokio::fs::remove_file(&partial).await {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(failed(error)),
-        _ => {}
-    }
-    let path = partial.to_str().ok_or_else(|| Error::internal("the backup path is not text", dir))?;
-    sqlx::query("VACUUM INTO ?1").bind(path).execute(&db.read).await?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        // It holds the same private data as the database itself.
-        let private = std::fs::Permissions::from_mode(0o600);
-        tokio::fs::set_permissions(&partial, private).await.map_err(failed)?;
-    }
-    tokio::fs::rename(&partial, &target).await.map_err(failed)?;
-
-    let mut backups = Vec::new();
-    let mut entries = tokio::fs::read_dir(dir).await.map_err(failed)?;
-    while let Some(entry) = entries.next_entry().await.map_err(failed)? {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with("kronoir-") && name.ends_with(".db") {
-            backups.push(entry.path());
-        }
-    }
-    // The names sort by date.
-    backups.sort();
-    for old in backups.iter().rev().skip(BACKUPS) {
-        tokio::fs::remove_file(old).await.map_err(failed)?;
-    }
-    let size = tokio::fs::metadata(&target).await.map_err(failed)?.len();
-    run.done(1, 1);
-    Ok(format!(
-        "Saved {} ({:.1} MB).",
-        target.file_name().unwrap_or_default().to_string_lossy(),
-        size as f64 / 1e6
-    ))
 }

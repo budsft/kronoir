@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { JourneyItem } from '~/api/types'
-import { LANES, layOut, monthAt, positionOf, SLOT } from './layout'
+import { LANES, layOut, MARGIN, monthAt, positionOf, SLOT } from './layout'
 
 const item = (id: number, year: number, month: number, day: number): JourneyItem => ({
   media: 'anime',
@@ -24,6 +24,11 @@ describe('layOut', () => {
         .forEach((x, index) => expect(x - positions[index]!).toBeGreaterThanOrEqual(SLOT - 0.001))
     }
     expect(placed.map((entry) => entry.item.id)).toEqual([...items.map((entry) => entry.id), 99])
+  })
+
+  test('the first cover keeps clear of the edge', () => {
+    const { items } = layOut([item(1, 2026, 12, 1)], '2026-12-24')
+    expect(items[0]!.x - SLOT / 2).toBeGreaterThanOrEqual(MARGIN)
   })
 
   test('quiet times are short and the line reaches today', () => {

@@ -391,6 +391,24 @@ impl Jobs {
     }
 }
 
+/// Makes jobs due at once, for the next time the scheduler looks.
+pub async fn run_soon(db: &Db, jobs: &[JobId]) -> Result<()> {
+    let mut tx = db.write().await?;
+    for job in jobs {
+        sqlx::query(
+            "INSERT INTO jobs(id, enabled, schedule, next_run_at, updated_at) VALUES (?1, 1, ?2, ?3, ?3)
+             ON CONFLICT(id) DO UPDATE SET next_run_at = IIF(enabled, excluded.next_run_at, NULL)",
+        )
+        .bind(job)
+        .bind(serde_json::to_string(&job.default_schedule())?)
+        .bind(now_ms())
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 fn sentence(text: &str) -> String {
     let mut characters = text.chars();
     let first = characters.next().map(|first| first.to_uppercase().to_string()).unwrap_or_default();

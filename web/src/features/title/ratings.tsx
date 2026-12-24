@@ -7,7 +7,7 @@ const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumF
 
 type Rating = { source: RatingSource; value: string; unit: string; note: string | null }
 
-export function ratingsOf(page: TitlePage): Rating[] {
+function ratingsOf(page: TitlePage): Rating[] {
   const { card } = page
   const ratings: Rating[] = []
   const own = page.entry?.review?.rating

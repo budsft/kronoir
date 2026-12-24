@@ -58,7 +58,10 @@ export function TimelinePage(props: { media: Media; period: Period; date?: strin
   createEffect(opened, ({ media, year, period }) => {
     rememberPlace(media, { year, period })
     void put(`/timeline/${media}/${year}/${period}`)
-      .then(() => queryClient.invalidateQueries({ queryKey: ['timeline-year', media] }))
+      .then(() => {
+        void queryClient.invalidateQueries({ queryKey: ['timeline-year', media] })
+        void queryClient.invalidateQueries({ queryKey: ['timeline-added', media] })
+      })
       .catch(() => undefined)
   })
 

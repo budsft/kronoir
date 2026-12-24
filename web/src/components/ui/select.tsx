@@ -3,7 +3,7 @@ import { For } from 'solid-js'
 import { cn } from '~/lib/cn'
 import { floating } from './popover'
 
-export type Option<T extends string> = { value: T; label: string }
+type Option<T extends string> = { value: T; label: string }
 
 /** A labelled choice from a short list. */
 export function Select<T extends string>(props: {

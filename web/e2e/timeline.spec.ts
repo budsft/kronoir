@@ -137,6 +137,24 @@ test('the time map goes to a day by keyboard and by hand', async ({ page, kronoi
   await expect.poll(() => reading(page).then((day) => day?.slice(0, 7))).toBe(middle)
 })
 
+test('the picker goes between the years on the shelf and takes a season off it', async ({
+  page,
+  kronoir,
+}) => {
+  kronoir.providers.answer('/tenrai/seasons/', { body: { data: [], pagination: { has_next_page: false } } })
+  await page.goto('/anime/timeline/1998/spring')
+  await expect(page.getByRole('heading', { name: 'A quiet season' })).toBeVisible()
+  await page.goto('/anime/timeline/1999/fall')
+  await page.getByRole('button', { name: /Choose another season/ }).click()
+  await page.getByRole('group', { name: 'Years on your shelf' }).getByRole('button', { name: '1998' }).click()
+  await expect(page.getByRole('textbox', { name: 'Year' })).toHaveValue('1998')
+  await page.getByRole('listitem').filter({ hasText: 'Spring' }).hover()
+  await page.getByRole('button', { name: 'Stop refreshing Spring 1998' }).click()
+  await expect(page.getByRole('button', { name: '1998', exact: true })).toHaveCount(0)
+  const added = await kronoir.get<{ year: number }[]>('/timeline/anime')
+  expect(added.some((period) => period.year === 1998)).toBe(false)
+})
+
 test('a month that was never opened fills up while it is read', async ({ page, kronoir }) => {
   const results = [
     {

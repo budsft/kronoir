@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, Loading, Show } from 'solid-js'
 import { errorMessage, remove } from '~/api/client'
-import { queryClient, timelineYearQuery } from '~/api/queries'
+import { addedPeriodsQuery, queryClient, timelineYearQuery } from '~/api/queries'
 import type { Media, PeriodState } from '~/api/types'
 import { Button } from '~/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
@@ -74,6 +74,9 @@ export function PeriodPicker(props: { media: Media; period: Period; onSelect: (p
             }}
           />
         </Loading>
+        <Loading>
+          <AddedYears media={props.media} year={year()} onChoose={setYear} />
+        </Loading>
       </PopoverContent>
     </Popover>
   )
@@ -97,6 +100,34 @@ function YearInput(props: { value: number; onChange: (year: number) => void }) {
       onKeyDown={(event) => event.key === 'Enter' && commit()}
       class="display figures w-28 rounded-xs bg-transparent text-center text-3xl"
     />
+  )
+}
+
+/** The years with a season or month on the shelf, to go straight to them. */
+function AddedYears(props: { media: Media; year: number; onChoose: (year: number) => void }) {
+  const query = useQuery(() => addedPeriodsQuery(props.media))
+  const years = createMemo(() => [...new Set(query.data.map((period) => period.year))])
+  return (
+    <Show when={years().length > 1}>
+      <div
+        role="group"
+        aria-label="Years on your shelf"
+        class="figures mt-3 flex max-h-24 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto border-t pt-3 text-sm"
+      >
+        <For each={years()}>
+          {(year) => (
+            <button
+              type="button"
+              aria-pressed={props.year === year ? 'true' : 'false'}
+              class="text-muted transition-colors hover:text-foreground aria-pressed:text-foreground"
+              onClick={() => props.onChoose(year)}
+            >
+              {year}
+            </button>
+          )}
+        </For>
+      </div>
+    </Show>
   )
 }
 
@@ -177,7 +208,7 @@ function Choices(props: {
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  class="absolute right-0.5 top-0.5 bg-raised opacity-0 focus-visible:opacity-100 group-hover/period:opacity-100"
+                  class="absolute right-0.5 top-0.5 bg-raised opacity-0 focus-visible:opacity-100 group-hover/period:opacity-100 pointer-coarse:static pointer-coarse:self-center pointer-coarse:opacity-100"
                   aria-label={`Stop refreshing ${periodName(props.media, number)} ${props.year}`}
                   title="Take off the shelf. Your statuses stay."
                   onClick={() => void unshelve(number)}

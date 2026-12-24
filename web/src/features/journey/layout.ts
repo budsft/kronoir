@@ -32,7 +32,7 @@ export function layOut(items: readonly JourneyItem[], today: string): Layout {
   const months: Month[] = []
   const placed: Placed[] = []
   /** Where the next cover fits, for each lane. */
-  const free = Array.from({ length: LANES }, () => 0)
+  const free = Array.from({ length: LANES }, () => MARGIN + SLOT / 2)
   let x = MARGIN
   for (let year = firstYear, month = firstMonth; keyOf(year, month) <= lastDate.slice(0, 7);) {
     const key = keyOf(year, month)

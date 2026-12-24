@@ -2,7 +2,7 @@
 name = "kronoir"
 version = "1.0.0"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.100"
 description = "A timeline-first tracker for anime, TV, movies and games"
 license = "MIT"
 repository = "https://github.com/budsft/kronoir"

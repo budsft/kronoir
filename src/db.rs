@@ -54,6 +54,12 @@ impl Db {
         &self.writer
     }
 
+    /// Closes every connection, which empties the write-ahead log.
+    pub async fn close(&self) {
+        self.read.close().await;
+        self.writer.close().await;
+    }
+
     pub async fn ping(&self) -> Result<()> {
         sqlx::query("SELECT 1").execute(&self.read).await?;
         Ok(())

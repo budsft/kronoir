@@ -17,7 +17,7 @@ const tabs: readonly Tab[] = ['current', 'stash', 'upcoming', 'completed']
 
 export const isTab = (value: unknown): value is Tab => tabs.includes(value as Tab)
 
-export const tabLabel = (tab: Tab, media: Media) =>
+const tabLabel = (tab: Tab, media: Media) =>
   ({
     current: media === 'game' ? 'Playing' : 'Watching',
     stash: 'Stash',

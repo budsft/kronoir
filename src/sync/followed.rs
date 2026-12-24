@@ -18,7 +18,7 @@ use crate::{
 impl Sync {
     /// Unfinished titles of a shelf that are due for a refresh, longest
     /// waiting first. Once nothing about a title moves any more, looking
-    /// again once in a while is enough.
+    /// again once in a while is enough. Imported titles are all due once.
     pub(crate) async fn followed(&self, media: Media) -> Result<Vec<(i64, String)>> {
         let (moving, active, settled) = match media {
             Media::Anime => ("COALESCE(t.airing_status, '') NOT LIKE '%finished%'", 2 * HOUR, 7 * DAY),
@@ -32,8 +32,8 @@ impl Sync {
         let query = format!(
             "SELECT t.external_id, t.title FROM library l
                JOIN titles t ON t.media = l.media AND t.external_id = l.external_id
-              WHERE l.media = ?1 AND l.status IN ('planned', 'watching', 'stashed')
-                AND t.refreshed_at < IIF({moving}, ?2, ?3)
+              WHERE l.media = ?1 AND (t.refreshed_at = 0 OR
+                    (l.status IN ('planned', 'watching', 'stashed') AND t.refreshed_at < IIF({moving}, ?2, ?3)))
               ORDER BY t.refreshed_at"
         );
         let now = now_ms();

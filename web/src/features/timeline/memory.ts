@@ -6,7 +6,7 @@ import type { CategoryFilter } from './model'
 const placeKey = (media: Media) => `kronoir.timeline.${media}`
 const categoryKey = (media: Media) => `kronoir.timeline.${media}.category`
 
-export type Place = { period: Period; date: string }
+type Place = { period: Period; date: string }
 
 /** Where this browser tab last was on a shelf's timeline, or today. */
 export function lastPlace(media: Media): Place {

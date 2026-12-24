@@ -15,7 +15,7 @@ export function Page(props: { class?: string; children: JSX.Element }) {
   )
 }
 
-export function Problem(props: { title: string; message: string; onRetry?: () => void }) {
+function Problem(props: { title: string; message: string; onRetry?: () => void }) {
   return (
     <div role="alert" class="border-y py-10">
       <h2 class="display text-2xl">{props.title}</h2>

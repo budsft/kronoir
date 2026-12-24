@@ -2,7 +2,7 @@ import type { ComponentProps, JSX } from '@solidjs/web'
 import { createUniqueId, omit, Show } from 'solid-js'
 import { cn } from '~/lib/cn'
 
-export const inputClass =
+const inputClass =
   'w-full rounded-sm border border-line-strong bg-transparent px-3 text-foreground transition-colors placeholder:text-faint hover:border-foreground/60 focus:border-foreground focus:outline-none disabled:opacity-45 aria-invalid:border-danger'
 
 export function Input(props: Omit<ComponentProps<'input'>, 'class'> & { class?: string }) {

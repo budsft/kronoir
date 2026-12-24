@@ -23,9 +23,9 @@ use crate::{
 };
 
 const MISSING_KEYS: &str = "Games need IGDB_CLIENT_ID and IGDB_CLIENT_SECRET on the server";
-/// IGDB's maximum per request.
 /// Games to ask the details of at once.
 pub const BATCH: usize = 100;
+/// IGDB's maximum per request.
 const PAGE_SIZE: usize = 500;
 /// Most queries in one multi-query.
 const QUERIES: usize = 10;

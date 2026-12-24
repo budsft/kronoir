@@ -1,0 +1,39 @@
+name: kronoir
+
+services:
+  kronoir:
+    image: ghcr.io/budsft/kronoir:${KRONOIR_VERSION:-latest}
+    # Only matters when KRONOIR_DATA is a folder: it has to belong to this user.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+      TMDB_ACCESS_TOKEN: ${TMDB_ACCESS_TOKEN:-}
+      IGDB_CLIENT_ID: ${IGDB_CLIENT_ID:-}
+      IGDB_CLIENT_SECRET: ${IGDB_CLIENT_SECRET:-}
+      OMDB_API_KEY: ${OMDB_API_KEY:-}
+    ports:
+      - "${KRONOIR_ADDRESS:-127.0.0.1}:${KRONOIR_PORT:-8700}:8700"
+    volumes:
+      - ${KRONOIR_DATA:-data}:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # HTTPS with a certificate that renews itself. Set KRONOIR_HOST and
+  # COMPOSE_PROFILES=https in .env.
+  caddy:
+    profiles: [https]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${KRONOIR_HOST:-localhost} --to kronoir:8700
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - certificates:/data
+    depends_on: [kronoir]
+
+volumes:
+  data:
+  certificates:
