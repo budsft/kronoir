@@ -1,16 +1,20 @@
 import { useQuery } from '@tanstack/solid-query'
 import { Link, useCanGoBack, useRouter } from '@tanstack/solid-router'
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
-import { titleQuery } from '~/api/queries'
+import { errorMessage, post } from '~/api/client'
+import { queryClient, titleQuery } from '~/api/queries'
 import type { Media, TitlePage as TitleData } from '~/api/types'
 import { Async, Page, Skeleton } from '~/components/shell/page'
+import { providerOf, ratingSources } from '~/components/rating-badge'
 import { StatusActions, StatusLine } from '~/components/status-actions'
 import { Tinted } from '~/components/tinted'
 import { Button } from '~/components/ui/button'
 import { Achievements } from '~/features/activity/achievements'
 import { PlayHistory } from '~/features/activity/play-history'
-import { formatDate } from '~/lib/dates'
+import { now } from '~/lib/clock'
+import { formatDate, since } from '~/lib/dates'
 import { mediaLabel } from '~/lib/media'
+import { notifyError } from '~/lib/notify'
 import { periodOf, periodSlug } from '~/lib/periods'
 import { Audience } from './audience'
 import { Facts, factsOf, Section, Tags } from './facts'
@@ -185,6 +189,7 @@ function Body(props: { page: TitleData }) {
           <Section id="facts" title="Facts">
             <Facts facts={facts()} class="-mt-2" />
             <Links page={props.page} class="mt-5" />
+            <Freshness page={props.page} />
             <Show when={detail()?.seasons.length ? detail()?.seasons : null}>
               {(seasons) => (
                 <>
@@ -206,6 +211,41 @@ function Body(props: { page: TitleData }) {
         </aside>
       </Page>
     </article>
+  )
+}
+
+/** When the facts were read, and a way to read them again. */
+function Freshness(props: { page: TitleData }) {
+  const source = () => ratingSources[providerOf[props.page.card.media]].name
+  const text = () => {
+    if (props.page.refreshing) return `Reading from ${source()}`
+    if (!props.page.detail || !props.page.detailAt)
+      return `${source()} did not answer, so only the basics are here.`
+    return `Updated ${since(props.page.detailAt, now())}.`
+  }
+  const refresh = async () => {
+    const { media, id } = props.page.card
+    try {
+      await post(`/titles/${media}/${id}/refresh`)
+    } catch (error) {
+      notifyError(errorMessage(error))
+    }
+    await queryClient.invalidateQueries({ queryKey: ['title', media, id] })
+  }
+  return (
+    <p class="mt-7 text-[0.8125rem] text-muted" aria-live="polite">
+      {text()}{' '}
+      <Show when={!props.page.refreshing}>
+        <Button
+          variant="link"
+          size="bare"
+          class="text-[0.8125rem] font-normal"
+          onClick={() => void refresh()}
+        >
+          {props.page.detail ? 'Update now' : 'Try again'}
+        </Button>
+      </Show>
+    </p>
   )
 }
 

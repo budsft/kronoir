@@ -344,7 +344,6 @@ struct Item {
     #[serde(alias = "first_air_date")]
     release_date: Option<String>,
     poster_path: Option<String>,
-    backdrop_path: Option<String>,
     overview: Option<String>,
     original_language: Option<String>,
     vote_average: Option<f64>,
@@ -576,7 +575,6 @@ impl Item {
         let episode_runtime = self.last_episode_to_air.as_ref().and_then(|episode| episode.runtime);
         Detail {
             tagline: text(self.tagline.clone()),
-            backdrop_url: image(&self.backdrop_path, "w1280"),
             trailers: self.trailers(),
             studios: names(&self.production_companies),
             networks: names(&self.networks),

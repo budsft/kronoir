@@ -42,7 +42,6 @@ pub struct GameList {
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts", rename = "PlaySession"))]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
     pub id: String,
@@ -52,7 +51,6 @@ pub struct Session {
 }
 
 #[derive(Debug, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
 #[serde(rename_all = "camelCase")]
 pub struct SessionList {
     pub sessions: Vec<Session>,
@@ -60,7 +58,6 @@ pub struct SessionList {
 }
 
 #[derive(Debug, Clone, Default, Serialize, sqlx::FromRow)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
 #[serde(rename_all = "camelCase")]
 pub struct Achievement {
     pub api_name: String,
@@ -83,7 +80,6 @@ pub struct Achievement {
 }
 
 #[derive(Debug, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
 #[serde(rename_all = "camelCase")]
 pub struct AchievementList {
     pub achievements: Vec<Achievement>,

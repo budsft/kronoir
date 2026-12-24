@@ -33,6 +33,32 @@ That starts [Caddy](https://caddyserver.com) beside Kronoir, which gets and rene
 
 Behind a proxy of your own, forward to port 8700 and pass on `Host`, `X-Forwarded-Proto` and `X-Forwarded-For`. Cookies are marked secure when the second one says `https`. Do not buffer `/api/events`, or open pages stop updating by themselves; Caddy and Traefik need nothing for this, nginx needs `proxy_buffering off`.
 
+## Without Docker
+
+Kronoir is a single file that needs nothing beside it. Build it with `(cd web && bun install && bun run build)` and `cargo build --release`, then copy `target/release/kronoir` to `/usr/local/bin`. This unit, as `/etc/systemd/system/kronoir.service`, runs it under a user of its own and keeps the data in `/var/lib/kronoir`:
+
+```ini
+[Unit]
+Description=Kronoir
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/kronoir
+# The keys from .env.example
+EnvironmentFile=-/etc/kronoir.env
+Environment=KRONOIR_DATA_DIR=/var/lib/kronoir
+DynamicUser=yes
+StateDirectory=kronoir
+ProtectHome=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`journalctl -u kronoir` shows the setup code.
+
 ## Data and backups
 
 The data folder holds `kronoir.db`, uploaded pictures in `assets/` and backups in `backups/`.
@@ -63,7 +89,7 @@ The database is brought up to date at the start. An older version cannot read it
 docker compose run --rm kronoir reset-password
 ```
 
-It asks for the new password and signs out every device.
+It asks for the new password and signs out every device. Without Docker, every command here is `kronoir …` with the same settings, such as `sudo systemd-run --pty -p DynamicUser=yes -p StateDirectory=kronoir -E KRONOIR_DATA_DIR=/var/lib/kronoir kronoir reset-password`.
 
 ## Import
 

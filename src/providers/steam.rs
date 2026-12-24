@@ -232,7 +232,6 @@ struct QuerySummary {
     review_score: i64,
     review_score_desc: String,
     total_positive: i64,
-    total_negative: i64,
     total_reviews: i64,
 }
 
@@ -240,7 +239,6 @@ impl From<QuerySummary> for SteamPeriod {
     fn from(summary: QuerySummary) -> Self {
         Self {
             positive: summary.total_positive,
-            negative: summary.total_negative,
             total: summary.total_reviews,
             score: summary.review_score,
             label: summary.review_score_desc,

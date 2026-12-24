@@ -137,6 +137,26 @@ test('the play history is a chart, a calendar and a table', async ({ page, krono
   await expect(section.getByRole('row').nth(1)).toContainText(/session|\d/)
 })
 
+test('details that could not be read are named and asked for again', async ({ page, kronoir }) => {
+  const film = {
+    id: 779,
+    title: 'Low Water',
+    release_date: '2031-03-21',
+    genre_ids: [18],
+    original_language: 'en',
+  }
+  kronoir.providers.answer('/tmdb/discover/movie', { body: { total_pages: 1, results: [film] } })
+  kronoir.providers.answer('/tmdb/movie/779', { status: 403 })
+  await page.goto('/movie/timeline/2031/3')
+  await page.getByRole('button', { name: 'Low Water', exact: true }).click()
+  await page.getByRole('link', { name: 'Open the full page' }).click()
+  await expect(page.getByText('TMDB did not answer, so only the basics are here.')).toBeVisible()
+  kronoir.providers.answer('/tmdb/movie/779', { body: { ...film, overview: 'It rises.', genres: [] } })
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText('It rises.')).toBeVisible()
+  await expect(page.getByText('Updated just now.')).toBeVisible()
+})
+
 test('a title nobody has opened yet is fetched, and an unknown one explained', async ({ page, kronoir }) => {
   expectConsole('404')
   kronoir.providers.answer('/tmdb/movie/777', {

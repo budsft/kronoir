@@ -519,13 +519,8 @@ async fn add_steam_reviews(
     ];
     let (score, label, percent) = steps[(app_id % 5) as usize];
     let total = 40 + (app_id * 7_907) % 61_000;
-    let period = |total: i64| SteamPeriod {
-        positive: total * percent / 100,
-        negative: total - total * percent / 100,
-        total,
-        score,
-        label: label.into(),
-    };
+    let period =
+        |total: i64| SteamPeriod { positive: total * percent / 100, total, score, label: label.into() };
     sqlx::query(
         "INSERT INTO steam_reviews(steam_app_id, total, percent, score, label, fetched_at, exact, exact_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?6)",

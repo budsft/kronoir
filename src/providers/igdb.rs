@@ -37,7 +37,7 @@ const LIST_FIELDS: &str = "id,name,slug,url,first_release_date,release_dates.dat
     game_type.type,version_parent,external_games.external_game_source.name,external_games.name,external_games.uid";
 
 const DETAIL_FIELDS: &str = "id,name,slug,url,summary,storyline,first_release_date,cover.image_id,\
-    artworks.image_id,total_rating,total_rating_count,genres.name,themes.name,game_modes.name,\
+    total_rating,total_rating_count,genres.name,themes.name,game_modes.name,\
     player_perspectives.name,platforms.name,game_type.type,version_parent,videos.name,videos.video_id,\
     external_games.external_game_source.name,external_games.name,external_games.uid,\
     involved_companies.developer,involved_companies.publisher,involved_companies.company.name";
@@ -455,8 +455,6 @@ struct Game {
     #[serde(default, deserialize_with = "lenient_list")]
     release_dates: Vec<Release>,
     cover: Option<Picture>,
-    #[serde(default, deserialize_with = "lenient_list")]
-    artworks: Vec<Picture>,
     total_rating: Option<f64>,
     total_rating_count: Option<i64>,
     #[serde(default, deserialize_with = "lenient_list")]
@@ -593,7 +591,6 @@ impl Game {
     fn detail(&self) -> Detail {
         Detail {
             background: text(self.storyline.clone()),
-            backdrop_url: self.artworks.first().map(|artwork| image(artwork, "screenshot_big_2x")),
             trailers: self
                 .videos
                 .iter()

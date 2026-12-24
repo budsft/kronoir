@@ -69,15 +69,12 @@ impl Sync {
         let mut page = page.ok_or_else(details::unknown_title)?;
         let target = Target::Title(media, id);
         page.refreshing = self.is_running(&target);
-        if !page.refreshing && !self.failed_recently(&target) && !self.due(media, id).await?.is_nothing()
+        if !page.refreshing
+            && !self.failed_recently(&target)
+            && !self.due(media, id, now_ms()).await?.is_nothing()
         {
-            let sync = self.clone();
+            self.refresh_title(media, id, now_ms());
             page.refreshing = true;
-            self.spawn(async move {
-                if let Err(error) = sync.refresh_title(Lane::Page, media, id).await {
-                    tracing::info!(%media, id, %error, "a title could not be refreshed");
-                }
-            });
         }
         Ok(page)
     }
@@ -93,47 +90,53 @@ impl Sync {
         Ok(())
     }
 
-    /// Brings whatever is due up to date. Returns whether anything was.
-    pub(crate) async fn refresh_title(
-        self: &Arc<Self>,
-        lane: Lane,
-        media: Media,
-        id: i64,
-    ) -> Result<bool> {
-        let Some(mut claim) = self.claim(Target::Title(media, id)) else { return Ok(false) };
-        let result: Result<bool> = async {
-            let mut due = self.due(media, id).await?;
-            if due.is_nothing() {
-                return Ok(false);
-            }
-            if due.detail {
-                self.fetch_detail(lane, media, id).await?;
-                // Details bring the ids that scores are looked up by.
-                due = self.due(media, id).await?;
-            }
-            if let Some(imdb_id) = due.ratings {
-                self.refresh_ratings(lane, &imdb_id).await?;
-            }
-            if let Some(app_id) = due.reviews {
-                self.refresh_exact_reviews(lane, app_id).await?;
-            }
-            Ok(true)
-        }
-        .await;
-        claim.failed = result.is_err();
-        drop(claim);
-        // Also sent after a failure: the page stops showing that it refreshes.
-        self.events.send(Event::Titles { media, ids: vec![id] });
-        result
+    /// Reads a title from its providers again, however fresh it is.
+    pub async fn refresh_title_now(self: &Arc<Self>, media: Media, id: i64) -> Result<()> {
+        self.require_title(media, id).await?;
+        // Seen from the end of time, everything is due.
+        self.refresh_title(media, id, i64::MAX);
+        Ok(())
     }
 
-    async fn due(&self, media: Media, id: i64) -> Result<Due> {
+    /// Brings what is due at `now` up to date, in the background.
+    fn refresh_title(self: &Arc<Self>, media: Media, id: i64, now: i64) {
+        // Claimed here already, so that whoever asks next sees it running.
+        let Some(mut claim) = self.claim(Target::Title(media, id)) else { return };
+        let sync = self.clone();
+        self.spawn(async move {
+            let result = sync.read_title(media, id, now).await;
+            claim.failed = result.is_err();
+            drop(claim);
+            if let Err(error) = result {
+                tracing::info!(%media, id, %error, "a title could not be refreshed");
+            }
+            // Also sent after a failure: the page stops showing that it refreshes.
+            sync.events.send(Event::Titles { media, ids: vec![id] });
+        });
+    }
+
+    async fn read_title(self: &Arc<Self>, media: Media, id: i64, now: i64) -> Result<()> {
+        let mut due = self.due(media, id, now).await?;
+        if due.detail {
+            self.fetch_detail(Lane::Page, media, id).await?;
+            // Details bring the ids that scores are looked up by.
+            due = self.due(media, id, now).await?;
+        }
+        if let Some(imdb_id) = due.ratings {
+            self.refresh_ratings(Lane::Page, &imdb_id).await?;
+        }
+        if let Some(app_id) = due.reviews {
+            self.refresh_exact_reviews(Lane::Page, app_id).await?;
+        }
+        Ok(())
+    }
+
+    async fn due(&self, media: Media, id: i64, now: i64) -> Result<Due> {
         let Some(row) = titles::find(&self.db, media, id).await? else {
             return Ok(Due { detail: true, ..Due::default() });
         };
         let steam_app = row.steam_candidates().first().copied();
         let title = Title::from(row);
-        let now = now_ms();
         let detail_at: Option<i64> =
             sqlx::query_scalar("SELECT detail_at FROM titles WHERE media = ?1 AND external_id = ?2")
                 .bind(media)

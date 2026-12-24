@@ -2,19 +2,11 @@
 
 export type AccountState = { "state": "setup" } | { "state": "signed-out" } | { "state": "signed-in", username: string, };
 
-export type Achievement = { apiName: string, title: string | null, description: string | null, hidden: boolean, 
-/**
- * Share of players who have it, in percent.
- */
-rarity: number | null, unlocked: boolean, unlockedAt: number | null, lockedAssetHash: string | null, lockedAssetMimeType: string | null, lockedAssetSourceUrl: string | null, unlockedAssetHash: string | null, unlockedAssetMimeType: string | null, unlockedAssetSourceUrl: string | null, unlockedAssetIdentifier: string | null, imageAvailable: boolean, };
-
 /**
  * An achievement as it may be shown: a hidden one keeps its secret until it
  * is unlocked.
  */
 export type AchievementCard = { key: string, title: string | null, description: string | null, secret: boolean, rarity: number | null, unlocked: boolean, unlockedAt: number | null, hasImage: boolean, };
-
-export type AchievementList = { achievements: Array<Achievement>, nextCursor: string | null, };
 
 export type AchievementPage = { items: Array<AchievementCard>, nextCursor: string | null, };
 
@@ -36,7 +28,11 @@ export type Bootstrap = { version: string, account: AccountState,
 /**
  * Only when signed in.
  */
-settings: Settings | null, providers: ConfiguredProviders | null, };
+settings: Settings | null, providers: ConfiguredProviders | null, 
+/**
+ * The number of the last event before all this was read.
+ */
+events: number | null, };
 
 export type BoxOpening = "click" | "hover" | "drag";
 
@@ -74,7 +70,7 @@ export type DateLabel = { field: DateField, format: DateFormat, };
  * Provider facts that only the title page needs. Fields that do not apply to
  * a medium stay empty.
  */
-export type Detail = { tagline: string | null, story: string | null, background: string | null, backdropUrl: string | null, trailers: Array<Trailer>, 
+export type Detail = { tagline: string | null, story: string | null, background: string | null, trailers: Array<Trailer>, 
 /**
  * Other names of the title, best known first.
  */
@@ -236,8 +232,6 @@ export type PlayDay = { date: string, seconds: number,
  */
 sessions: number, };
 
-export type PlaySession = { id: string, durationSeconds: number, endedAt: number, receivedAt: number, };
-
 /**
  * Something a run could not do.
  */
@@ -311,9 +305,7 @@ export type SearchResults = { items: Array<TitleCard>, };
 
 export type Season = { number: number, releasedOn: string, };
 
-export type ServerEvent = { "type": "window", media: Media, year: number, period: number, } | { "type": "titles", media: Media, ids: Array<number>, } | { "type": "library", media: Media, } | { "type": "activity" } | { "type": "settings" } | { "type": "jobs" } | { "type": "resync" };
-
-export type SessionList = { sessions: Array<PlaySession>, nextCursor: string | null, };
+export type ServerEvent = { "type": "window", media: Media, year: number, period: number, } | { "type": "titles", media: Media, ids: Array<number>, } | { "type": "library", media: Media, } | { "type": "activity" } | { "type": "settings" } | { "type": "jobs" } | { "type": "resync" } | { "type": "connected" };
 
 export type Settings = { theme: Theme, layout: LayoutSettings, ratings: RatingSettings, timeline: TimelineSettings, shelves: Shelves, };
 
@@ -355,7 +347,7 @@ recent: SteamPeriod, };
 /**
  * Exact counts for one time range.
  */
-export type SteamPeriod = { positive: number, negative: number, total: number, score: number, label: string, };
+export type SteamPeriod = { positive: number, total: number, score: number, label: string, };
 
 /**
  * All-time totals, in the store's own words.

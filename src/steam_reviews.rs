@@ -26,7 +26,6 @@ pub struct SteamSummary {
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
 pub struct SteamPeriod {
     pub positive: i64,
-    pub negative: i64,
     pub total: i64,
     pub score: i64,
     pub label: String,

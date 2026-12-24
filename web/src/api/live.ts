@@ -41,21 +41,49 @@ function handle(event: ServerEvent) {
       break
     case 'resync':
       void queryClient.invalidateQueries()
+      void reloadSettings()
       break
   }
 }
 
-/** Follows the server's events until the returned function is called. */
-export function followEvents() {
-  let connected = false
-  const source = new EventSource('/api/events')
-  source.addEventListener('open', () => {
-    // Anything may have changed while the connection was down.
-    if (connected) handle({ type: 'resync' })
-    connected = true
-  })
-  source.addEventListener('message', (message) => {
-    handle(JSON.parse(message.data as string) as ServerEvent)
-  })
-  return () => source.close()
+/** How long a tab may be out of sight before it stops listening. */
+const PATIENCE = 10_000
+
+/**
+ * Follows the server's events until the returned function is called. `seen`
+ * is the number of the last event the page already knows about.
+ *
+ * Hidden tabs let go of their connection: over plain HTTP, a browser opens
+ * only six to a server, and pages in further tabs would wait for ever.
+ */
+export function followEvents(seen: number) {
+  let source: EventSource | undefined
+  let leaving: ReturnType<typeof setTimeout> | undefined
+
+  const connect = () => {
+    source = new EventSource('/api/events')
+    source.addEventListener('message', (message) => {
+      const event = JSON.parse(message.data as string) as ServerEvent
+      const number = Number(message.lastEventId)
+      if (event.type !== 'connected') handle(event)
+      else if (number !== seen) handle({ type: 'resync' })
+      seen = number
+    })
+  }
+  const disconnect = () => {
+    source?.close()
+    source = undefined
+  }
+  const follow = () => {
+    clearTimeout(leaving)
+    if (document.visibilityState === 'hidden') leaving = setTimeout(disconnect, PATIENCE)
+    else if (!source) connect()
+  }
+  follow()
+  document.addEventListener('visibilitychange', follow)
+  return () => {
+    document.removeEventListener('visibilitychange', follow)
+    clearTimeout(leaving)
+    disconnect()
+  }
 }

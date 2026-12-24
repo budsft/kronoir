@@ -51,7 +51,6 @@ pub struct Detail {
     pub tagline: Option<String>,
     pub story: Option<String>,
     pub background: Option<String>,
-    pub backdrop_url: Option<String>,
     pub trailers: Vec<Trailer>,
     /// Other names of the title, best known first.
     pub also_known_as: Vec<String>,

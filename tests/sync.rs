@@ -216,6 +216,40 @@ async fn opening_a_title_fetches_what_is_missing() {
 }
 
 #[tokio::test]
+async fn a_title_is_read_again_on_request() {
+    let server = MockServer::start().await;
+    let answer = |overview: &str| {
+        let film =
+            json!({ "id": 5, "title": "Low Water", "release_date": "2010-05-01", "overview": overview });
+        ResponseTemplate::new(200).set_body_json(film)
+    };
+    // It fails once, although the title is known from a list.
+    Mock::given(path("/tmdb/movie/5"))
+        .respond_with(ResponseTemplate::new(403))
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(path("/tmdb/movie/5")).respond_with(answer("It rises.")).expect(2).mount(&server).await;
+    let mut client = client(&server).await;
+    client.add_title("movie", 5, "Low Water", "2010-05-01").await;
+    let title = "/api/titles/movie/5";
+    assert_eq!(client.get(title).await.json["refreshing"], true);
+    let failed = eventually(&mut client, title, |page| page["refreshing"] == false).await.json;
+    assert_eq!((&failed["detail"], &failed["card"]["title"]), (&Value::Null, &json!("Low Water")));
+
+    // Somebody who asks does not have to wait until the failure is forgotten.
+    let refresh = "/api/titles/movie/5/refresh";
+    assert_eq!(client.post(refresh, json!({})).await.status, StatusCode::ACCEPTED);
+    assert_eq!(client.get(title).await.json["refreshing"], true);
+    let read = eventually(&mut client, title, |page| page["refreshing"] == false).await.json;
+    assert_eq!(read["card"]["synopsis"], "It rises.");
+    // Nor until it is out of date.
+    client.post(refresh, json!({})).await;
+    let first = read["detailAt"].as_i64().unwrap();
+    eventually(&mut client, title, |page| page["detailAt"].as_i64().unwrap() > first).await;
+}
+
+#[tokio::test]
 async fn games_come_with_reviews_and_the_right_steam_app() {
     let server = MockServer::start().await;
     Mock::given(path("/twitch/token"))

@@ -45,6 +45,8 @@ pub struct Bootstrap {
     /// Only when signed in.
     pub settings: Option<Settings>,
     pub providers: Option<ConfiguredProviders>,
+    /// The number of the last event before all this was read.
+    pub events: Option<i64>,
 }
 
 pub async fn bootstrap(app: &AppState, owner: Option<&Owner>) -> Result<Bootstrap> {
@@ -55,8 +57,9 @@ pub async fn bootstrap(app: &AppState, owner: Option<&Owner>) -> Result<Bootstra
         } else {
             AccountState::SignedOut
         };
-        return Ok(Bootstrap { version, account, settings: None, providers: None });
+        return Ok(Bootstrap { version, account, settings: None, providers: None, events: None });
     };
+    let events = app.events.last();
     let config = &app.config;
     Ok(Bootstrap {
         version,
@@ -67,6 +70,7 @@ pub async fn bootstrap(app: &AppState, owner: Option<&Owner>) -> Result<Bootstra
             igdb: config.igdb_client_id.is_some() && config.igdb_client_secret.is_some(),
             omdb: config.omdb_api_key.is_some(),
         }),
+        events: Some(events),
     })
 }
 

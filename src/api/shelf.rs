@@ -150,6 +150,16 @@ pub async fn get_title(
     Ok(Json(app.sync.title_page(media, id).await?))
 }
 
+/// Reads a title from its providers again, however fresh it is.
+pub async fn refresh_title(
+    State(app): State<AppState>,
+    _owner: Owner,
+    Path((media, id)): Path<(Media, i64)>,
+) -> Result<StatusCode> {
+    app.sync.refresh_title_now(media, id).await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
 #[derive(Deserialize)]
 pub struct SkipMany {
     items: Vec<SkipItem>,

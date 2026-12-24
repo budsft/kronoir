@@ -52,7 +52,7 @@ function Root() {
 
 function SignedIn() {
   onSettled(() => {
-    const stopEvents = followEvents()
+    const stopEvents = followEvents(bootstrap()?.events ?? 0)
     // What is current, upcoming or on today depends on the date.
     const stopTime = keepTime(() => void queryClient.invalidateQueries())
     return () => {
