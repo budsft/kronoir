@@ -1,0 +1,270 @@
+/* A solid block of glass. The cover hangs in the middle of it, so it shifts
+   against the engraving on the front as the block turns. */
+
+@property --x {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --y {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer components {
+  .glass {
+    --depth: 3rem;
+    --margin: 1rem;
+    --shine: 255 255 255;
+    --edge: rgb(var(--shine) / 0.34);
+    --light: transparent;
+    position: relative;
+    perspective: 62rem;
+    padding: 0.75rem 1.75rem 2rem 0.75rem;
+    transition:
+      --x 160ms ease-out,
+      --y 160ms ease-out;
+
+    @variant dark {
+      --edge: rgb(var(--shine) / 0.2);
+    }
+
+    &[data-light='cover'] {
+      --light: oklch(from var(--tint) 0.72 max(c, 0.09) h);
+    }
+    &[data-light='warm'] {
+      --light: oklch(0.84 0.12 72);
+    }
+    &[data-light='cool'] {
+      --light: oklch(0.8 0.09 238);
+    }
+  }
+
+  .glass-block {
+    position: relative;
+    /* The well and the engraving below it give the block its height. */
+    display: grid;
+    grid-template-rows: auto 6.25rem;
+    padding: var(--margin) var(--margin) 0;
+    transform-style: preserve-3d;
+    transform: rotateX(-9deg) rotateY(-25deg);
+    transition: transform 700ms var(--ease-out);
+  }
+
+  .glass:hover .glass-block,
+  .glass:has(.glass-open:focus-visible) .glass-block {
+    transform: rotateX(calc(var(--y) * -7deg)) rotateY(calc(var(--x) * 10deg)) scale(1.04);
+    transition-duration: 450ms;
+  }
+
+  .glass-pane {
+    position: absolute;
+    overflow: hidden;
+    border: 1px solid var(--edge);
+    pointer-events: none;
+  }
+
+  .glass-front,
+  .glass-rear {
+    inset: 0;
+    border-radius: 3px;
+  }
+
+  .glass-front {
+    background: linear-gradient(200deg, rgb(var(--shine) / 0.13), rgb(var(--shine) / 0.02) 45%, rgb(var(--shine) / 0.07));
+    transform: translateZ(calc(var(--depth) / 2));
+  }
+
+  .glass-rear {
+    background: linear-gradient(20deg, oklch(from var(--tint) l min(c, 0.06) h / 0.32), oklch(from var(--tint) l min(c, 0.06) h / 0.1));
+    transform: translateZ(calc(var(--depth) / -2));
+  }
+
+  .glass-side {
+    inset: 0 auto;
+    width: var(--depth);
+    background: linear-gradient(to bottom, rgb(var(--shine) / 0.2), rgb(var(--shine) / 0.05) 60%, rgb(var(--shine) / 0.14));
+  }
+  .glass-left {
+    left: calc(var(--depth) / -2);
+    transform: rotateY(-90deg);
+  }
+  .glass-right {
+    right: calc(var(--depth) / -2);
+    transform: rotateY(90deg);
+  }
+
+  .glass-lid,
+  .glass-base {
+    inset: auto 0;
+    height: var(--depth);
+  }
+  .glass-lid {
+    top: calc(var(--depth) / -2);
+    background: linear-gradient(100deg, rgb(var(--shine) / 0.38), rgb(var(--shine) / 0.12) 40%, rgb(var(--shine) / 0.26));
+    transform: rotateX(90deg);
+  }
+  .glass-base {
+    bottom: calc(var(--depth) / -2);
+    background: linear-gradient(90deg, oklch(from var(--tint) l min(c, 0.08) h / 0.4), transparent);
+    transform: rotateX(-90deg);
+  }
+
+  /* What a side of the block shows of the cover: its edge, drawn out. */
+  .glass-smear {
+    position: absolute;
+    inset: var(--margin) 0 6.25rem;
+    width: 100%;
+    height: calc(100% - 6.25rem - var(--margin));
+    max-width: none;
+    object-fit: cover;
+    opacity: 0.6;
+    filter: blur(7px) saturate(1.15);
+    transform: scale(1.5, 1.02);
+  }
+  .glass-left .glass-smear {
+    object-position: 0 50%;
+  }
+  .glass-right .glass-smear {
+    object-position: 100% 50%;
+  }
+
+  .glass-well {
+    position: relative;
+    display: block;
+    aspect-ratio: 2 / 3;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+
+  .glass-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 2px;
+  }
+
+  .glass-reflection {
+    position: absolute;
+    inset: 0;
+    transform: translate(calc(var(--x) * 7%), calc(var(--y) * 5%));
+  }
+
+  .glass-engraving {
+    position: absolute;
+    inset: auto 0 0;
+    height: 6.25rem;
+    padding: 0.9rem var(--margin) 0;
+  }
+
+  /* Studio: one large softbox, mirrored on the front. */
+  .glass[data-treatment='studio'] .glass-reflection {
+    inset: -20% -30%;
+    background: linear-gradient(
+      112deg,
+      transparent 28%,
+      rgb(var(--shine) / 0.05) 28.2%,
+      rgb(var(--shine) / 0.24) 47%,
+      rgb(var(--shine) / 0.05) 47.2%,
+      transparent 52%,
+      rgb(var(--shine) / 0.09) 52.2%,
+      rgb(var(--shine) / 0.03) 58%,
+      transparent 58.2%
+    );
+  }
+
+  /* Optical depth: a deep cover, bent and magnified along the rim. */
+  .glass[data-treatment='optical'] {
+    --depth: 4.25rem;
+
+    .glass-art {
+      transform: translateZ(calc(var(--depth) * -0.3));
+    }
+    .glass-rim {
+      transform: translateZ(calc(var(--depth) * 0.28)) scale(1.04);
+      filter: blur(1.5px) saturate(1.25);
+      mask-image: radial-gradient(ellipse 74% 70%, transparent 62%, black 100%);
+    }
+    .glass-reflection {
+      background:
+        radial-gradient(ellipse 70% 62% at 50% 42%, transparent 60%, rgb(var(--shine) / 0.2) 104%),
+        linear-gradient(to bottom, rgb(var(--shine) / 0.16), transparent 12%);
+    }
+  }
+
+  /* Internal reflections: the cover repeats deeper in the block. */
+  .glass[data-treatment='echo'] {
+    --depth: 4.75rem;
+
+    .glass-art {
+      transform: translateZ(calc(var(--depth) * 0.24));
+    }
+    .glass-echo {
+      opacity: 0.5;
+      filter: saturate(0.8);
+      transform: translate3d(4%, -1.5%, calc(var(--depth) * -0.12)) scale(0.97);
+    }
+    .glass-echo-far {
+      opacity: 0.3;
+      transform: translate3d(8%, -3%, calc(var(--depth) * -0.42)) scale(0.94);
+    }
+    .glass-reflection {
+      background: linear-gradient(
+        96deg,
+        rgb(var(--shine) / 0.16),
+        transparent 9%,
+        transparent 74%,
+        rgb(var(--shine) / 0.13) 80%,
+        transparent 88%
+      );
+    }
+  }
+
+  /* Its shadow, and the light the glass gathers and throws on the ground. */
+  .glass-ground {
+    position: absolute;
+    inset: auto 0.5rem 0.75rem 1rem;
+    height: 2.5rem;
+    pointer-events: none;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      filter: blur(12px);
+      transition: opacity 500ms ease-out;
+    }
+    &::before {
+      background: var(--shadow);
+    }
+    &::after {
+      inset: 20% 14% 8% 22%;
+      background: radial-gradient(closest-side, var(--light), transparent);
+      opacity: 0.35;
+    }
+  }
+  .glass:hover .glass-ground::after,
+  .glass:has(.glass-open:focus-visible) .glass-ground::after {
+    opacity: 0.95;
+  }
+
+  .glass-open {
+    position: absolute;
+    inset: 0;
+    border-radius: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glass-block,
+    .glass-front {
+      --x: 0;
+      --y: 0;
+    }
+  }
+}

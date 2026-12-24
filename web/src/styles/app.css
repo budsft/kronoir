@@ -1,0 +1,204 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource-variable/bodoni-moda/opsz.css';
+@import '@fontsource-variable/bodoni-moda/opsz-italic.css';
+@import '../features/progress/glass.css';
+@import '../features/progress/boxes.css';
+
+@plugin '@iconify/tailwind4';
+
+/* Themes -------------------------------------------------------------------
+   Ink, bone and one red. Covers bring every other colour. */
+
+@custom-variant dark {
+  &:where([data-theme='noir'], [data-theme='noir'] *, [data-theme='black'], [data-theme='black'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme='system'], [data-theme='system'] *) {
+      @slot;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: oklch(0.976 0.002 250);
+    --surface: oklch(0.996 0.001 250);
+    --raised: oklch(1 0 0);
+    --foreground: oklch(0.21 0.012 264);
+    --muted-foreground: oklch(0.45 0.012 264);
+    --faint-foreground: oklch(0.54 0.01 264);
+    --line: oklch(0.21 0.012 264 / 0.13);
+    --line-strong: oklch(0.21 0.012 264 / 0.3);
+    --wash: oklch(0.21 0.012 264 / 0.05);
+    --wash-strong: oklch(0.21 0.012 264 / 0.1);
+    --tint-l: 0.9;
+    --tint-c: 0.05;
+    --now: oklch(0.55 0.215 27);
+    --danger: oklch(0.5 0.17 20);
+    --shadow: oklch(0.21 0.02 264 / 0.18);
+  }
+
+  :root:where([data-theme='noir'], [data-theme='black']) {
+    @variant dark {
+      color-scheme: dark;
+    }
+  }
+
+  :root {
+    @variant dark {
+      color-scheme: dark;
+      --background: oklch(0.165 0.004 264);
+      --surface: oklch(0.198 0.005 264);
+      --raised: oklch(0.232 0.006 264);
+      --foreground: oklch(0.93 0.014 88);
+      --muted-foreground: oklch(0.73 0.012 88);
+      --faint-foreground: oklch(0.62 0.01 88);
+      --line: oklch(0.93 0.014 88 / 0.12);
+      --line-strong: oklch(0.93 0.014 88 / 0.3);
+      --wash: oklch(0.93 0.014 88 / 0.055);
+      --wash-strong: oklch(0.93 0.014 88 / 0.11);
+      --tint-l: 0.31;
+      --tint-c: 0.065;
+      --now: oklch(0.65 0.215 28);
+      --danger: oklch(0.72 0.14 20);
+      --shadow: oklch(0 0 0 / 0.55);
+    }
+  }
+
+  :root[data-theme='black'] {
+    --background: oklch(0 0 0);
+    --surface: oklch(0.155 0.004 264);
+    --raised: oklch(0.195 0.005 264);
+  }
+
+  * {
+    border-color: var(--line);
+  }
+
+  html {
+    background: var(--background);
+    scrollbar-color: var(--line-strong) transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--foreground);
+    color: var(--background);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bodoni Moda Variable', 'Bodoni 72', Didot, serif;
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted-foreground);
+  --color-faint: var(--faint-foreground);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-wash: var(--wash);
+  --color-wash-strong: var(--wash-strong);
+  --color-now: var(--now);
+  --color-danger: var(--danger);
+
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+
+  --shadow-float: 0 1px 1px var(--shadow), 0 12px 32px -8px var(--shadow);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* State attributes the headless components set. */
+@custom-variant data-open (&:where([data-open]:not([data-open='false'])));
+@custom-variant data-checked (&:where([data-checked]:not([data-checked='false'])));
+@custom-variant data-disabled (&:where([data-disabled]:not([data-disabled='false'])));
+@custom-variant data-active (&:where([data-active]:not([data-active='false'])));
+@custom-variant data-highlighted (&:where([data-highlighted]:not([data-highlighted='false'])));
+@custom-variant data-pressed (&:where([data-pressed]:not([data-pressed='false'])));
+@custom-variant data-selected (&:where([data-selected]:not([data-selected='false'])));
+
+/* Type --------------------------------------------------------------------- */
+
+/* Dates and names. Bodoni's hairlines need size, so never below 20px. */
+@utility display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+/* A ground in the hue of a cover, at a lightness that suits the theme. Set
+   `--tint` to the cover's colour. */
+@utility bg-tint {
+  background-color: oklch(from var(--tint) var(--tint-l) min(c, var(--tint-c)) h);
+}
+
+@utility bg-tint-fade {
+  background-image: linear-gradient(
+    to bottom,
+    oklch(from var(--tint) var(--tint-l) min(c, var(--tint-c)) h),
+    var(--tint-end, var(--background))
+  );
+}
+
+/* Lining figures that line up in columns. */
+@utility figures {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

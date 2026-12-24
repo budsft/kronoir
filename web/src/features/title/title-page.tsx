@@ -1,0 +1,184 @@
+import { useQuery } from '@tanstack/solid-query'
+import { Link, useCanGoBack, useRouter } from '@tanstack/solid-router'
+import { createEffect, createMemo, For, Show } from 'solid-js'
+import { titleQuery } from '~/api/queries'
+import type { Media, TitlePage as TitleData } from '~/api/types'
+import { Cover } from '~/components/cover'
+import { Async, Page, Skeleton } from '~/components/shell/page'
+import { StatusActions, StatusLine } from '~/components/status-actions'
+import { Tinted } from '~/components/tinted'
+import { Button } from '~/components/ui/button'
+import { formatDate } from '~/lib/dates'
+import { mediaLabel } from '~/lib/media'
+import { periodOf, periodSlug } from '~/lib/periods'
+import { Facts, factsOf, Section, Tags } from './facts'
+import { Ratings } from './ratings'
+import { Review } from './review'
+import { Trailers } from './trailers'
+
+export function TitlePage(props: { media: Media; id: number }) {
+  return (
+    <Async problem="This title could not be loaded" fallback={<TitleSkeleton />}>
+      <LoadedTitle media={props.media} id={props.id} />
+    </Async>
+  )
+}
+
+function LoadedTitle(props: { media: Media; id: number }) {
+  const query = useQuery(() => titleQuery(props.media, props.id))
+  return <Show when={query.data}>{(page) => <Body page={page()} />}</Show>
+}
+
+function BackButton() {
+  const router = useRouter()
+  const canGoBack = useCanGoBack()
+  return (
+    <Show when={canGoBack()}>
+      <Button variant="ghost" size="sm" class="-ml-3 text-foreground" onClick={() => router.history.back()}>
+        <i class="icon-[lucide--arrow-left] size-4" aria-hidden="true" />
+        Back
+      </Button>
+    </Show>
+  )
+}
+
+function Body(props: { page: TitleData }) {
+  const card = () => props.page.card
+  const detail = () => props.page.detail
+  const facts = createMemo(() => factsOf(props.page))
+  const line = createMemo(() =>
+    [mediaLabel[card().media], card().releasedOn?.slice(0, 4), card().credits.slice(0, 2).join(', ')].filter(Boolean),
+  )
+  createEffect(
+    () => card().title,
+    (title) => {
+      document.title = `${title} · Kronoir`
+      return () => {
+        document.title = 'Kronoir'
+      }
+    },
+  )
+  return (
+    <article>
+      <Tinted tint={card().tint}>
+        <Page class="pb-12 pt-5 md:pb-14">
+          <div class="flex min-h-9 items-center justify-between">
+            <BackButton />
+            <Show when={card().releasedOn}>
+              {(date) => (
+                <Link
+                  to="/$media/timeline/$year/$period"
+                  params={{
+                    media: card().media,
+                    year: date().slice(0, 4),
+                    period: periodSlug(card().media, periodOf(card().media, date()).period),
+                  }}
+                  search={{ date: date() }}
+                  class="ml-auto inline-flex items-center gap-2 text-sm underline decoration-line-strong underline-offset-4 hover:decoration-foreground"
+                >
+                  <i class="icon-[lucide--calendar-days] size-4" aria-hidden="true" />
+                  {formatDate(date())}
+                </Link>
+              )}
+            </Show>
+          </div>
+          <div class="mt-6 grid items-end gap-x-12 gap-y-7 sm:grid-cols-[13rem_1fr] lg:grid-cols-[19rem_1fr]">
+            <Cover
+              src={card().imageUrl}
+              title={card().title}
+              tint={card().tint}
+              eager
+              class="w-44 shadow-float sm:w-full"
+            />
+            <div class="min-w-0">
+              <p class="text-sm">{line().join(' · ')}</p>
+              <h1 class="display mt-3 text-[clamp(2.5rem,6vw,5.5rem)] leading-[0.98] [overflow-wrap:anywhere]">
+                {card().title}
+              </h1>
+              <Show when={card().originalTitle && card().originalTitle !== card().title}>
+                <p class="mt-3 text-lg text-muted">{card().originalTitle}</p>
+              </Show>
+              <Show when={detail()?.tagline}>
+                <p class="display mt-4 text-2xl italic">{detail()?.tagline}</p>
+              </Show>
+              <Tags tags={[...card().genres, ...card().themes, ...card().demographics]} class="mt-4" />
+              <StatusLine
+                media={card().media}
+                status={card().status}
+                entry={props.page.entry}
+                class="mt-7 font-medium"
+              />
+              <StatusActions item={card()} class="mt-3" />
+            </div>
+          </div>
+        </Page>
+      </Tinted>
+      <Page class="grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_22rem] xl:grid-cols-[1fr_25rem]">
+        <div class="min-w-0 space-y-12">
+          <Ratings page={props.page} />
+          <Show when={detail()?.story ?? card().synopsis}>
+            {(story) => (
+              <Section id="story" title="Story">
+                <p class="max-w-[68ch] whitespace-pre-line text-[1.0625rem] leading-relaxed">{story()}</p>
+                <Show when={detail()?.background}>
+                  <p class="mt-5 max-w-[68ch] whitespace-pre-line text-muted">{detail()?.background}</p>
+                </Show>
+              </Section>
+            )}
+          </Show>
+          <Section id="review" title="Your review">
+            <Review
+              media={card().media}
+              id={card().id}
+              title={card().title}
+              review={props.page.entry?.review ?? null}
+            />
+          </Section>
+          <Show when={detail()?.trailers.length ? detail()?.trailers : null}>
+            {(trailers) => (
+              <Section id="trailers" title={trailers().length > 1 ? 'Trailers' : 'Trailer'}>
+                <Trailers trailers={trailers()} />
+              </Section>
+            )}
+          </Show>
+        </div>
+        <aside class="min-w-0">
+          <Section id="facts" title="Facts">
+            <Facts facts={facts()} class="-mt-2" />
+            <Show when={detail()?.seasons.length ? detail()?.seasons : null}>
+              {(seasons) => (
+                <>
+                  <h3 class="mt-7 text-sm font-medium">Season premieres</h3>
+                  <ol class="figures mt-2 divide-y text-sm">
+                    <For each={seasons()}>
+                      {(season) => (
+                        <li class="flex justify-between gap-4 py-2">
+                          <span>Season {season.number}</span>
+                          <span class="text-muted">{formatDate(season.releasedOn)}</span>
+                        </li>
+                      )}
+                    </For>
+                  </ol>
+                </>
+              )}
+            </Show>
+          </Section>
+        </aside>
+      </Page>
+    </article>
+  )
+}
+
+function TitleSkeleton() {
+  return (
+    <Page class="pt-16">
+      <div role="status" aria-label="Loading the title" class="grid items-end gap-12 sm:grid-cols-[13rem_1fr] lg:grid-cols-[19rem_1fr]">
+        <Skeleton class="aspect-[2/3] w-44 sm:w-full" />
+        <div>
+          <Skeleton class="h-24 w-3/4" />
+          <Skeleton class="mt-6 h-10 w-72" />
+        </div>
+      </div>
+    </Page>
+  )
+}

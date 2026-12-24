@@ -1,0 +1,59 @@
+import { createSignal, For, Show } from 'solid-js'
+import type { Trailer } from '~/api/types'
+
+/** Loads YouTube's player only when a trailer is started. */
+export function Trailers(props: { trailers: readonly Trailer[] }) {
+  const [playing, setPlaying] = createSignal<string | null>(null)
+  return (
+    <ul class="grid gap-x-6 gap-y-8 sm:grid-cols-2">
+      <For each={props.trailers} keyed={(trailer) => trailer.youtubeId}>
+        {(trailer) => (
+          <li class="sm:first:col-span-2">
+            <div class="relative aspect-video overflow-hidden rounded-sm bg-black">
+              <Show
+                when={playing() === trailer().youtubeId}
+                fallback={
+                  <button
+                    type="button"
+                    class="group absolute inset-0"
+                    aria-label={`Play ${trailer().title}`}
+                    onClick={() => setPlaying(trailer().youtubeId)}
+                  >
+                    <img
+                      src={`https://i.ytimg.com/vi/${trailer().youtubeId}/hqdefault.jpg`}
+                      alt=""
+                      loading="lazy"
+                      class="size-full object-cover opacity-80 transition-opacity group-hover:opacity-100"
+                    />
+                    <span class="absolute bottom-0 left-0 flex size-14 items-center justify-center bg-background text-foreground transition-colors group-hover:bg-foreground group-hover:text-background">
+                      <i class="icon-[lucide--play] size-6" aria-hidden="true" />
+                    </span>
+                  </button>
+                }
+              >
+                <iframe
+                  class="size-full"
+                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailer().youtubeId)}?autoplay=1`}
+                  title={trailer().title}
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  allowfullscreen
+                />
+              </Show>
+            </div>
+            <p class="mt-2.5 flex items-baseline justify-between gap-4 text-sm">
+              <span class="min-w-0 truncate">{trailer().title}</span>
+              <a
+                href={`https://www.youtube.com/watch?v=${encodeURIComponent(trailer().youtubeId)}`}
+                target="_blank"
+                rel="noreferrer"
+                class="shrink-0 text-muted underline decoration-line-strong underline-offset-4 hover:text-foreground"
+              >
+                YouTube
+              </a>
+            </p>
+          </li>
+        )}
+      </For>
+    </ul>
+  )
+}

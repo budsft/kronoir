@@ -1,0 +1,67 @@
+pub mod activity;
+mod airing;
+pub mod api;
+pub mod auth;
+pub mod catalog;
+pub mod clock;
+pub mod config;
+pub mod db;
+pub mod details;
+pub mod domain;
+pub mod error;
+pub mod events;
+pub mod journey;
+pub mod library;
+pub mod overview;
+pub mod progress;
+pub mod settings;
+pub mod state;
+pub mod steam_reviews;
+pub mod titles;
+mod web;
+
+use std::net::SocketAddr;
+
+use config::Config;
+use error::{Error, Result};
+use state::App;
+
+/// Runs the server until it is asked to stop.
+pub async fn serve(config: Config) -> Result<()> {
+    let address = config.bind;
+    let app = App::new(config).await?;
+    if app.accounts.needs_setup().await?
+        && let Some(code) = app.accounts.setup_code()
+    {
+        tracing::info!("no account exists yet; open Kronoir and enter this setup code: {code}");
+    }
+    let listener = tokio::net::TcpListener::bind(address)
+        .await
+        .map_err(|error| Error::internal("could not listen on the configured address", error))?;
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), %address, "Kronoir is running");
+
+    let shutdown = app.shutdown.clone();
+    let service = api::router(app).into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, service)
+        .with_graceful_shutdown(async move {
+            stop_signal().await;
+            tracing::info!("shutting down");
+            shutdown.cancel();
+        })
+        .await
+        .map_err(|error| Error::internal("the server stopped unexpectedly", error))
+}
+
+async fn stop_signal() {
+    let interrupt = async { tokio::signal::ctrl_c().await.expect("Ctrl-C handler") };
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("SIGTERM handler")
+            .recv()
+            .await;
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! { () = interrupt => {}, () = terminate => {} }
+}

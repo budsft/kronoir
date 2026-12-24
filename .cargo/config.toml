@@ -1,0 +1,4 @@
+# `cargo test` writes the TypeScript types the web app imports.
+[env]
+TS_RS_EXPORT_DIR = { value = "web/src/api", relative = true }
+TS_RS_LARGE_INT = "number"

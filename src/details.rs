@@ -1,0 +1,162 @@
+//! Everything a title page shows beyond the card.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    activity,
+    db::Db,
+    domain::media::{Media, Status},
+    error::{Error, Result},
+    library::{Library, LibraryEntry},
+    steam_reviews::{self, SteamExact},
+    titles::{self, TitleCard},
+};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
+#[serde(rename_all = "camelCase")]
+pub struct Trailer {
+    pub title: String,
+    pub youtube_id: String,
+    pub kind: Option<String>,
+}
+
+/// How MyAnimeList members have the title on their lists.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
+#[serde(rename_all = "camelCase")]
+pub struct Audience {
+    pub watching: i64,
+    pub completed: i64,
+    pub on_hold: i64,
+    pub dropped: i64,
+    pub planned: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
+#[serde(rename_all = "camelCase")]
+pub struct Season {
+    pub number: i64,
+    pub released_on: String,
+}
+
+/// Provider facts that only the title page needs. Fields that do not apply to
+/// a medium stay empty.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
+#[serde(default, rename_all = "camelCase")]
+pub struct Detail {
+    pub tagline: Option<String>,
+    pub story: Option<String>,
+    pub background: Option<String>,
+    pub backdrop_url: Option<String>,
+    pub trailers: Vec<Trailer>,
+    /// Other names of the title, best known first.
+    pub also_known_as: Vec<String>,
+
+    pub studios: Vec<String>,
+    pub producers: Vec<String>,
+    pub networks: Vec<String>,
+    pub creators: Vec<String>,
+    pub directors: Vec<String>,
+    pub developers: Vec<String>,
+    pub publishers: Vec<String>,
+
+    /// What it was adapted from, such as "Manga".
+    pub source: Option<String>,
+    pub broadcast: Option<String>,
+    pub runtime_minutes: Option<i64>,
+    pub certification: Option<String>,
+    pub collection: Option<String>,
+    pub countries: Vec<String>,
+    pub languages: Vec<String>,
+    pub budget: Option<i64>,
+    pub revenue: Option<i64>,
+    pub season_count: Option<i64>,
+    pub seasons: Vec<Season>,
+
+    pub rank: Option<i64>,
+    pub popularity_rank: Option<i64>,
+    pub members: Option<i64>,
+    pub favorites: Option<i64>,
+    pub audience: Option<Audience>,
+
+    pub game_modes: Vec<String>,
+    pub perspectives: Vec<String>,
+}
+
+/// A score from outside the title's own provider.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
+pub struct ExternalRating {
+    pub source: crate::domain::settings::RatingSource,
+    /// As the source writes it, such as "8.1" or "94".
+    pub value: String,
+    /// What the value is out of: 10 or 100.
+    pub scale: i64,
+    pub votes: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
+#[serde(rename_all = "camelCase")]
+pub struct TitlePage {
+    pub card: TitleCard,
+    pub detail: Option<Detail>,
+    pub detail_at: Option<i64>,
+    /// Newer details are being fetched; an event follows when they arrive.
+    pub refreshing: bool,
+    pub entry: Option<LibraryEntry>,
+    pub external_ratings: Vec<ExternalRating>,
+    pub steam_exact: Option<SteamExact>,
+}
+
+/// Reads a title page from what is stored. `None` if the title is unknown.
+pub async fn stored(db: &Db, library: &Library, media: Media, id: i64) -> Result<Option<TitlePage>> {
+    let Some(row) = titles::find(db, media, id).await? else { return Ok(None) };
+    let (detail, detail_at): (Option<String>, Option<i64>) =
+        sqlx::query_as("SELECT detail, detail_at FROM titles WHERE media = ?1 AND external_id = ?2")
+            .bind(media)
+            .bind(id)
+            .fetch_one(&db.read)
+            .await?;
+    let entry = library.entry(media, id).await?;
+    let candidates = row.steam_candidates();
+    let imdb_id = row.meta().imdb_id;
+    let mut card = TitleCard::new(row, entry.as_ref().map_or(Status::Planned, |entry| entry.status));
+    let mut steam_exact = None;
+    if media == Media::Game {
+        if let Some(app_id) = candidates.first() {
+            card.steam = steam_reviews::summaries(db, &[*app_id]).await?.remove(app_id);
+            steam_exact = steam_reviews::exact(db, *app_id).await?;
+        }
+        card.activity = activity::attach(db, &[(id, candidates)]).await?.remove(&id);
+    }
+    Ok(Some(TitlePage {
+        card,
+        // A document from an older version is refetched instead of failing.
+        detail: detail.and_then(|stored| serde_json::from_str(&stored).ok()),
+        detail_at,
+        refreshing: false,
+        entry,
+        external_ratings: match imdb_id {
+            Some(imdb_id) => external_ratings(db, &imdb_id).await?,
+            None => Vec::new(),
+        },
+        steam_exact,
+    }))
+}
+
+pub async fn external_ratings(db: &Db, imdb_id: &str) -> Result<Vec<ExternalRating>> {
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT ratings FROM external_ratings WHERE imdb_id = ?1")
+            .bind(imdb_id)
+            .fetch_optional(&db.read)
+            .await?;
+    Ok(stored.and_then(|stored| serde_json::from_str(&stored).ok()).unwrap_or_default())
+}
+
+pub fn unknown_title() -> Error {
+    Error::not_found("unknown_title", "that title could not be found")
+}

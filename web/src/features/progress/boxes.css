@@ -1,0 +1,468 @@
+/* Archive boxes, on shelves or on their own. Every length follows from the
+   width of a box, so the whole scene scales with the page.
+
+   z runs towards the reader: a box's front stands at half its depth, and
+   pulling a box out moves it along z. */
+
+@property --pull {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer components {
+  .shelves {
+    container-type: inline-size;
+
+    /* Cloth, card and paper. */
+    --cloth-l: 0.6;
+    --paper: oklch(0.975 0.012 88);
+    --ink: oklch(0.24 0.012 264);
+
+    --board-top: oklch(0.8 0.045 76);
+    --board-edge: oklch(0.7 0.055 72);
+    --board-end: oklch(0.58 0.055 68);
+    --grain: oklch(0.45 0.06 60 / 0.16);
+
+    @variant dark {
+      --cloth-l: 0.37;
+      --paper: oklch(0.9 0.018 88);
+      --board-top: oklch(0.33 0.032 58);
+      --board-edge: oklch(0.42 0.04 58);
+      --board-end: oklch(0.25 0.028 55);
+      --grain: oklch(0.12 0.02 50 / 0.35);
+    }
+
+    &[data-material='metal'] {
+      --board-top: oklch(0.88 0.004 255);
+      --board-edge: oklch(0.76 0.006 255);
+      --board-end: oklch(0.62 0.006 255);
+      --grain: transparent;
+
+      @variant dark {
+        --board-top: oklch(0.36 0.005 255);
+        --board-edge: oklch(0.52 0.006 255);
+        --board-end: oklch(0.27 0.005 255);
+      }
+    }
+  }
+
+  .shelf {
+    --cell: calc((100cqi - var(--slack)) / var(--columns));
+    --w: calc(var(--cell) * 0.86);
+    --h: calc(var(--w) * 0.6);
+    --d: calc(var(--w) * 0.7);
+    /* A shelf is a little deeper than its boxes. */
+    --shelf-d: calc(var(--d) * 1.1);
+    --board-t: 0.875rem;
+    /* How far the case floats in front of the box it came out of. */
+    --clear: calc(var(--w) * 0.34);
+    /* Undoes the sideways and downward drift of coming forward. */
+    --drift-x: 0;
+    --drift-y: 0;
+    /* Turns the case to face the reader, whatever the camera. */
+    --face-x: 0deg;
+    --face-y: 0deg;
+    --slack: 0px;
+    position: relative;
+
+    &:has([data-state='open'], [data-state='ajar']) {
+      z-index: 1;
+    }
+  }
+
+  .shelf-scene {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), var(--cell));
+    align-items: end;
+    height: calc(var(--h) + var(--w) * 0.36 + var(--board-t));
+    padding-bottom: var(--board-t);
+    transform-style: preserve-3d;
+  }
+
+  /* Camera A: from the upper left, without perspective. The skew keeps the
+     boards level. */
+  .shelves[data-camera='a'] .shelf {
+    --slack: calc(100cqi * 0.05);
+    --drift-x: 0.268;
+    --drift-y: -0.336;
+    --face-x: 18deg;
+    --face-y: 15deg;
+  }
+  .shelves[data-camera='a'] .shelf-scene {
+    transform-origin: left bottom;
+    transform: translateX(calc(var(--shelf-d) * 0.13)) skewY(-4.733deg) rotateX(-18deg) rotateY(-15deg);
+  }
+
+  /* Camera B: straight on, from above. */
+  .shelves[data-camera='b'] .shelf {
+    --drift-y: -0.28;
+    --face-x: 9deg;
+    perspective: 4200px;
+    perspective-origin: 50% -1100px;
+  }
+
+  /* Without shelving every box stands on its own. */
+  .shelves[data-camera='none'] .shelf {
+    --drift-x: 0.85;
+    --drift-y: -0.45;
+    --face-x: 18deg;
+    --face-y: 24deg;
+    --board-t: 1.5rem;
+  }
+  .shelves[data-camera='none'] .shelf-scene {
+    transform-style: flat;
+  }
+  .shelves[data-camera='none'] .box {
+    perspective: 1100px;
+    perspective-origin: 50% 30%;
+    transform-style: flat;
+
+    &:is([data-state='open'], [data-state='ajar']) {
+      z-index: 1;
+    }
+  }
+  .shelves[data-camera='none'] .box-body {
+    transform: rotateX(-18deg) rotateY(-24deg) scale(0.86) translateZ(calc(var(--pull) * var(--d) * 0.5));
+  }
+
+  /* Boards ------------------------------------------------------------------ */
+
+  .board {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--board-t);
+    transform-style: preserve-3d;
+    pointer-events: none;
+
+    i {
+      position: absolute;
+    }
+  }
+  .board-top {
+    inset: calc(var(--shelf-d) / -2) 0 auto;
+    height: var(--shelf-d);
+    background:
+      linear-gradient(to bottom, rgb(0 0 0 / 0.42), transparent 70%),
+      repeating-linear-gradient(0deg, transparent 0 9px, var(--grain) 9px 10px, transparent 10px 23px), var(--board-top);
+    transform: rotateX(90deg);
+  }
+  .board-edge {
+    inset: 0;
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.22), transparent 2px, transparent 60%, rgb(0 0 0 / 0.22)),
+      repeating-linear-gradient(0deg, transparent 0 4px, var(--grain) 4px 5px, transparent 5px 9px), var(--board-edge);
+    transform: translateZ(calc(var(--shelf-d) / 2));
+  }
+  .board-end {
+    inset: 0 calc(var(--shelf-d) / -2) 0 auto;
+    width: var(--shelf-d);
+    background: var(--board-end);
+    transform: rotateY(90deg);
+  }
+  /* The shadow a board throws on the wall below it. */
+  .board-shade {
+    inset: 100% 0 auto;
+    height: 3.5rem;
+    background: linear-gradient(to bottom, var(--shadow), transparent);
+    opacity: 0.55;
+    transform: translateZ(calc(var(--shelf-d) / -2));
+  }
+
+  /* Boxes ------------------------------------------------------------------- */
+
+  .box {
+    /* Closing timings; opening ones follow below. */
+    --lid: 0;
+    --lift: 0;
+    position: relative;
+    height: var(--h);
+    transform-style: preserve-3d;
+    transition:
+      --pull 620ms var(--ease-out) 760ms,
+      --x 160ms ease-out,
+      --y 160ms ease-out;
+
+    &:not([data-state='open'], [data-opening='hover']):hover {
+      --pull: 0.07;
+      transition-delay: 0s;
+    }
+    &[data-state='ajar'] {
+      --pull: 0.6;
+      --lid: 0.3;
+      --lift: 0.3;
+      transition-delay: 0s;
+    }
+    &[data-state='open'] {
+      --pull: 1;
+      --lid: 1;
+      --lift: 1.04;
+      transition-delay: 0s;
+    }
+  }
+
+  .box-place {
+    position: absolute;
+    inset: calc(var(--w) * -0.16) calc(var(--cell) * 0.04) 0;
+    transform: translateZ(calc(var(--d) / 2));
+    cursor: pointer;
+  }
+
+  .box-body {
+    --cloth: oklch(from var(--tint) var(--cloth-l) min(c, 0.055) h);
+    --weave:
+      repeating-linear-gradient(0deg, transparent 0 2px, rgb(255 255 255 / 0.035) 2px 3px),
+      repeating-linear-gradient(90deg, transparent 0 2px, rgb(0 0 0 / 0.05) 2px 3px);
+    position: absolute;
+    inset: 0 calc((var(--cell) - var(--w)) / 2);
+    transform-style: preserve-3d;
+    transform: translateZ(calc(var(--pull) * var(--d) * 1.18));
+    pointer-events: none;
+  }
+
+  .box-wall {
+    position: absolute;
+    background: var(--weave), var(--cloth);
+  }
+  .box-front {
+    inset: 0;
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.06), transparent 40%, rgb(0 0 0 / 0.12)), var(--weave), var(--cloth);
+    transform: translateZ(calc(var(--d) / 2));
+    pointer-events: auto;
+  }
+  .box-left,
+  .box-right {
+    inset: 0 auto;
+    width: var(--d);
+    background: linear-gradient(rgb(0 0 0 / 0.22)), var(--cloth);
+  }
+  .box-left {
+    left: calc(var(--d) / -2);
+    transform: rotateY(-90deg);
+  }
+  .box-right {
+    right: calc(var(--d) / -2);
+    transform: rotateY(90deg);
+  }
+  .box-inside {
+    background: linear-gradient(rgb(0 0 0 / 0.5)), var(--cloth);
+  }
+  .box-rear {
+    inset: 0;
+    transform: translateZ(calc(var(--d) / -2));
+  }
+  .box-floor {
+    inset: auto 0 calc(var(--d) / -2);
+    height: var(--d);
+    transform: rotateX(90deg);
+  }
+  .box-shade {
+    position: absolute;
+    inset: auto -4% calc(var(--d) / -2 - 1px);
+    height: calc(var(--d) * 1.08);
+    background: rgb(0 0 0 / 0.4);
+    filter: blur(6px);
+    transform: rotateX(90deg);
+  }
+
+  /* The lid is hinged on the back wall and laps over the other three. */
+  .box-lid {
+    --lap: calc(var(--h) * 0.17);
+    position: absolute;
+    inset: calc(var(--d) * -1 - 3px) -3px auto;
+    height: calc(var(--d) + 3px);
+    background: linear-gradient(rgb(255 255 255 / 0.07)), var(--cloth);
+    transform-origin: bottom;
+    transform-style: preserve-3d;
+    transform: translateZ(calc(var(--d) / -2)) rotateX(calc(-90deg + var(--lid) * 148deg));
+    transition: transform 420ms var(--ease-out) 640ms;
+  }
+  .box-lip {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--lap);
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.03) 30%, rgb(0 0 0 / 0.1)), var(--weave), var(--cloth);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
+    transform-origin: top;
+    transform: rotateX(90deg);
+  }
+  .box-lip-left,
+  .box-lip-right {
+    inset: 0 auto;
+    width: var(--lap);
+    height: 100%;
+    background: linear-gradient(rgb(0 0 0 / 0.16)), var(--cloth);
+    box-shadow: none;
+  }
+  .box-lip-left {
+    left: 0;
+    transform-origin: left;
+    transform: rotateY(-90deg);
+  }
+  .box-lip-right {
+    right: 0;
+    transform-origin: right;
+    transform: rotateY(90deg);
+  }
+
+  .box-label {
+    position: absolute;
+    inset: 27% 9% 11%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0.2em 0.7em;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: clamp(0.75rem, calc(var(--w) * 0.068), 1.0625rem);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.35),
+      0 0 0 3px oklch(0.72 0.012 88),
+      0 0 0 4px rgb(0 0 0 / 0.35);
+
+    h3 {
+      font-family: var(--font-display);
+      font-size: 1.12em;
+      font-weight: 500;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+    }
+    p {
+      margin-top: 0.3em;
+      overflow: hidden;
+      font-size: max(0.6875rem, 0.74em);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      opacity: 0.75;
+    }
+  }
+
+  .box-open {
+    position: absolute;
+    inset: 0;
+  }
+  .box[data-opening='drag']:not([data-state='open']) .box-open {
+    cursor: grab;
+    touch-action: none;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  /* The case ---------------------------------------------------------------- */
+
+  /* It rises out of the box, comes forward over the rim, and only then turns
+     and grows to face the reader. Going back runs the other way round. */
+  .box-lift {
+    --case-w: calc(var(--w) * 0.76);
+    --case-h: calc(var(--case-w) * 1.5);
+    position: absolute;
+    left: calc(50% - var(--case-w) / 2);
+    top: calc(50% - var(--case-h) / 2);
+    width: var(--case-w);
+    height: var(--case-h);
+    transform-style: preserve-3d;
+    transform: translateY(calc(var(--lift) * var(--h) * -1));
+    visibility: hidden;
+    transition:
+      transform 380ms var(--ease-out) 420ms,
+      visibility 0s 900ms;
+  }
+  .box-carry {
+    height: 100%;
+    transform-style: preserve-3d;
+    transform: scale(0.47);
+    transition:
+      translate 360ms ease-in-out 180ms,
+      transform 420ms ease-in-out;
+  }
+  .box-case {
+    --thick: 0.875rem;
+    height: 100%;
+    transform-style: preserve-3d;
+  }
+
+  .box:is([data-state='ajar'], [data-state='open']) {
+    .box-lid {
+      transition-delay: 160ms;
+    }
+    .box-lift {
+      visibility: visible;
+      transition-delay: 260ms, 0s;
+    }
+  }
+  .box[data-state='open'] {
+    .box-lift {
+      transition-delay: 420ms, 0s;
+    }
+    .box-carry {
+      translate: 0 0 calc(var(--d) / 2 + var(--clear));
+      transform: translate(
+          calc(var(--drift-x) * var(--clear)),
+          calc(var(--h) * 0.92 + var(--drift-y) * var(--clear))
+        )
+        rotateY(var(--face-y)) rotateX(var(--face-x)) rotateY(calc(var(--x) * 20deg - 9deg))
+        rotateX(calc(var(--y) * -14deg + 3deg)) scale(1.08);
+      transition:
+        translate 420ms ease-in-out 700ms,
+        transform 560ms var(--ease-out) 940ms;
+    }
+    /* Once it is out, the case follows the pointer without delay. */
+    &:is([style*='--x']) .box-carry {
+      transition: transform 160ms ease-out;
+    }
+  }
+
+  .box-case-front {
+    position: absolute;
+    inset: 0;
+    background: oklch(from var(--tint) 0.3 min(c, 0.06) h);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+    transform: translateZ(calc(var(--thick) / 2));
+    pointer-events: auto;
+  }
+  .box-case-edge {
+    position: absolute;
+    inset: 0;
+    background: oklch(from var(--tint) 0.26 min(c, 0.06) h);
+  }
+  .box-case-rear {
+    transform: translateZ(calc(var(--thick) / -2));
+  }
+  .box-case-left,
+  .box-case-right {
+    inset: 0 auto;
+    width: var(--thick);
+    background: linear-gradient(90deg, rgb(255 255 255 / 0.14), transparent 40%), oklch(from var(--tint) 0.24 min(c, 0.06) h);
+  }
+  .box-case-left {
+    left: calc(var(--thick) / -2);
+    transform: rotateY(-90deg);
+  }
+  .box-case-right {
+    right: calc(var(--thick) / -2);
+    background: repeating-linear-gradient(90deg, oklch(0.9 0.01 88) 0 2px, oklch(0.76 0.012 88) 2px 3px);
+    transform: rotateY(90deg);
+  }
+  .box-case-top {
+    inset: calc(var(--thick) / -2) 0 auto;
+    height: var(--thick);
+    background: repeating-linear-gradient(0deg, oklch(0.92 0.01 88) 0 2px, oklch(0.78 0.012 88) 2px 3px);
+    transform: rotateX(90deg);
+  }
+  .box-case-open {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .box-case {
+      --x: 0;
+      --y: 0;
+    }
+  }
+}
