@@ -52,7 +52,9 @@ Solid 2, TanStack Router and Query, Tailwind and the headless parts of solid-ui.
 
 Server data only lives in the query cache. `api/live.ts` turns events into refetches. Settings come with the page itself, so the first paint already has the right theme.
 
-Colour comes from covers. The interface is ink and bone with one red, `now`, which marks today and nothing else.
+The menu is a tab at the top edge, `components/shell/navigation.tsx`, that unrolls into a ribbon with every place to go. On a shelf, pointing at it shows Progress, Timeline, Journey and the shelf's settings.
+
+A title opens over the page it was pressed on, in `features/title/peek.tsx`. As a dialog it unfolds from its cover and folds back into it, so whoever calls `openPeek` hands over the element with the cover. As a side panel it does not need it.
 
 ## Tests
 
