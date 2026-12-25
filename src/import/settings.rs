@@ -40,7 +40,8 @@ fn glass(old: &Value) -> Value {
     ];
     let mut glass = renamed(old, &names);
     if let Some(color) = glass.get_mut("highlightColor") {
-        *color = translated(color, &[("default", "cover"), ("warm-sun", "warm"), ("plum-aura", "cool")]);
+        *color =
+            translated(color, &[("default", "cover"), ("warm-sun", "warm"), ("plum-aura", "theme")]);
     }
     glass
 }
@@ -150,7 +151,7 @@ fn patches(shelf: &Value, global: &Value) -> Vec<Value> {
         patches.extend(progress(media, old));
     }
 
-    let themes = [("plum-dark", "noir"), ("obsidian", "black"), ("plum-light", "paper")];
+    let themes = [("plum-dark", "plum"), ("obsidian", "black"), ("plum-light", "paper")];
     if global["theme"].is_string() {
         patches.push(json!({ "theme": translated(&global["theme"], &themes) }));
     }
@@ -301,7 +302,7 @@ mod tests {
         assert_eq!(game["cardDates"]["completed"], json!({ "field": "released", "format": "exact" }));
         assert_eq!(game["boxDates"]["stash"], json!({ "field": "added", "format": "relative" }));
         assert_eq!(settings["layout"]["views"]["current"], "boxes");
-        assert_eq!(settings["layout"]["glass"]["highlightColor"], "cool");
+        assert_eq!(settings["layout"]["glass"]["highlightColor"], "theme");
         assert_eq!(
             settings["layout"]["boxes"],
             json!({ "shelving": false, "shelfVersion": "b", "shelfMaterial": "metal", "opening": "drag", "draggable": true })

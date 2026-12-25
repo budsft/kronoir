@@ -54,6 +54,13 @@ export type ConfiguredProviders = { tmdb: boolean, igdb: boolean, omdb: boolean,
 
 export type Counts = { planned: number, watching: number, stashed: number, finished: number, skipped: number, dropped: number, total: number, };
 
+export type CoverSize = "s" | "m" | "l" | "xl";
+
+/**
+ * How large covers are, by where they are.
+ */
+export type CoverSizes<T> = { timeline: T, progress: T, };
+
 export type CreatedToken = { token: ApiToken, 
 /**
  * Shown once; only its hash is stored.
@@ -81,6 +88,11 @@ alsoKnownAs: Array<string>, studios: Array<string>, producers: Array<string>, ne
 source: string | null, broadcast: string | null, runtimeMinutes: number | null, certification: string | null, collection: string | null, countries: Array<string>, languages: Array<string>, budget: number | null, revenue: number | null, seasonCount: number | null, seasons: Array<Season>, rank: number | null, popularityRank: number | null, members: number | null, favorites: number | null, audience: Audience | null, gameModes: Array<string>, perspectives: Array<string>, };
 
 /**
+ * How a title opens from wherever its cover is.
+ */
+export type Details = "dialog" | "panel";
+
+/**
  * A signed-in device, as listed in Settings.
  */
 export type Device = { id: number, userAgent: string, createdAt: number, lastSeenAt: number, current: boolean, };
@@ -106,7 +118,10 @@ export type GameActivity = { summary: ActivitySummary, sessions: number,
  */
 days: Array<PlayDay>, };
 
-export type GlassHighlight = "cover" | "warm" | "cool";
+/**
+ * Where the light behind a block of glass takes its colour from.
+ */
+export type GlassHighlight = "cover" | "theme" | "warm" | "cool";
 
 export type GlassSettings = { highlight: boolean, highlightColor: GlassHighlight, 
 /**
@@ -161,7 +176,7 @@ export type Layout = "compact" | "poster" | "glass" | "boxes";
  */
 export type LayoutChoice = "default" | "compact" | "poster" | "glass" | "boxes";
 
-export type LayoutSettings = { views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
+export type LayoutSettings = { details: Details, sizes: CoverSizes<CoverSize>, views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
 
 export type LibraryEntry = { status: Status, addedAt: number, startedAt: number | null, finishedAt: number | null, droppedAt: number | null, review: Review | null, };
 
@@ -325,11 +340,16 @@ countries: Array<string>,
 /**
  * ISO 639-1 original languages. Empty means any. TV and movies only.
  */
-languages: Array<string>, progress: ProgressSettings, };
+languages: Array<string>, sizes: CoverSizes<SizeChoice>, progress: ProgressSettings, };
 
 export type ShelfVersion = "a" | "b";
 
 export type Shelves = { anime: ShelfSettings, tv: ShelfSettings, movie: ShelfSettings, game: ShelfSettings, };
+
+/**
+ * A shelf's own size, or the default for all shelves.
+ */
+export type SizeChoice = "default" | "s" | "m" | "l" | "xl";
 
 export type Skipped = { ids: Array<number>, };
 
@@ -364,7 +384,7 @@ score: number, label: string, };
 
 export type Tab = "current" | "stash" | "upcoming" | "completed";
 
-export type Theme = "system" | "noir" | "black" | "paper";
+export type Theme = "system" | "noir" | "black" | "paper" | "plum" | "breeze";
 
 export type TimelinePage = { media: Media, year: number, period: number, startsOn: string, 
 /**

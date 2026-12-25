@@ -8,14 +8,35 @@ use serde_json::Value;
 use super::media::{Category, Media, text_enum};
 use crate::error::{Error, Result};
 
-text_enum! { Theme { System = "system", Noir = "noir", Black = "black", Paper = "paper" } }
+text_enum! {
+    Theme {
+        System = "system",
+        Noir = "noir",
+        Black = "black",
+        Paper = "paper",
+        Plum = "plum",
+        Breeze = "breeze",
+    }
+}
+text_enum! {
+    /// How a title opens from wherever its cover is.
+    Details { Dialog = "dialog", Panel = "panel" }
+}
+text_enum! { CoverSize { Small = "s", Medium = "m", Large = "l", ExtraLarge = "xl" } }
+text_enum! {
+    /// A shelf's own size, or the default for all shelves.
+    SizeChoice { Default = "default", Small = "s", Medium = "m", Large = "l", ExtraLarge = "xl" }
+}
 text_enum! { Layout { Compact = "compact", Poster = "poster", Glass = "glass", Boxes = "boxes" } }
 text_enum! {
     /// A shelf's own layout, or the default for all shelves.
     LayoutChoice { Default = "default", Compact = "compact", Poster = "poster", Glass = "glass", Boxes = "boxes" }
 }
 text_enum! { GlassTreatment { Studio = "studio", Optical = "optical", Echo = "echo" } }
-text_enum! { GlassHighlight { Cover = "cover", Warm = "warm", Cool = "cool" } }
+text_enum! {
+    /// Where the light behind a block of glass takes its colour from.
+    GlassHighlight { Cover = "cover", Theme = "theme", Warm = "warm", Cool = "cool" }
+}
 text_enum! { ShelfVersion { A = "a", B = "b" } }
 text_enum! { ShelfMaterial { Wood = "wood", Metal = "metal" } }
 text_enum! { BoxOpening { Click = "click", Hover = "hover", Drag = "drag" } }
@@ -85,6 +106,15 @@ pub struct PerGroup<T> {
     pub completed: T,
 }
 
+/// How large covers are, by where they are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
+#[serde(deny_unknown_fields)]
+pub struct CoverSizes<T> {
+    pub timeline: T,
+    pub progress: T,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -112,6 +142,8 @@ pub struct BoxSettings {
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LayoutSettings {
+    pub details: Details,
+    pub sizes: CoverSizes<CoverSize>,
     pub views: PerTab<Layout>,
     pub glass: GlassSettings,
     pub boxes: BoxSettings,
@@ -206,6 +238,7 @@ pub struct ShelfSettings {
     pub countries: Vec<String>,
     /// ISO 639-1 original languages. Empty means any. TV and movies only.
     pub languages: Vec<String>,
+    pub sizes: CoverSizes<SizeChoice>,
     pub progress: ProgressSettings,
 }
 
@@ -261,7 +294,7 @@ impl Default for GlassSettings {
     fn default() -> Self {
         Self {
             highlight: true,
-            highlight_color: GlassHighlight::Cover,
+            highlight_color: GlassHighlight::Theme,
             random_treatment: false,
             treatment: GlassTreatment::Studio,
         }
@@ -283,6 +316,8 @@ impl Default for BoxSettings {
 impl Default for LayoutSettings {
     fn default() -> Self {
         Self {
+            details: Details::Dialog,
+            sizes: CoverSizes { timeline: CoverSize::Medium, progress: CoverSize::Medium },
             views: PerTab {
                 current: Layout::Compact,
                 stash: Layout::Boxes,
@@ -369,6 +404,7 @@ impl ShelfSettings {
             categories: media.default_categories().to_vec(),
             countries: Vec::new(),
             languages: Vec::new(),
+            sizes: CoverSizes { timeline: SizeChoice::Default, progress: SizeChoice::Default },
             progress: ProgressSettings::defaults(media),
         }
     }
@@ -617,6 +653,13 @@ mod tests {
         assert_eq!(Settings::from_stored(&stored), settings);
         assert_eq!(Settings::from_stored("{}"), settings);
         assert_eq!(Settings::from_stored("not json"), settings);
+        // A document from before there were sizes keeps everything it has.
+        let mut older: Value = serde_json::from_str(&stored).unwrap();
+        older["theme"] = json!("black");
+        older["layout"].as_object_mut().unwrap().remove("sizes");
+        older["shelves"]["tv"].as_object_mut().unwrap().remove("sizes");
+        let read = Settings::from_stored(&older.to_string());
+        assert_eq!((read.theme, &read.layout), (Theme::Black, &settings.layout));
     }
 
     #[test]
