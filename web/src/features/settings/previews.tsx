@@ -92,7 +92,7 @@ export function BoxPreview(props: { look: BoxSettings; media?: Media }) {
   const items = usePreviewItems(() => props.media)
   return (
     <div class="mb-9 max-w-3xl">
-      <BoxShelves items={items()} look={props.look} />
+      <BoxShelves items={items()} look={props.look} width="13.5rem" />
     </div>
   )
 }

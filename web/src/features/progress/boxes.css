@@ -1,485 +1,1005 @@
-/* Archive boxes, on shelves or on their own. Every length follows from the
-   width of a box, so the whole scene scales with the page.
+/* TheBox: cardboard boxes on boards that break out of the wall. A box slides
+   out, its flaps fall open and a disc case rises from it. All of it is one
+   scene in three dimensions, so a board and what stands on it share their
+   coordinates.
 
-   z runs towards the reader: a box's front stands at half its depth, and
-   pulling a box out moves it along z. */
-
-@property --pull {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0;
-}
+   `box-card.tsx` sets what happens as attributes; how it looks is here. */
 
 @layer components {
-  .shelves {
-    container-type: inline-size;
-
-    /* Cloth, card and paper. */
-    --cloth-l: 0.6;
-    --paper: oklch(0.975 0.012 88);
-    --ink: oklch(0.24 0.012 264);
-
-    --board-top: oklch(0.8 0.045 76);
-    --board-edge: oklch(0.7 0.055 72);
-    --board-end: oklch(0.58 0.055 68);
-    --grain: oklch(0.45 0.06 60 / 0.16);
-
-    @variant dark {
-      --cloth-l: 0.37;
-      --paper: oklch(0.9 0.018 88);
-      --board-top: oklch(0.33 0.032 58);
-      --board-edge: oklch(0.42 0.04 58);
-      --board-end: oklch(0.25 0.028 55);
-      --grain: oklch(0.12 0.02 50 / 0.35);
-    }
-
-    &[data-material='metal'] {
-      --board-top: oklch(0.88 0.004 255);
-      --board-edge: oklch(0.76 0.006 255);
-      --board-end: oklch(0.62 0.006 255);
-      --grain: transparent;
-
-      @variant dark {
-        --board-top: oklch(0.36 0.005 255);
-        --board-edge: oklch(0.52 0.006 255);
-        --board-end: oklch(0.27 0.005 255);
-      }
-    }
+  main:has(.boxes) {
+    overflow-x: clip;
   }
 
-  .shelf {
-    --cell: calc((100cqi - var(--slack)) / var(--columns));
-    --w: calc(var(--cell) * 0.86);
-    --h: calc(var(--w) * 0.6);
-    --d: calc(var(--w) * 0.7);
-    /* A shelf is a little deeper than its boxes. */
-    --shelf-d: calc(var(--d) * 1.1);
-    --board-t: 0.875rem;
-    /* How far the case floats in front of the box it came out of. */
-    --clear: calc(var(--w) * 0.34);
-    /* Undoes the sideways and downward drift of coming forward. */
-    --drift-x: 0;
-    --drift-y: 0;
-    /* Turns the case to face the reader, whatever the camera. */
-    --face-x: 0deg;
-    --face-y: 0deg;
-    --slack: 0px;
+  .boxes {
+    /* The width of one place, measured in box-shelves.tsx. */
+    --cell: 240px;
     position: relative;
-
-    &:has([data-state='open'], [data-state='ajar']) {
-      z-index: 1;
-    }
-  }
-
-  .shelf-scene {
-    position: relative;
+    isolation: isolate;
     display: grid;
-    grid-template-columns: repeat(var(--columns), var(--cell));
-    align-items: end;
-    height: calc(var(--h) + var(--w) * 0.36 + var(--board-t));
-    padding-bottom: var(--board-t);
-    transform-style: preserve-3d;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: 1.25rem 2rem;
+    padding: 1.5rem 1rem 0;
   }
 
-  /* Camera A: from the upper left, without perspective. The skew keeps the
-     boards level. */
-  .shelves[data-camera='a'] .shelf {
-    --slack: calc(100cqi * 0.05);
-    --drift-x: 0.268;
-    --drift-y: -0.336;
-    --face-x: 18deg;
-    --face-y: 15deg;
-  }
-  .shelves[data-camera='a'] .shelf-scene {
-    transform-origin: left bottom;
-    transform: translateX(calc(var(--shelf-d) * 0.13)) skewY(-4.733deg) rotateX(-18deg) rotateY(-15deg);
+  .box-cell {
+    position: relative;
+    min-width: 0;
   }
 
-  /* Camera B: straight on, from above. */
-  .shelves[data-camera='b'] .shelf {
-    --drift-y: -0.28;
-    --face-x: 9deg;
-    perspective: 4200px;
-    perspective-origin: 50% -1100px;
+  .box-cell:has(.box:is([data-open='true'], [data-returning='true'], [data-pulling='true'])) {
+    z-index: 10;
   }
 
-  /* Without shelving every box stands on its own. */
-  .shelves[data-camera='none'] .shelf {
-    --drift-x: 0.85;
-    --drift-y: -0.45;
-    --face-x: 18deg;
-    --face-y: 24deg;
-    --board-t: 1.5rem;
-  }
-  .shelves[data-camera='none'] .shelf-scene {
-    transform-style: flat;
-  }
-  .shelves[data-camera='none'] .box {
-    perspective: 1100px;
-    perspective-origin: 50% 30%;
-    transform-style: flat;
-
-    &:is([data-state='open'], [data-state='ajar']) {
-      z-index: 1;
-    }
-  }
-  .shelves[data-camera='none'] .box-body {
-    transform: rotateX(-18deg) rotateY(-24deg) scale(0.86) translateZ(calc(var(--pull) * var(--d) * 0.5));
-  }
-
-  /* Boards ------------------------------------------------------------------ */
-
-  .board {
-    position: absolute;
-    inset: auto 0 0;
-    height: var(--board-t);
-    transform-style: preserve-3d;
-    pointer-events: none;
-
-    i {
-      position: absolute;
-    }
-  }
-  .board-top {
-    inset: calc(var(--shelf-d) / -2) 0 auto;
-    height: var(--shelf-d);
-    background:
-      linear-gradient(to bottom, rgb(0 0 0 / 0.42), transparent 70%),
-      repeating-linear-gradient(0deg, transparent 0 9px, var(--grain) 9px 10px, transparent 10px 23px),
-      var(--board-top);
-    transform: rotateX(90deg);
-  }
-  .board-edge {
-    inset: 0;
-    background:
-      linear-gradient(
-        to bottom,
-        rgb(255 255 255 / 0.22),
-        transparent 2px,
-        transparent 60%,
-        rgb(0 0 0 / 0.22)
-      ),
-      repeating-linear-gradient(0deg, transparent 0 4px, var(--grain) 4px 5px, transparent 5px 9px),
-      var(--board-edge);
-    transform: translateZ(calc(var(--shelf-d) / 2));
-  }
-  .board-end {
-    inset: 0 calc(var(--shelf-d) / -2) 0 auto;
-    width: var(--shelf-d);
-    background: var(--board-end);
-    transform: rotateY(90deg);
-  }
-  /* The shadow a board throws on the wall below it. */
-  .board-shade {
-    inset: 100% 0 auto;
-    height: 3.5rem;
-    background: linear-gradient(to bottom, var(--shadow), transparent);
-    opacity: 0.55;
-    transform: translateZ(calc(var(--shelf-d) / -2));
-  }
-
-  /* Boxes ------------------------------------------------------------------- */
+  /* The box itself ----------------------------------------------------------- */
 
   .box {
-    /* Closing timings; opening ones follow below. */
-    --lid: 0;
-    --lift: 0;
+    --ink: #54363a;
+    --depth: clamp(100px, calc(var(--cell) * 0.86), 260px);
+    --slide: calc(var(--depth) * 0.55);
+    --wall: 7px;
+    --outline: 4px;
+    --case-depth: 20px;
+    --case-scale: 1.1648;
+    --case-pitch: 0.387329;
+    /* `box-card.tsx` measures these, so that the case comes to rest right in
+       front of its box, whatever the camera. */
+    --clear: 56px;
+    --middle: 52px;
+    --clear-x: calc(var(--clear) * 0.36397);
+    --case-shown: translate3d(
+        calc(var(--clear-x) + var(--correct-x, 0px)),
+        calc(
+          50% * var(--case-scale) + var(--middle) - var(--clear) * var(--case-pitch) + var(--correct-y, 0px)
+        ),
+        calc(var(--depth) / 2 + var(--clear))
+      )
+      scale(var(--case-scale));
+    --case-packed: translate3d(0, 74%, 0) rotateX(48deg) rotateZ(-5deg) scale(0.5);
+    --out: rotateX(-20deg) rotateY(-20deg);
+    --float-y: -6%;
+    --stand-y: 0%;
+    --rise-delay: 84ms;
     position: relative;
-    height: var(--h);
-    transform-style: preserve-3d;
-    transition:
-      --pull 620ms var(--ease-out) 760ms,
-      --x 160ms ease-out,
-      --y 160ms ease-out;
-
-    &:not([data-state='open'], [data-opening='hover']):hover {
-      --pull: 0.07;
-      transition-delay: 0s;
-    }
-    &[data-state='ajar'] {
-      --pull: 0.6;
-      --lid: 0.3;
-      --lift: 0.3;
-      transition-delay: 0s;
-    }
-    &[data-state='open'] {
-      --pull: 1;
-      --lid: 1;
-      --lift: 1.04;
-      transition-delay: 0s;
-    }
+    aspect-ratio: 1 / 1.1;
+    max-width: 280px;
+    margin-inline: auto;
+    perspective: 1000px;
+    perspective-origin: center 60%;
   }
 
-  .box-place {
+  .box-shadow {
     position: absolute;
-    inset: calc(var(--w) * -0.16) calc(var(--cell) * 0.04) 0;
-    transform: translateZ(calc(var(--d) / 2));
-    cursor: pointer;
-  }
-  /* It would catch presses on the case, which rises behind it. */
-  .box[data-state='open'] .box-place {
+    inset: auto 0 3% 4%;
+    height: 13%;
+    border-radius: 50%;
+    background: #100d2380;
+    filter: blur(5px);
+    transform: rotate(-8deg);
+    transition: opacity 600ms ease;
     pointer-events: none;
+  }
+
+  .box[data-open='true'] .box-shadow {
+    opacity: 0.65;
   }
 
   .box-body {
-    --cloth: oklch(from var(--tint) var(--cloth-l) min(c, 0.055) h);
-    --weave:
-      repeating-linear-gradient(0deg, transparent 0 2px, rgb(255 255 255 / 0.035) 2px 3px),
-      repeating-linear-gradient(90deg, transparent 0 2px, rgb(0 0 0 / 0.05) 2px 3px);
     position: absolute;
-    inset: 0 calc((var(--cell) - var(--w)) / 2);
+    left: 17%;
+    bottom: 12%;
+    z-index: 4;
+    width: 66%;
+    height: max(48%, 104px);
     transform-style: preserve-3d;
-    transform: translateZ(calc(var(--pull) * var(--d) * 1.18));
+    transform: rotateX(-20deg) rotateY(-20deg);
     pointer-events: none;
   }
 
   .box-wall {
     position: absolute;
-    background: var(--weave), var(--cloth);
+    transform-style: preserve-3d;
+    border: var(--outline) solid var(--ink);
+    background: linear-gradient(135deg, #ffd791 0 68%, #efb476 68%);
+    box-shadow:
+      inset 3px 3px 0 #fff2c6,
+      inset -4px -4px 0 #ce875b;
   }
+
+  /* The inner side of the cardboard, and its cut edge. */
+  .box-wall::before,
+  .box-flap::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--outline) * -1);
+    border: 3px solid var(--ink);
+    background: #c28763;
+    backface-visibility: hidden;
+    transform: translateZ(calc(var(--wall) * -1)) rotateY(180deg);
+  }
+
+  .box-wall::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--outline) * -1) calc(var(--outline) * -1) auto;
+    height: var(--wall);
+    border: 1px solid var(--ink);
+    background: repeating-linear-gradient(90deg, #ffe2ac 0 3px, #a26c50 3px 4px, #e5b37c 4px 7px);
+    transform-origin: center top;
+    transform: rotateX(-90deg);
+  }
+
   .box-front {
     inset: 0;
-    background:
-      linear-gradient(to bottom, rgb(255 255 255 / 0.06), transparent 40%, rgb(0 0 0 / 0.12)), var(--weave),
-      var(--cloth);
-    transform: translateZ(calc(var(--d) / 2));
-    pointer-events: auto;
+    border-radius: 0 0 3px 3px;
+    transform: translateZ(calc(var(--depth) / 2));
   }
+
+  .box-back {
+    inset: 0;
+    background: #b7785b;
+    transform: translateZ(calc(var(--depth) / -2));
+
+    &::before {
+      transform: translateZ(var(--wall));
+    }
+
+    &::after {
+      transform: rotateX(90deg);
+    }
+  }
+
   .box-left,
   .box-right {
-    inset: 0 auto;
-    width: var(--d);
-    background: linear-gradient(rgb(0 0 0 / 0.22)), var(--cloth);
+    top: 0;
+    bottom: 0;
+    width: var(--depth);
+    background: linear-gradient(135deg, #da956d 0 62%, #bf785a 62%);
+    box-shadow:
+      inset 3px 3px 0 #f4ba83,
+      inset -3px -3px 0 #a86954;
   }
+
   .box-left {
-    left: calc(var(--d) / -2);
+    left: calc(var(--depth) / -2);
     transform: rotateY(-90deg);
   }
+
   .box-right {
-    right: calc(var(--d) / -2);
+    right: calc(var(--depth) / -2);
     transform: rotateY(90deg);
   }
-  .box-inside {
-    background: linear-gradient(rgb(0 0 0 / 0.5)), var(--cloth);
-  }
-  .box-rear {
-    inset: 0;
-    transform: translateZ(calc(var(--d) / -2));
-  }
+
   .box-floor {
-    inset: auto 0 calc(var(--d) / -2);
-    height: var(--d);
-    transform: rotateX(90deg);
-  }
-  .box-shade {
     position: absolute;
-    inset: auto -4% calc(var(--d) / -2 - 1px);
-    height: calc(var(--d) * 1.08);
-    background: rgb(0 0 0 / 0.4);
-    filter: blur(6px);
+    inset: auto 0 calc(var(--depth) / -2);
+    height: var(--depth);
+    border: var(--outline) solid var(--ink);
+    background: #7f4e49;
+    box-shadow: inset 12px 12px 0 #65403f;
     transform: rotateX(90deg);
   }
 
-  /* The lid is hinged on the back wall and laps over the other three. */
-  .box-lid {
-    --lap: calc(var(--h) * 0.17);
+  .box-flap {
     position: absolute;
-    inset: calc(var(--d) * -1 - 3px) -3px auto;
-    height: calc(var(--d) + 3px);
-    background: linear-gradient(rgb(255 255 255 / 0.07)), var(--cloth);
-    transform-origin: bottom;
+    top: calc(var(--depth) / -2);
+    width: 50%;
+    height: var(--depth);
     transform-style: preserve-3d;
-    transform: translateZ(calc(var(--d) / -2)) rotateX(calc(-90deg + var(--lid) * 148deg));
-    transition: transform 420ms var(--ease-out) 640ms;
-  }
-  .box-lip {
-    position: absolute;
-    inset: 0 0 auto;
-    height: var(--lap);
-    background:
-      linear-gradient(to bottom, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.03) 30%, rgb(0 0 0 / 0.1)),
-      var(--weave), var(--cloth);
-    box-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
-    transform-origin: top;
+    border: var(--outline) solid var(--ink);
+    background: linear-gradient(135deg, #ffe5a5 0 72%, #f5c384 72%);
+    box-shadow:
+      inset 3px 3px 0 #fff4d3,
+      inset -3px -3px 0 #d49b6c;
     transform: rotateX(90deg);
+    transition: transform 520ms cubic-bezier(0.22, 0.8, 0.25, 1) 220ms;
+
+    &::before {
+      background: #eab77d;
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: calc(var(--outline) * -1);
+      bottom: calc(var(--outline) * -1);
+      width: var(--wall);
+      border: 1px solid var(--ink);
+      background: repeating-linear-gradient(0deg, #ffe1aa 0 3px, #a26c50 3px 4px, #e5b37c 4px 7px);
+      transform-origin: left center;
+      transform: rotateY(90deg);
+    }
+
+    & > span {
+      position: absolute;
+      inset: calc(var(--outline) * -1);
+      transform-style: preserve-3d;
+    }
+
+    & > span::before,
+    & > span::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      height: var(--wall);
+      border: 1px solid var(--ink);
+      background: repeating-linear-gradient(90deg, #ffe1aa 0 3px, #a26c50 3px 4px, #e5b37c 4px 7px);
+      transform-origin: center top;
+      transform: rotateX(-90deg);
+    }
+
+    & > span::before {
+      top: 0;
+    }
+
+    & > span::after {
+      top: 100%;
+    }
   }
-  .box-lip-left,
-  .box-lip-right {
-    inset: 0 auto;
-    width: var(--lap);
-    height: 100%;
-    background: linear-gradient(rgb(0 0 0 / 0.16)), var(--cloth);
-    box-shadow: none;
-  }
-  .box-lip-left {
+
+  .box-flap-left {
     left: 0;
-    transform-origin: left;
-    transform: rotateY(-90deg);
+    transform-origin: left center;
+
+    &::after {
+      left: calc(100% + var(--outline));
+    }
   }
-  .box-lip-right {
+
+  .box-flap-right {
     right: 0;
-    transform-origin: right;
-    transform: rotateY(90deg);
+    transform-origin: right center;
+
+    &::after {
+      left: calc(var(--outline) * -1);
+    }
+  }
+
+  /* The cardboard is only thick while the box is open; a closed one is flat,
+     which is much less to draw. */
+  .box-wall::before,
+  .box-wall::after,
+  .box-flap::before,
+  .box-flap::after,
+  .box-flap > span::before,
+  .box-flap > span::after {
+    visibility: hidden;
+    transition: visibility 0s var(--thin-delay, 760ms);
+  }
+
+  .box:is([data-ajar='true'], [data-open='true']) {
+    & :is(.box-wall, .box-flap)::before,
+    & :is(.box-wall, .box-flap)::after,
+    & .box-flap > span::before,
+    & .box-flap > span::after {
+      visibility: visible;
+      transition-delay: var(--thick-delay, 0ms);
+    }
+  }
+
+  .box[data-returning='true'] {
+    --thin-delay: 1340ms;
+  }
+
+  .box-seam {
+    position: absolute;
+    inset: 0 auto 0 43%;
+    width: 14%;
+    border-inline: 2px solid #b87a5750;
+    background: #fff0bc70;
+    transform: translateZ(0.5px);
+  }
+
+  .box-star {
+    position: absolute;
+    top: 22%;
+    right: 20%;
+    width: 24%;
+    aspect-ratio: 1;
+    background: #ffe6a1;
+    clip-path: polygon(50% 0, 62% 35%, 100% 50%, 62% 63%, 50% 100%, 37% 63%, 0 50%, 37% 35%);
+    transform: rotate(-12deg);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 23%;
+      background: #fff9d8;
+      clip-path: inherit;
+    }
   }
 
   .box-label {
     position: absolute;
-    inset: 27% 9% 11%;
+    inset: 12% 8%;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 0.2em 0.7em;
-    background: var(--paper);
+    overflow: hidden;
+    padding: 3% 5%;
+    border: 3px solid var(--ink);
+    border-radius: 5px 3px 6px 3px;
+    background: #fff7df;
+    box-shadow: 3px 4px 0 #ac6f53;
     color: var(--ink);
-    font-size: clamp(0.75rem, calc(var(--w) * 0.068), 1.0625rem);
-    box-shadow:
-      0 0 0 1px rgb(0 0 0 / 0.35),
-      0 0 0 3px oklch(0.72 0.012 88),
-      0 0 0 4px rgb(0 0 0 / 0.35);
-
-    h3 {
-      font-family: var(--font-display);
-      font-size: 1.12em;
-      font-weight: 500;
-      line-height: 1.1;
-      letter-spacing: -0.01em;
-    }
-    p {
-      margin-top: 0.3em;
-      overflow: hidden;
-      font-size: max(0.6875rem, 0.74em);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      opacity: 0.75;
-    }
+    transform: translateZ(1px) rotate(-2deg);
   }
 
-  .box-open {
+  .box-title {
+    display: -webkit-box;
+    flex-shrink: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-family: 'Iowan Old Style', Baskerville, 'Times New Roman', serif;
+    font-size: clamp(12px, calc(var(--cell) * 0.076), 24px);
+    font-weight: 700;
+    line-height: 1.12;
+  }
+
+  .box-date {
+    flex-shrink: 0;
+    margin-top: 5px;
+    color: #795557;
+    font-family: ui-monospace, monospace;
+    font-size: clamp(9.5px, calc(var(--cell) * 0.041), 14px);
+    line-height: 1.3;
+  }
+
+  /* The disc case ------------------------------------------------------------ */
+
+  .box-rise {
+    position: absolute;
+    bottom: 100%;
+    left: 12%;
+    width: 76%;
+    aspect-ratio: 5 / 7;
+    transform-style: preserve-3d;
+    transform-origin: center bottom;
+    transform: var(--case-packed);
+    visibility: hidden;
+    transition:
+      transform 700ms cubic-bezier(0.22, 0.61, 0.36, 1),
+      visibility 0s 700ms;
+  }
+
+  .box-case {
     position: absolute;
     inset: 0;
+    transform-style: preserve-3d;
+    transform: translate3d(calc(var(--x, 0) * 9px), calc(var(--y, 0) * 7px), 0)
+      rotateX(calc(14deg - var(--y, 0) * 11deg)) rotateY(calc(6deg + var(--x, 0) * 18deg));
+    transition: transform 380ms cubic-bezier(0.22, 0.8, 0.25, 1);
   }
-  .box[data-opening='drag']:not([data-state='open']) .box-open {
+
+  .case-front,
+  .case-back {
+    position: absolute;
+    inset: 0;
+    border: 1px solid #76b9de;
+    border-radius: 5px;
+    background: linear-gradient(120deg, #2d78a3, #18557a 65%, #0e3e60);
+    box-shadow: inset 0 0 0 2px #8fcee82b;
+  }
+
+  .case-front {
+    transform: translateZ(calc(var(--case-depth) / 2));
+  }
+
+  .case-back {
+    background: linear-gradient(115deg, #22698b, #0d344f);
+    transform: translateZ(calc(var(--case-depth) / -2));
+  }
+
+  .case-art {
+    position: absolute;
+    inset: 4px;
+    overflow: hidden;
+    border: 1px solid #ffffff26;
+    border-radius: 2px;
+  }
+
+  .case-spine,
+  .case-edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: var(--case-depth);
+    border: 1px solid #75aeca;
+    border-radius: 3px;
+  }
+
+  .case-spine {
+    left: calc(var(--case-depth) / -2);
+    background: linear-gradient(90deg, #205978, #508db1 30%, #17445f);
+    transform: rotateY(-90deg);
+  }
+
+  .case-edge {
+    right: calc(var(--case-depth) / -2);
+    background: repeating-linear-gradient(90deg, #144363 0 3px, #6babc9 4px, #265f7b 5px 8px);
+    transform: rotateY(90deg);
+  }
+
+  .case-top,
+  .case-bottom {
+    position: absolute;
+    inset-inline: 0;
+    height: var(--case-depth);
+    border: 1px solid #75aeca;
+    border-radius: 3px;
+    background: repeating-linear-gradient(0deg, #245673 0 4px, #6198b5 5px, #17405b 6px 9px);
+    transform: rotateX(90deg);
+  }
+
+  .case-top {
+    top: calc(var(--case-depth) / -2);
+  }
+
+  .case-bottom {
+    bottom: calc(var(--case-depth) / -2);
+  }
+
+  .case-gloss {
+    position: absolute;
+    inset: 0;
+    border-radius: 5px;
+    background:
+      radial-gradient(
+        ellipse at calc(50% + var(--x, 0) * 25%) calc(40% + var(--y, 0) * 20%),
+        #e8f4ff24,
+        transparent 65%
+      ),
+      linear-gradient(115deg, transparent 25%, #ffffff12 45%, transparent 55%);
+  }
+
+  .case-button {
+    position: absolute;
+    inset: 0;
+    border-radius: 5px;
+    outline-offset: 4px;
     cursor: grab;
     touch-action: none;
+    pointer-events: auto;
+  }
 
-    &:active {
+  .box[data-turnable='false'] .case-button {
+    cursor: pointer;
+    touch-action: auto;
+  }
+
+  .box[data-turning='true'] {
+    & .box-case {
+      transition-duration: 70ms;
+    }
+
+    & .case-button {
       cursor: grabbing;
     }
   }
 
-  /* The case ---------------------------------------------------------------- */
-
-  /* It rises out of the box, comes forward over the rim, and only then turns
-     and grows to face the reader. Going back runs the other way round. */
-  .box-lift {
-    --case-w: calc(var(--w) * 0.76);
-    --case-h: calc(var(--case-w) * 1.5);
-    position: absolute;
-    left: calc(50% - var(--case-w) / 2);
-    top: calc(50% - var(--case-h) / 2);
-    width: var(--case-w);
-    height: var(--case-h);
-    transform-style: preserve-3d;
-    transform: translateY(calc(var(--lift) * var(--h) * -1));
+  .box:not([data-open='true']) .case-link {
     visibility: hidden;
-    transition:
-      transform 380ms var(--ease-out) 420ms,
-      visibility 0s 900ms;
-  }
-  .box-carry {
-    height: 100%;
-    transform-style: preserve-3d;
-    transform: scale(0.47);
-    transition:
-      translate 360ms ease-in-out 180ms,
-      transform 420ms ease-in-out;
-  }
-  .box-case {
-    --thick: 0.875rem;
-    height: 100%;
-    transform-style: preserve-3d;
   }
 
-  .box:is([data-state='ajar'], [data-state='open']) {
-    .box-lid {
-      transition-delay: 160ms;
+  .box-opener {
+    position: absolute;
+    inset: 20% 0 0;
+    z-index: 3;
+    border-radius: 12px;
+    outline: none;
+  }
+
+  .box[data-open='false'][data-returning='false']:has(> .box-opener:focus-visible) .box-front {
+    outline: 3px solid var(--highlight);
+    outline-offset: 6px;
+  }
+
+  /* What it does ------------------------------------------------------------- */
+
+  /* A look inside, before it is opened. */
+  .box[data-ajar='true'] {
+    & .box-flap-left {
+      transform: rotateX(90deg) rotateY(-95deg);
+      transition-delay: 0s;
     }
-    .box-lift {
+
+    & .box-flap-right {
+      transform: rotateX(90deg) rotateY(95deg);
+      transition-delay: 0s;
+    }
+
+    & .box-rise {
+      transform: translate3d(0, 44%, 0) rotateX(18deg) rotateZ(-3deg) scale(0.819);
       visibility: visible;
-      transition-delay: 260ms, 0s;
-    }
-  }
-  .box[data-state='open'] {
-    .box-lift {
-      transition-delay: 420ms, 0s;
-    }
-    .box-carry {
-      translate: 0 0 calc(var(--d) / 2 + var(--clear));
-      transform: translate(
-          calc(var(--drift-x) * var(--clear)),
-          calc(var(--h) * 0.92 + var(--drift-y) * var(--clear))
-        )
-        rotateY(var(--face-y)) rotateX(var(--face-x)) rotateY(calc(var(--x) * 20deg - 9deg))
-        rotateX(calc(var(--y) * -14deg + 3deg)) scale(1.08);
       transition:
-        translate 420ms ease-in-out 700ms,
-        transform 560ms var(--ease-out) 940ms;
-    }
-    /* Once it is out, the case follows the pointer without delay. */
-    &:is([style*='--x']) .box-carry {
-      transition: transform 160ms ease-out;
+        transform 680ms cubic-bezier(0.22, 0.61, 0.36, 1) 100ms,
+        visibility 0s;
     }
   }
 
-  .box-case-front {
-    position: absolute;
-    inset: 0;
-    background: oklch(from var(--tint) 0.3 min(c, 0.06) h);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
-    transform: translateZ(calc(var(--thick) / 2));
-    pointer-events: auto;
+  .box[data-open='true'] {
+    & .box-flap-left {
+      transform: rotateX(90deg) rotateY(-115deg);
+      transition-delay: 0s;
+      transition-duration: 364ms;
+    }
+
+    & .box-flap-right {
+      transform: rotateX(90deg) rotateY(115deg);
+      transition-delay: 0s;
+      transition-duration: 364ms;
+    }
+
+    & .box-rise {
+      transform: var(--case-shown);
+      visibility: visible;
+      transition: visibility 0s;
+      animation: case-rises 875ms linear var(--rises-after, var(--rise-delay)) backwards;
+    }
   }
-  .box-case-edge {
-    position: absolute;
-    inset: 0;
-    background: oklch(from var(--tint) 0.26 min(c, 0.06) h);
+
+  .box[data-returning='true'] {
+    & .box-rise {
+      visibility: visible;
+      transition: none;
+      animation: case-returns 1100ms linear both;
+    }
+
+    & .box-flap {
+      transition-delay: 820ms;
+    }
   }
-  .box-case-rear {
-    transform: translateZ(calc(var(--thick) / -2));
+
+  @keyframes case-rises {
+    0% {
+      transform: var(--rises-from, var(--case-packed));
+      animation-timing-function: cubic-bezier(0.38, 0, 0.55, 0.75);
+    }
+    30% {
+      transform: translate3d(4%, var(--float-y), calc(var(--depth) / 2 - 36px)) rotateX(36deg) rotateZ(-4deg)
+        scale(0.82);
+      animation-timing-function: cubic-bezier(0.3, 0.2, 0.55, 0.85);
+    }
+    65% {
+      transform: translate3d(10%, var(--stand-y), calc(var(--depth) / 2 + 26px)) rotateX(8deg) rotateZ(1deg)
+        scale(0.85);
+      animation-timing-function: cubic-bezier(0.2, 0.1, 0.25, 1);
+    }
+    100% {
+      transform: var(--case-shown);
+    }
   }
-  .box-case-left,
-  .box-case-right {
-    inset: 0 auto;
-    width: var(--thick);
-    background:
-      linear-gradient(90deg, rgb(255 255 255 / 0.14), transparent 40%),
-      oklch(from var(--tint) 0.24 min(c, 0.06) h);
+
+  @keyframes case-returns {
+    0% {
+      transform: var(--returns-from, var(--case-shown));
+      animation-timing-function: cubic-bezier(0.38, 0, 0.55, 0.75);
+    }
+    40% {
+      transform: translate3d(10%, var(--stand-y), calc(var(--depth) / 2 + 26px)) rotateX(8deg) rotateZ(1deg)
+        scale(0.85);
+      animation-timing-function: cubic-bezier(0.3, 0.2, 0.55, 0.85);
+    }
+    70% {
+      transform: translate3d(4%, var(--float-y), calc(var(--depth) / 2 - 36px)) rotateX(36deg) rotateZ(-4deg)
+        scale(0.82);
+      animation-timing-function: cubic-bezier(0.2, 0.1, 0.25, 1);
+    }
+    100% {
+      transform: var(--case-packed);
+    }
   }
-  .box-case-left {
-    left: calc(var(--thick) / -2);
-    transform: rotateY(-90deg);
+
+  /* A box that waits for a press moves a little when it is pointed at. */
+  .box[data-opening='click'][data-pointed='true'][data-open='false'][data-returning='false'] .box-body {
+    animation: box-stirs 1600ms ease-in-out infinite;
   }
-  .box-case-right {
-    right: calc(var(--thick) / -2);
-    background: repeating-linear-gradient(90deg, oklch(0.9 0.01 88) 0 2px, oklch(0.76 0.012 88) 2px 3px);
-    transform: rotateY(90deg);
+
+  @keyframes box-stirs {
+    0%,
+    45%,
+    100% {
+      translate: 0;
+      rotate: y 0deg;
+    }
+    12% {
+      translate: -2px;
+      rotate: y -1.5deg;
+    }
+    30% {
+      translate: 2px;
+      rotate: y 1.5deg;
+    }
   }
-  .box-case-top {
-    inset: calc(var(--thick) / -2) 0 auto;
-    height: var(--thick);
-    background: repeating-linear-gradient(0deg, oklch(0.92 0.01 88) 0 2px, oklch(0.78 0.012 88) 2px 3px);
-    transform: rotateX(90deg);
-  }
-  .box-case-open {
-    position: absolute;
-    inset: 0;
+
+  .box[data-opening='drag'] .box-opener {
+    cursor: grab;
     touch-action: none;
   }
 
+  .box[data-pulling='true'] .box-opener {
+    cursor: grabbing;
+  }
+
+  .boxes .box:is([data-opening='click'], [data-opening='drag']) {
+    --rise-delay: 504ms;
+
+    &[data-open='true'] {
+      --thick-delay: 420ms;
+
+      & .box-body {
+        transition-duration: 630ms;
+      }
+
+      & .box-flap {
+        transition-delay: 392ms;
+      }
+    }
+  }
+
+  /* Without boards, a box that is opened or pulled comes towards you. */
+  .boxes[data-camera='none'] .box:is([data-opening='click'], [data-opening='drag']) {
+    --out: rotateX(-20deg) rotateY(-20deg) translateZ(var(--slide));
+
+    & .box-body {
+      transition: transform 900ms cubic-bezier(0.22, 0.7, 0.2, 1) 640ms;
+    }
+
+    &[data-out='true'] .box-body {
+      transform: var(--out);
+      transition-delay: 0s;
+    }
+
+    &[data-pulling='true'][data-open='false'] .box-body {
+      transform: rotateX(-20deg) rotateY(-20deg) translateZ(calc(var(--slide) * var(--pull, 0)));
+      transition: none;
+    }
+  }
+
+  /* Boards ------------------------------------------------------------------- */
+
+  .boxes:not([data-camera='none']) {
+    --board-ink: #493227;
+    --board-front:
+      repeating-linear-gradient(0deg, transparent 0 4px, #653a271a 4px 5px),
+      linear-gradient(110deg, #ad794c, #c4935b 55%, #98613f);
+    --board-top:
+      repeating-linear-gradient(0deg, transparent 0 13px, #7d503833 13px 15px),
+      linear-gradient(135deg, #d3ab74 0 65%, #bf925e 65%);
+    --board-side:
+      repeating-linear-gradient(0deg, transparent 0 18px, #4d2d2126 18px 20px),
+      linear-gradient(135deg, #99623e, #75492f);
+    --board-light: #ebc997;
+    --board-dark: #71442c;
+    --board: clamp(16px, calc(var(--cell) * 0.1), 30px);
+    --shelf: clamp(108px, calc(var(--cell) * 0.9), 270px);
+    --overhang: min(20px, 3vw);
+    --headroom: 16px;
+    /* Room for a label of three lines. */
+    --least-height: 8.5rem;
+    display: block;
+    /* The boards run past the page's edge, but never past the window's. */
+    padding: calc(var(--shelf) * 0.19) max(20px, calc(var(--shelf) * 0.26 - var(--gutter) + 26px)) 1rem
+      calc(var(--shelf) * 0.13 + 4px);
+  }
+
+  .boxes[data-camera='b'] {
+    perspective: 3000px;
+    perspective-origin: center 160px;
+    /* The first box comes out to the left. */
+    padding-inline: calc(var(--shelf) * 0.32) min(2rem, 4vw);
+  }
+
+  .boxes[data-material='metal'] {
+    --board-ink: #3b424d;
+    --board-front: linear-gradient(0deg, #8b929c, #b4bbc4 45%, #d9dfe6 50%, #a1a9b3);
+    --board-top: linear-gradient(135deg, #c5ccd3 0 65%, #adb6c1 65%);
+    --board-side: linear-gradient(90deg, #818b98, #a2acb8);
+    --board-light: #edf0f4;
+    --board-dark: #66717f;
+  }
+
+  .box-scene {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    padding: 0 var(--overhang);
+    transform-style: preserve-3d;
+  }
+
+  .boxes[data-camera='a'] .box-scene {
+    width: calc((100% + var(--shelf) * 0.1294) / 0.965926);
+    transform-origin: left top;
+    transform: skewY(-4.733deg) rotateX(-18deg) rotateY(-15deg);
+  }
+
+  .boxes[data-camera='b'] .box-scene {
+    transform-origin: center top;
+    transform: rotateX(-18deg);
+  }
+
+  .box-scene .box-cell {
+    padding-bottom: var(--board);
+    transform-style: preserve-3d;
+  }
+
+  .box-board {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--board);
+    border-block: 2px solid var(--board-ink);
+    background: var(--board-front);
+    box-shadow:
+      inset 0 5px 0 var(--board-light),
+      inset 0 -5px 0 var(--board-dark),
+      0 5px 5px -3px #0006;
+    transform-style: preserve-3d;
+    transform: translateZ(calc(var(--shelf) / 2));
+    pointer-events: none;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      height: var(--shelf);
+      border: 2px solid var(--board-ink);
+      background: var(--board-top);
+      transform: translateZ(calc(var(--shelf) / -2)) rotateX(90deg);
+    }
+
+    &::before {
+      top: calc(var(--shelf) / -2 - 2px);
+    }
+
+    &::after {
+      top: calc(100% - var(--shelf) / 2 + 2px);
+      background: var(--board-side);
+    }
+  }
+
+  .box-cell[data-first='true'] > .box-board {
+    left: calc(var(--overhang) * -1);
+  }
+
+  .box-cell[data-last='true'] > .box-board {
+    right: calc(var(--overhang) * -1);
+  }
+
+  /* The end of a board, where it goes into the wall. */
+  .board-end {
+    --hole-width: calc(var(--shelf) / 0.76);
+    --hole-height: calc(var(--board) / 0.2);
+    position: absolute;
+    top: calc((100% - var(--hole-height)) / 2);
+    width: var(--hole-width);
+    height: var(--hole-height);
+    transform-style: preserve-3d;
+    transform: translateZ(calc(var(--shelf) / -2)) rotateY(90deg);
+
+    & > span {
+      position: absolute;
+      inset: 40% 12%;
+      border: 2px solid var(--board-ink);
+      background: var(--board-side);
+    }
+
+    & i {
+      position: absolute;
+      width: 0;
+      height: 0;
+    }
+  }
+
+  .board-end-left {
+    left: calc(var(--hole-width) / -2 - 1px);
+  }
+
+  .board-end-right {
+    right: calc(var(--hole-width) / -2 - 1px);
+  }
+
+  /* On a board, a box slides out along it. */
+  .box-scene .box {
+    --out: translateZ(var(--slide));
+    --depth: calc(var(--shelf) - 8px);
+    --slide: calc(var(--shelf) * 1.1);
+    --wall: 6px;
+    --case-scale: 1.28;
+    --case-pitch: 0.336381;
+    --clear-x: calc(var(--clear) * 0.267949);
+    --rise-delay: 504ms;
+    --thick-delay: 600ms;
+    --float-y: 10%;
+    --stand-y: 24%;
+    width: 100%;
+    max-width: none;
+    min-height: var(--least-height);
+    aspect-ratio: 1 / 0.72;
+    perspective: none;
+    transform-style: preserve-3d;
+
+    & .box-shadow {
+      display: none;
+    }
+
+    & .box-body {
+      top: var(--headroom);
+      bottom: 0;
+      left: 3%;
+      width: 94%;
+      height: auto;
+      transform-origin: center bottom;
+      transform: translateZ(-4px);
+      transition: transform 900ms cubic-bezier(0.22, 0.7, 0.2, 1) 640ms;
+    }
+
+    &[data-out='true'] .box-body {
+      transform: var(--out);
+      transition-delay: 0s;
+    }
+
+    &[data-open='true'] {
+      --thick-delay: 420ms;
+
+      & .box-body {
+        transition-duration: 630ms;
+      }
+
+      & .box-flap {
+        transition-delay: 392ms;
+      }
+    }
+
+    &[data-ajar='true'] {
+      & .box-flap {
+        transition-delay: 600ms;
+      }
+
+      & .box-rise {
+        transition-delay: 720ms, 0s;
+      }
+    }
+
+    /* The place to press goes along with the front of the box. */
+    & .box-opener {
+      top: 0;
+      transform-style: preserve-3d;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        transform: translateZ(1px);
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: var(--headroom) 3% 0;
+        transform-origin: center bottom;
+        transform: translateZ(calc(var(--depth) / 2 - 4px));
+        transition: transform 900ms cubic-bezier(0.22, 0.7, 0.2, 1) 640ms;
+      }
+    }
+
+    &[data-out='true'] .box-opener::after {
+      transform: var(--turn-out, translateZ(0)) translateZ(calc(var(--depth) / 2 + var(--slide)));
+      transition-delay: 0s;
+    }
+
+    &[data-open='true'] .box-opener::after {
+      transition-duration: 630ms;
+    }
+
+    &[data-pulling='true'][data-open='false'] {
+      & .box-body {
+        transform: rotateY(calc(var(--turn-angle, 0deg) * var(--pull, 0)))
+          translateZ(calc(-4px + (var(--slide) + 4px) * var(--pull, 0)));
+        transition: none;
+      }
+
+      & .box-opener::after {
+        transform: rotateY(calc(var(--turn-angle, 0deg) * var(--pull, 0)))
+          translateZ(calc(var(--depth) / 2 - 4px + (var(--slide) + 4px) * var(--pull, 0)));
+        transition: none;
+      }
+    }
+
+    &[data-opening='drag'][data-open='false'][data-returning='false'] .box-body {
+      transition-delay: 0s;
+      transition-duration: 520ms;
+    }
+  }
+
+  /* Seen straight on, a box turns a little on its way out. */
+  .boxes[data-camera='b'] .box {
+    --turn-angle: -15deg;
+    --turn-out: rotateY(-15deg);
+    --out: rotateY(-15deg) translateZ(var(--slide));
+  }
+
+  /* Pulled out by hand it is out already, so it opens at once. */
+  .boxes .box[data-open='true'][data-by-hand='true'] {
+    --thick-delay: 0ms;
+
+    & .box-body {
+      transition-duration: 260ms;
+    }
+
+    & .box-flap {
+      transition-delay: 0s;
+    }
+  }
+
+  /* The wall ----------------------------------------------------------------- */
+
+  .wall-cracks {
+    --stone-light: #b5ada0;
+    --stone-dark: #49433d;
+    position: absolute;
+    top: 0;
+    z-index: -1;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .wall-dust {
+    fill: color-mix(in srgb, var(--faint-foreground) 13%, var(--background));
+  }
+
+  .wall-hole {
+    fill: #060508;
+    stroke: #08070a;
+    stroke-width: 1.5;
+    stroke-linejoin: bevel;
+  }
+
+  .wall-stone {
+    stroke: #18131380;
+    stroke-width: 0.4;
+    stroke-linejoin: bevel;
+  }
+
+  .wall-chip {
+    stroke: #171211b0;
+    stroke-width: 0.7;
+  }
+
+  .wall-contact {
+    fill: none;
+    stroke: #000b;
+    stroke-width: 6;
+    stroke-linejoin: round;
+  }
+
+  .wall-crack {
+    fill: none;
+    stroke: #030205;
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .wall-crack-light {
+    fill: none;
+    stroke: var(--faint-foreground);
+    stroke-opacity: 0.28;
+    stroke-width: 0.65;
+    transform: translate(-0.65px, -0.65px);
+  }
+
+  .wall-crack-fine {
+    fill: none;
+    stroke: #060409;
+    stroke-opacity: 0.7;
+    stroke-width: 0.55;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .box-case {
-      --x: 0;
-      --y: 0;
+    .boxes .box-body,
+    .boxes .box-rise {
+      animation: none !important;
     }
   }
 }

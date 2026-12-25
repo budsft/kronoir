@@ -1,15 +1,17 @@
-/* Stashing a title packs its cover into an archive box. The box, the cover
-   and the lid share one clock, so each step is a part of the same time. */
+/* Stashing a title packs its cover into a cardboard box, the same as those of
+   TheBox. The box, the cover and the flaps share one clock, so each step is a
+   part of the same time. */
 
 @layer components {
   .packing {
-    --clock: 1.7s;
-    --cloth: oklch(from var(--tint) 0.6 min(c, 0.08) h);
+    --clock: 1.9s;
+    --ink: #54363a;
+    --outline: 3px;
+    --box: 40%;
+    /* How much of the opening is seen above the front. */
+    --opening: 8.5%;
     position: relative;
-
-    @variant dark {
-      --cloth: oklch(from var(--tint) 0.37 min(c, 0.08) h);
-    }
+    isolation: isolate;
 
     /* Cut off only at the bottom, where the box stands. */
     &[data-packing] {
@@ -21,62 +23,99 @@
     }
   }
 
+  .packing-back,
   .packing-box {
     position: absolute;
-    inset: auto -5% 0;
-    height: 42%;
+    inset: auto 7% 0;
+    transform-origin: center bottom;
     animation: packing-box var(--clock) both;
   }
 
-  .packing-front,
-  .packing-lid {
-    position: absolute;
-    background:
-      repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 4px),
-      linear-gradient(to bottom, rgb(0 0 0 / 0.18), transparent 22%), var(--cloth);
+  .packing-back {
+    z-index: -1;
+    height: calc(var(--box) + var(--opening));
+    border: var(--outline) solid var(--ink);
+    background: linear-gradient(#a56d55, #7f4e49 40%);
+  }
+
+  .packing-box {
+    height: var(--box);
+    perspective: 900px;
   }
 
   .packing-front {
+    position: absolute;
     inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 12% 9% 7%;
-  }
-
-  .packing-lid {
-    inset: -7% -2.5% auto;
-    height: 27%;
-    box-shadow: 0 3px 6px rgb(0 0 0 / 0.3);
-    animation: packing-lid var(--clock) both;
+    padding: 8%;
+    border: var(--outline) solid var(--ink);
+    background:
+      linear-gradient(#fff0bc70 0 0) center / 14% 100% no-repeat,
+      linear-gradient(135deg, #ffd791 0 68%, #efb476 68%);
+    box-shadow:
+      inset 3px 3px 0 #fff2c6,
+      inset -4px -4px 0 #ce875b;
   }
 
   .packing-label {
     display: -webkit-box;
-    width: 100%;
-    max-height: 100%;
+    max-width: 100%;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    padding: 0.4em 0.7em;
-    background: oklch(0.93 0.016 88);
-    color: oklch(0.24 0.012 264);
-    font-family: var(--font-display);
-    font-size: clamp(0.8125rem, 1.1vw, 1.125rem);
-    font-weight: 500;
-    line-height: 1.15;
-    box-shadow:
-      0 0 0 1px rgb(0 0 0 / 0.35),
-      0 0 0 3px oklch(0.72 0.012 88),
-      0 0 0 4px rgb(0 0 0 / 0.35);
+    padding: 0.55em 0.9em;
+    border: var(--outline) solid var(--ink);
+    border-radius: 5px 3px 6px 3px;
+    background: #fff7df;
+    box-shadow: 3px 4px 0 #ac6f53;
+    color: var(--ink);
+    font-family: 'Iowan Old Style', Baskerville, 'Times New Roman', serif;
+    font-size: clamp(0.6875rem, 1.4vw, 1.25rem);
+    font-weight: 700;
+    line-height: 1.12;
+    transform: rotate(-2deg);
+  }
+
+  .packing-flap {
+    position: absolute;
+    bottom: calc(100% - var(--outline));
+    width: calc(50% + var(--outline) / 2);
+    height: calc(var(--opening) / 0.4);
+    border: var(--outline) solid var(--ink);
+    background: linear-gradient(135deg, #ffe5a5 0 72%, #f5c384 72%);
+    box-shadow: inset 2px 2px 0 #fff4d3;
+  }
+
+  .packing-flap-left {
+    --open: -108deg;
+    left: 0;
+    transform-origin: left center;
+    animation: packing-flap var(--clock) both;
+  }
+
+  .packing-flap-right {
+    --open: 108deg;
+    right: 0;
+    transform-origin: right center;
+    animation: packing-flap var(--clock) 0.05s both;
   }
 
   @keyframes packing-box {
     0% {
-      transform: translateY(100%);
+      transform: translateY(105%);
       animation-timing-function: var(--ease-out);
     }
-    20%,
+    22%,
+    46% {
+      transform: none;
+    }
+    /* It gives a little under what falls in. */
+    49% {
+      transform: scale(1.02, 0.97);
+    }
+    54%,
     82% {
       transform: none;
       opacity: 1;
@@ -89,16 +128,20 @@
 
   @keyframes packing-cover {
     0%,
-    16% {
+    10% {
       transform: none;
       opacity: 1;
-      animation-timing-function: cubic-bezier(0.6, 0, 0.75, 0.4);
+      animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     }
-    46% {
-      transform: translateY(100%) scale(0.9);
+    28% {
+      transform: translateY(-9%) scale(0.74);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.5);
+    }
+    47% {
+      transform: translateY(78%) scale(0.74);
       opacity: 1;
     }
-    46.1%,
+    47.1%,
     82% {
       transform: none;
       opacity: 0;
@@ -109,20 +152,15 @@
     }
   }
 
-  @keyframes packing-lid {
+  @keyframes packing-flap {
     0%,
-    44% {
-      transform: translateY(-190%) rotate(-3deg);
-      opacity: 0;
-      animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.5);
+    48% {
+      transform: rotateY(var(--open));
+      animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
     }
-    52% {
-      opacity: 1;
-    }
-    60%,
+    64%,
     100% {
       transform: none;
-      opacity: 1;
     }
   }
 }

@@ -122,7 +122,7 @@ function Lists(props: { page: ProgressData; media: Media; tab: Tab; layout: Layo
   return (
     <>
       <Show when={props.layout === 'boxes'}>
-        <BoxShelves look={boxesOf(props.media)} items={shelved()} />
+        <BoxShelves look={boxesOf(props.media)} items={shelved()} width={coverWidth('boxes', props.media)} />
       </Show>
       <Show when={props.layout !== 'boxes' && props.page.airing.items.length > 0}>
         <Show when={split()}>

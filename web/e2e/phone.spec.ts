@@ -42,10 +42,11 @@ test('a tap takes a box out, and one outside puts it away', async ({ page, krono
   const [title] = await kronoir.titles('anime')
   await page.goto('/anime/progress')
   const box = page.locator('.box').filter({ hasText: title!.title }).first()
-  await box.getByRole('button', { name: `Take out ${title!.title}` }).tap()
-  await expect(box).toHaveAttribute('data-state', 'open')
+  const { x, y, width, height } = (await box.locator('.box-front').boundingBox())!
+  await page.touchscreen.tap(x + width / 2, y + height / 2)
+  await expect(box).toHaveAttribute('data-open', 'true')
   await page.touchscreen.tap(120, 96)
-  await expect(box).toHaveAttribute('data-state', 'closed')
+  await expect(box).toHaveAttribute('data-open', 'false')
 })
 
 test('a title opens in a sheet that leaves the page behind it alone', async ({ page, kronoir }) => {

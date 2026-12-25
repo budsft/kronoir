@@ -1,5 +1,6 @@
-import { createMemo, createSignal, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import type { GlassSettings, ProgressItem } from '~/api/types'
+import { StatusMark } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
 import { cardLabel, OnAir, TimelineLink } from './cards'
 import { playtime } from './labels'
@@ -7,18 +8,22 @@ import { glassOf } from './looks'
 import { followPointer, straighten } from './pointer'
 import { treatmentOf } from './treatment'
 
+/** The rim is made of frames from the back, at -0.5, to the front, at 0.5. */
+const rim = Array.from({ length: 33 }, (_, index) => index / 32 - 0.5)
+
 /** The cover cast in a block of glass, which turns to face the pointer. */
 export function GlassCard(props: {
   item: ProgressItem
   /** Shown instead of the shelf's own look, for previews. */
   look?: GlassSettings
 }) {
+  let front!: HTMLDivElement
   const [failed, setFailed] = createSignal<string | null>(null)
   const glass = () => props.look ?? glassOf(props.item.media)
   const image = () => (props.item.imageUrl === failed() ? null : props.item.imageUrl)
   const treatment = createMemo(() => treatmentOf(glass(), props.item.media, props.item.id))
-  const Art = (art: { class: string; watch?: boolean }) => (
-    <Show when={image()} fallback={<span class={[art.class, 'bg-tint']} />}>
+  const Art = (art: { class?: string }) => (
+    <Show when={image()} fallback={<span class={['glass-blank bg-tint', art.class]} />}>
       {(src) => (
         <img
           class={art.class}
@@ -26,12 +31,14 @@ export function GlassCard(props: {
           alt=""
           loading="lazy"
           decoding="async"
-          onError={() => art.watch && setFailed(src())}
+          onError={() => setFailed(src())}
         />
       )}
     </Show>
   )
   return (
+    // The card stays where it is while the block in it moves, so that its
+    // movement never changes what the pointer is over.
     <article
       class="glass group"
       data-treatment={treatment()}
@@ -42,55 +49,61 @@ export function GlassCard(props: {
       }
       onPointerLeave={(event) => straighten(event.currentTarget)}
     >
-      <span class="glass-ground" aria-hidden="true" />
-      <div class="glass-block">
-        <span class="glass-pane glass-rear" aria-hidden="true" />
-        <span class="glass-pane glass-side glass-left" aria-hidden="true">
-          <Art class="glass-smear" />
-        </span>
-        <span class="glass-pane glass-side glass-right" aria-hidden="true">
-          <Art class="glass-smear" />
-        </span>
-        <span class="glass-pane glass-lid" aria-hidden="true" />
-        <span class="glass-pane glass-base" aria-hidden="true" />
-        <span class="glass-well" aria-hidden="true">
-          <Show when={treatment() === 'echo'}>
-            <Art class="glass-art glass-echo glass-echo-far" />
-            <Art class="glass-art glass-echo" />
-          </Show>
-          <Art class="glass-art" watch />
-          <Show when={treatment() === 'optical'}>
-            <Art class="glass-art glass-rim" />
-          </Show>
-        </span>
-        <div class="glass-pane glass-front">
-          <span class="glass-reflection" aria-hidden="true" />
-          <div class="glass-engraving">
-            <h3 class="display line-clamp-2 text-[1.375rem] leading-[1.08]">{props.item.title}</h3>
-            <p class="mt-1.5 flex items-center gap-2 text-[0.8125rem] text-muted">
-              <OnAir item={props.item} class="shrink-0" />
-              <span class="truncate">{cardLabel(props.item)}</span>
-              <Show when={props.item.activity}>
-                {(activity) => (
-                  <span class="figures ml-auto shrink-0 pointer-coarse:mr-9">
-                    {playtime(activity().playtimeSeconds)}
-                  </span>
-                )}
-              </Show>
-            </p>
+      <span class="glass-light" aria-hidden="true" />
+      <button
+        type="button"
+        class="absolute inset-0 outline-none"
+        aria-label={`${props.item.title}, ${cardLabel(props.item)}`}
+        onClick={() => openPeek(props.item, front)}
+      />
+      <div class="glass-pose">
+        <div class="glass-block">
+          <For each={rim}>
+            {(layer) => <span class="glass-edge" style={{ '--layer': layer }} aria-hidden="true" />}
+          </For>
+          <span class="glass-back" aria-hidden="true" />
+          <span class="glass-body glass-body-back" aria-hidden="true" />
+          <span class="glass-body glass-body-middle" aria-hidden="true" />
+          <span class="glass-body glass-body-near" aria-hidden="true" />
+          <span class="glass-art" aria-hidden="true">
+            <Art class="glass-diffuse" />
+            <Art class="glass-sharp" />
+          </span>
+          <span class="glass-side glass-side-right" aria-hidden="true">
+            <Art />
+          </span>
+          <span class="glass-side glass-side-left" aria-hidden="true">
+            <Art />
+          </span>
+          <div ref={(element) => (front = element)} class="glass-front">
+            <span class="glass-reflection" aria-hidden="true" />
+            <div class="glass-text">
+              <p class="flex items-center gap-2 text-[0.8125rem] text-white/85">
+                <OnAir item={props.item} class="shrink-0" />
+                <span class="truncate">{cardLabel(props.item)}</span>
+                <Show when={props.item.activity}>
+                  {(activity) => (
+                    <span class="figures ml-auto shrink-0">{playtime(activity().playtimeSeconds)}</span>
+                  )}
+                </Show>
+              </p>
+              <h3 class="display mt-1 line-clamp-2 pr-9 text-[1.375rem] leading-[1.08]">
+                {props.item.title}
+              </h3>
+            </div>
+            <Show when={props.item.completedAt !== null}>
+              <span class="absolute right-[6cqi] top-[6cqi] size-11">
+                <StatusMark status={props.item.status} media={props.item.media} />
+              </span>
+            </Show>
+            <span class="glass-sheen" aria-hidden="true" />
+            <TimelineLink
+              item={props.item}
+              class="pointer-events-auto absolute bottom-[5cqi] right-[5cqi] text-white opacity-0 transition-opacity hover:bg-white/20 hover:text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+            />
           </div>
         </div>
       </div>
-      <button
-        type="button"
-        class="glass-open"
-        aria-label={`${props.item.title}, ${cardLabel(props.item)}`}
-        onClick={() => openPeek(props.item)}
-      />
-      <TimelineLink
-        item={props.item}
-        class="absolute bottom-10 right-10 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
-      />
     </article>
   )
 }

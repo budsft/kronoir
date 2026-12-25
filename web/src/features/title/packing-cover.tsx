@@ -3,7 +3,7 @@ import type { TitleCard } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { cn } from '~/lib/cn'
 
-/** The cover of an opened title. Stashing packs it into an archive box for a moment. */
+/** The cover of an opened title. Stashing packs it into a box for a moment. */
 export function PackingCover(props: {
   card: Pick<TitleCard, 'imageUrl' | 'title' | 'tint'>
   packing: boolean
@@ -11,11 +11,10 @@ export function PackingCover(props: {
   class?: string
 }) {
   return (
-    <div
-      class={cn('packing', props.class)}
-      data-packing={props.packing ? 'true' : undefined}
-      style={{ '--tint': props.card.tint ?? 'oklch(0.6 0.02 60)' }}
-    >
+    <div class={cn('packing', props.class)} data-packing={props.packing ? 'true' : undefined}>
+      <Show when={props.packing}>
+        <span class="packing-back" aria-hidden="true" />
+      </Show>
       <Cover
         src={props.card.imageUrl}
         title={props.card.title}
@@ -29,10 +28,11 @@ export function PackingCover(props: {
           aria-hidden="true"
           onAnimationEnd={(event) => event.target === event.currentTarget && props.onPacked()}
         >
+          <span class="packing-flap packing-flap-left" />
+          <span class="packing-flap packing-flap-right" />
           <span class="packing-front">
             <span class="packing-label">{props.card.title}</span>
           </span>
-          <span class="packing-lid" />
         </span>
       </Show>
     </div>

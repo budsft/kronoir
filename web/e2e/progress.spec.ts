@@ -4,18 +4,19 @@ import { expect, expectConsole, test } from './test'
 const views = (layout: string, media = 'anime') => ({
   shelves: { [media]: { progress: { views: { current: layout } } } },
 })
-/** Presses the middle of what is seen. Playwright aims beside turned faces. */
-async function press(page: Page, face: Locator) {
-  const [x, y] = await face.evaluate((element) => {
+/** The middle of what is seen. Playwright aims beside turned faces. */
+const middle = (face: Locator) =>
+  face.evaluate((element) => {
     const area = element.getBoundingClientRect()
-    return [area.x + area.width / 2, area.y + area.height / 2]
+    return [area.x + area.width / 2, area.y + area.height / 2] as const
   })
-  await page.mouse.click(x!, y!)
-}
+const press = async (page: Page, face: Locator) => page.mouse.click(...(await middle(face)))
 /** Until the case has come all the way out of its box. */
-const settled = (page: Page) => page.waitForTimeout(1600)
+const settled = (page: Page) => page.waitForTimeout(1700)
 
 const box = (page: Page, title: string) => page.locator('.box').filter({ hasText: title }).first()
+const front = (one: Locator) => one.locator('.box-front')
+const isOpen = (one: Locator, open = true) => expect(one).toHaveAttribute('data-open', String(open))
 
 test('every list keeps its own view, on every device', async ({ page, browser, kronoir }) => {
   await page.goto('/anime/progress')
@@ -59,22 +60,24 @@ test('boxes open by pointing and pressing, and close when attention moves on', a
   const [first, second] = await kronoir.titles('anime')
   await page.goto('/anime/progress')
   const one = box(page, first!.title)
-  await one.locator('.box-place').hover({ force: true })
-  await expect(one).toHaveAttribute('data-state', 'ajar')
-  await one.getByRole('button', { name: `Take out ${first!.title}` }).click()
-  await expect(one).toHaveAttribute('data-state', 'open')
+  await page.mouse.move(...(await middle(front(one))))
+  await expect(one).toHaveAttribute('data-ajar', 'true')
+  await isOpen(one, false)
+  await press(page, front(one))
+  await isOpen(one)
 
   const two = box(page, second!.title)
-  await two.getByRole('button', { name: `Take out ${second!.title}` }).click()
-  await expect(one).toHaveAttribute('data-state', 'closed')
-  await expect(two).toHaveAttribute('data-state', 'open')
+  await two.getByRole('button', { name: `Take out ${second!.title}` }).focus()
+  await page.keyboard.press('Enter')
+  await isOpen(one, false)
+  await isOpen(two)
   await settled(page)
   await press(page, two.getByRole('button', { name: `Open ${second!.title}` }))
   await expect(page.getByRole('dialog', { name: second!.title })).toBeVisible()
+  // The case goes back into its box once the title is closed.
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.mouse.click(700, 20)
-  await expect(two).toHaveAttribute('data-state', 'closed')
+  await isOpen(two, false)
 })
 
 test('the keyboard opens a box in every mode and gets the focus back', async ({ page, kronoir }) => {
@@ -94,32 +97,27 @@ test('boxes that are pulled out ignore a press', async ({ page, kronoir }) => {
   const [title] = await kronoir.titles('anime')
   await page.goto('/anime/progress')
   const one = box(page, title!.title)
-  const opener = one.getByRole('button', { name: `Take out ${title!.title}` })
-  await opener.click()
-  await expect(one).toHaveAttribute('data-state', 'closed')
+  await press(page, front(one))
+  await isOpen(one, false)
 
-  const start = (await opener.boundingBox())!
-  const [x, y] = [start.x + start.width / 2, start.y + start.height / 2]
+  const [x, y] = await middle(front(one))
   const pull = async (by: number) => {
     await page.mouse.move(x, y)
     await page.mouse.down()
     await page.mouse.move(x - by, y + by, { steps: 8 })
     await page.mouse.up()
   }
-  await pull(30)
-  await expect(one).toHaveAttribute('data-state', 'closed')
+  await pull(20)
+  await isOpen(one, false)
   await pull(260)
-  await expect(one).toHaveAttribute('data-state', 'open')
+  await isOpen(one)
 })
 
 test('a case that is turned by dragging does not open the title', async ({ page, kronoir }) => {
   await kronoir.settings({ ...views('boxes'), layout: { boxes: { opening: 'click', draggable: true } } })
   const [title] = await kronoir.titles('anime')
   await page.goto('/anime/progress')
-  await page
-    .getByRole('button', { name: `Take out ${title!.title}` })
-    .first()
-    .click()
+  await press(page, front(box(page, title!.title)))
   const disc = page.getByRole('button', { name: `Open ${title!.title}` }).first()
   await settled(page)
   const area = (await disc.boundingBox())!
@@ -139,19 +137,19 @@ test('boxes stay inside the page on every shelf', async ({ page, kronoir }) => {
       layout: { boxes: { opening: 'click', shelving: true, shelfVersion } },
     })
     await page.goto('/anime/progress')
-    const openers = page.getByRole('button', { name: /^Take out/ })
-    await openers.first().waitFor()
-    for (const opener of (await openers.all()).slice(0, 5)) {
-      await opener.click()
-      await page.waitForTimeout(450)
-      const [left, right] = await page
-        .locator('.box[data-state="open"] .box-case-front')
-        .evaluate((element) => {
-          const area = element.getBoundingClientRect()
-          return [area.left, innerWidth - area.right]
-        })
+    const boxes = page.locator('.box')
+    await boxes.first().waitFor()
+    // The first and the last of a row are the ones that could leave the window.
+    for (const one of [boxes.first(), page.locator('[data-last] .box').first()]) {
+      await press(page, front(one))
+      await settled(page)
+      const [left, right] = await one.locator('.case-front').evaluate((element) => {
+        const area = element.getBoundingClientRect()
+        return [area.left, innerWidth - area.right]
+      })
       expect(Math.min(left!, right!)).toBeGreaterThan(0)
       await page.keyboard.press('Escape')
+      await settled(page)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(
       0,
@@ -188,12 +186,16 @@ test('mixed glass gives every title one treatment and keeps it', async ({ page, 
   expect(await read()).toEqual(first)
 })
 
-test('anime on the air stand apart in every view', async ({ page, kronoir }) => {
+test('anime on the air stand apart, but every box is on the same shelves', async ({ page, kronoir }) => {
   for (const layout of ['compact', 'poster', 'glass']) {
     await kronoir.settings(views(layout))
     await page.goto('/anime/progress')
     await expect(page.getByRole('heading', { name: 'On the air' })).toBeVisible()
   }
+  await kronoir.settings(views('boxes'))
+  await page.goto('/anime/progress')
+  await expect(page.locator('.box')).toHaveCount((await kronoir.titles('anime')).length)
+  await expect(page.locator('.boxes')).toHaveCount(1)
 })
 
 test('covers are as large as chosen, for every shelf or for one', async ({ page, kronoir }) => {

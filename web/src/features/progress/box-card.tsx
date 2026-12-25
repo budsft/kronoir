@@ -1,185 +1,351 @@
-import { createEffect, createSignal, createUniqueId, onCleanup, Show } from 'solid-js'
+import { createEffect, createSignal, createUniqueId, onCleanup, Show, untrack } from 'solid-js'
 import type { BoxSettings, ProgressItem } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { StatusMark } from '~/components/status-mark'
-import { openPeek, peeked } from '~/features/title/peek-state'
+import { isAway, openPeek } from '~/features/title/peek-state'
 import { now } from '~/lib/clock'
 import { settings } from '~/lib/session'
 import { OnAir, TimelineLink } from './cards'
 import { playtime, progressLabel } from './labels'
 import { followPointer, lean, straighten } from './pointer'
 
-/** `ajar` slides the box out a little and lifts its lid. */
-type State = 'closed' | 'ajar' | 'open'
-
 type ButtonEvent = PointerEvent & { currentTarget: HTMLButtonElement }
 
-/** How far a box has to be dragged before it opens by itself. */
-const OPENS_AT = 0.85
+/** How far a box has to be pulled before it opens by itself. */
+const OPENS_AT = 0.9
+
+const wantsStillness = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const attribute = (value: boolean) => (value ? 'true' : 'false')
 
 /**
- * An archive box with the title on its label. Opening it brings out the case;
- * pressing the case opens the title.
+ * A cardboard box with the title on its label. Opening it brings out the disc
+ * case; pressing the case opens the title.
  */
 export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
-  let card!: HTMLElement
+  let box!: HTMLElement
   let opener!: HTMLButtonElement
   let caseButton!: HTMLButtonElement
+  let rise!: HTMLDivElement
   const caseId = createUniqueId()
   const label = () =>
     progressLabel(props.item, settings().shelves[props.item.media].progress.boxDates[props.item.group], now())
-  const [state, setState] = createSignal<State>('closed')
+  const [open, setOpen] = createSignal(false)
+  const [pointed, setPointed] = createSignal(false)
+  const [focused, setFocused] = createSignal(false)
+  const [returning, setReturning] = createSignal(false)
+  const [pulling, setPulling] = createSignal(false)
+  const [turning, setTurning] = createSignal(false)
+  const [byHand, setByHand] = createSignal(false)
+  /** A look inside, before the box is opened. */
+  const ajar = () => props.look.opening === 'hover' && !open() && !returning() && (pointed() || focused())
+  const rising = () =>
+    rise.getAnimations().some((animation) => (animation as CSSAnimation).animationName === 'case-rises')
+
+  // The case takes over from wherever the look inside has brought it.
+  let ajarSince: number | undefined
+  createEffect(ajar, (next) => {
+    ajarSince = next ? performance.now() : undefined
+  })
+
+  const reveal = (hand = false) => {
+    clearTimeout(leaving)
+    placeCase()
+    const delay = parseFloat(getComputedStyle(box).getPropertyValue('--rise-delay')) || 0
+    const waited = ajarSince === undefined ? 0 : performance.now() - ajarSince
+    box.style.setProperty('--rises-from', getComputedStyle(rise).transform)
+    box.style.setProperty('--rises-after', `${hand ? 140 : Math.max(56, delay - waited)}ms`)
+    setReturning(false)
+    setByHand(hand)
+    setOpen(true)
+  }
 
   const putAway = () => {
-    if (card.contains(document.activeElement) && document.activeElement !== opener && state() === 'open') {
-      opener.focus({ preventScroll: true })
+    if (isAway(props.item)) return
+    clearTimeout(leaving)
+    endPull()
+    endTurn()
+    // The pointer has to move before it opens the box again.
+    resting = pointer
+    if (open()) {
+      box.style.setProperty('--returns-from', getComputedStyle(rise).transform)
+      if (rise.contains(document.activeElement)) opener.focus({ preventScroll: true })
+      setReturning(!wantsStillness())
     }
-    setState('closed')
-  }
-  const toggle = (byKeyboard: boolean) => {
-    if (state() === 'open') putAway()
-    else {
-      setState('open')
-      // The case can take focus once it is no longer inert.
-      if (byKeyboard) queueMicrotask(() => caseButton.focus({ preventScroll: true }))
-    }
+    setOpen(false)
+    setPointed(false)
+    setFocused(false)
   }
 
-  // Looking elsewhere puts the box away, except at the title it just opened.
+  // Looking elsewhere puts the box away, and so does coming back from the
+  // title it opened.
+  createEffect(open, (isOpen) => {
+    if (!isOpen) return
+    const outside = (event: PointerEvent) => {
+      if (!box.contains(event.target as Node)) putAway()
+    }
+    const measure = new ResizeObserver(placeCase)
+    measure.observe(box)
+    document.addEventListener('pointerdown', outside)
+    return () => {
+      measure.disconnect()
+      document.removeEventListener('pointerdown', outside)
+    }
+  })
   createEffect(
-    () => state() === 'open',
-    (open) => {
-      if (!open) return
-      const outside = (event: PointerEvent) => {
-        if (!peeked() && !card.contains(event.target as Node)) putAway()
-      }
-      document.addEventListener('pointerdown', outside)
-      return () => document.removeEventListener('pointerdown', outside)
+    () => isAway(props.item),
+    (away, before) => {
+      if (before && !away) untrack(putAway)
     },
   )
 
-  /** Follows the pointer along the direction in which the box slides out. */
+  // Pointing ----------------------------------------------------------------
+
+  let pointer = ''
+  let resting = ''
+  let leaving: ReturnType<typeof setTimeout> | undefined
+  const point = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse') return
+    clearTimeout(leaving)
+    pointer = `${event.clientX} ${event.clientY}`
+    if (pointer === resting) return
+    resting = ''
+    setPointed(true)
+  }
+  const leave = () => {
+    clearTimeout(leaving)
+    leaving = setTimeout(() => setPointed(false), 100)
+  }
+  onCleanup(() => clearTimeout(leaving))
+
+  // Pulling the box out by hand ----------------------------------------------
+
   let pull: { id: number; x: number; y: number; dx: number; dy: number; length: number } | undefined
   let pulled = false
-  const setPull = (progress: number) => card.style.setProperty('--pull', String(progress))
-  const letGo = () => {
+  const setPull = (progress: number) => box.style.setProperty('--pull', String(progress))
+  const endPull = () => {
     pull = undefined
-    card.style.removeProperty('transition')
-    card.style.removeProperty('--pull')
+    setPulling(false)
   }
   const startPull = (event: ButtonEvent) => {
     pulled = false
-    if (props.look.opening !== 'drag' || state() === 'open' || event.button !== 0) return
+    if (props.look.opening !== 'drag' || open() || returning() || event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    // Both ends of the slide are measured before anything is painted.
-    card.style.transition = 'none'
+    pulled = true
+    // Where the front goes on the screen depends on the camera, so both ends of
+    // its way are measured before anything is painted.
+    box.dataset.pulling = 'true'
+    const front = box.querySelector('.box-front')!
     const centre = (progress: number) => {
       setPull(progress)
-      const box = opener.getBoundingClientRect()
-      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      const area = front.getBoundingClientRect()
+      return { x: area.x + area.width / 2, y: area.y + area.height / 2 }
     }
     const [out, rest] = [centre(1), centre(0)]
-    const length = Math.hypot(out.x - rest.x, out.y - rest.y) || 1
+    const length = Math.hypot(out.x - rest.x, out.y - rest.y)
     pull = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      dx: (out.x - rest.x) / length,
-      dy: (out.y - rest.y) / length,
+      dx: length ? (out.x - rest.x) / length : 0,
+      dy: length ? (out.y - rest.y) / length : 1,
       length: Math.max(48, length),
     }
+    setPulling(true)
   }
   const movePull = (event: PointerEvent) => {
-    if (pull?.id !== event.pointerId) return
+    if (pull?.id !== event.pointerId || open()) return
     const distance = (event.clientX - pull.x) * pull.dx + (event.clientY - pull.y) * pull.dy
     const progress = Math.max(0, Math.min(1, distance / pull.length))
-    if (progress > 0.05) pulled = true
     setPull(progress)
     if (progress >= OPENS_AT) {
-      letGo()
-      setState('open')
+      reveal(true)
+      endPull()
     }
   }
 
-  /** Turns the case with the pointer, or by dragging it. */
+  // Turning the case ---------------------------------------------------------
+
   let turn: { id: number; x: number; y: number; width: number; height: number } | undefined
   let turned = false
-  let resting: DOMRect | undefined
+  let area: DOMRect | undefined
   const startTurn = (event: ButtonEvent) => {
     turned = false
-    if (!props.look.draggable || event.button !== 0) return
+    if (!props.look.draggable || event.button !== 0 || rising()) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    const { width, height } = event.currentTarget.getBoundingClientRect()
+    const { width, height } = box.getBoundingClientRect()
     turn = { id: event.pointerId, x: event.clientX, y: event.clientY, width, height }
+    setTurning(true)
   }
   const moveTurn = (event: ButtonEvent) => {
+    if (wantsStillness()) return
     if (turn?.id === event.pointerId) {
       const [x, y] = [event.clientX - turn.x, event.clientY - turn.y]
       if (Math.hypot(x, y) >= 6) turned = true
-      lean(card, (x / turn.width) * 1.6, (y / turn.height) * 1.6)
-    } else if (!props.look.draggable) {
-      // The case moves under the pointer, so its resting place is the measure.
-      resting ??= event.currentTarget.getBoundingClientRect()
-      followPointer(event, resting, card)
+      lean(box, (x / turn.width) * 2, (y / turn.height) * 2)
+    } else if (!props.look.draggable && !rising()) {
+      // The case moves under the pointer, so its first place is the measure.
+      area ??= event.currentTarget.getBoundingClientRect()
+      followPointer(event, area, box)
     }
   }
   const endTurn = () => {
     turn = undefined
-    resting = undefined
-    straighten(card)
+    area = undefined
+    setTurning(false)
+    straighten(box)
   }
 
-  onCleanup(() => {
-    pull = undefined
-    turn = undefined
-  })
+  /**
+   * Finds the place in the scene where the case is right in front of its box,
+   * for either camera. A hidden copy in the final pose is measured, so that
+   * nothing that is moving is disturbed.
+   */
+  const placeCase = () => {
+    const front = box.querySelector<HTMLElement>('.box-front')!
+    const style = getComputedStyle(box)
+    const number = (name: string) => parseFloat(style.getPropertyValue(name)) || 0
+    const sine = (degrees: number) => Math.sin((degrees * Math.PI) / 180)
+    // Far enough in front that its corners stay clear of the box at every turn.
+    const reach = rise.offsetHeight * sine(25) + rise.offsetWidth * sine(24) + number('--case-depth')
+    box.style.setProperty('--clear', `${(reach / 2) * number('--case-scale') + 8}px`)
+    box.style.setProperty('--middle', `${front.offsetHeight / 2}px`)
+
+    const copy = box.cloneNode(true) as HTMLElement
+    copy.inert = true
+    copy.setAttribute('aria-hidden', 'true')
+    Object.assign(copy.style, {
+      position: 'absolute',
+      left: `${box.offsetLeft}px`,
+      top: `${box.offsetTop}px`,
+      width: style.width,
+      height: style.height,
+      margin: '0',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+    })
+    straighten(copy)
+    const correct = (x: number, y: number) => {
+      copy.style.setProperty('--correct-x', `${x}px`)
+      copy.style.setProperty('--correct-y', `${y}px`)
+    }
+    for (const [part, transform] of [
+      ['.box-body', 'var(--out)'],
+      ['.box-rise', 'var(--case-shown)'],
+      ['.box-case', 'rotateX(14deg) rotateY(6deg)'],
+    ] as const) {
+      const element = copy.querySelector<HTMLElement>(part)!
+      Object.assign(element.style, { animation: 'none', transition: 'none', transform })
+    }
+    for (const image of copy.querySelectorAll('img')) image.remove()
+    box.parentElement!.append(copy)
+    try {
+      const face = copy.querySelector('.case-front')!
+      const goal = copy.querySelector('.box-front')!.getBoundingClientRect()
+      const centre = () => {
+        const { x, y, width, height } = face.getBoundingClientRect()
+        return { x: x + width / 2, y: y + height / 2 }
+      }
+      // How a step in the scene shows on the screen.
+      const probe = 16
+      correct(0, 0)
+      const start = centre()
+      correct(probe, 0)
+      const alongX = centre()
+      correct(0, probe)
+      const alongY = centre()
+      const xx = (alongX.x - start.x) / probe
+      const xy = (alongX.y - start.y) / probe
+      const yx = (alongY.x - start.x) / probe
+      const yy = (alongY.y - start.y) / probe
+      const determinant = xx * yy - xy * yx
+      if (Math.abs(determinant) < 0.001) return
+      let x = 0
+      let y = 0
+      // Twice, because perspective bends the way a little.
+      for (let pass = 0; pass < 2; pass++) {
+        correct(x, y)
+        const place = face.getBoundingClientRect()
+        const here = centre()
+        const margin = 20
+        // At the edge of the window all of the case stays in reach.
+        const dx = Math.max(
+          margin - place.left,
+          Math.min(
+            document.documentElement.clientWidth - margin - place.right,
+            goal.x + goal.width / 2 - here.x,
+          ),
+        )
+        const dy = goal.y + goal.height / 2 - here.y
+        x += (dx * yy - dy * yx) / determinant
+        y += (xx * dy - xy * dx) / determinant
+      }
+      box.style.setProperty('--correct-x', `${x}px`)
+      box.style.setProperty('--correct-y', `${y}px`)
+    } finally {
+      copy.remove()
+    }
+  }
 
   return (
     <article
-      ref={(element) => (card = element)}
+      ref={(element) => (box = element)}
       class="box"
-      data-state={state()}
       data-opening={props.look.opening}
-      style={{ '--tint': props.item.tint ?? 'oklch(0.6 0.02 60)' }}
-      onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse' && props.look.opening === 'hover' && state() === 'closed')
-          setState('ajar')
-      }}
-      onPointerLeave={() => state() === 'ajar' && setState('closed')}
+      data-open={attribute(open())}
+      data-out={attribute(open() || ajar() || returning() || pulling())}
+      data-ajar={attribute(ajar())}
+      data-pointed={attribute(pointed())}
+      data-returning={attribute(returning())}
+      data-pulling={attribute(pulling())}
+      data-by-hand={attribute(byHand())}
+      data-turning={attribute(turning())}
+      data-turnable={attribute(props.look.draggable)}
+      onPointerEnter={point}
+      onPointerMove={point}
+      onPointerLeave={leave}
       onFocusIn={(event) => {
-        if (
-          props.look.opening === 'hover' &&
-          state() === 'closed' &&
-          event.target.matches(':focus-visible')
-        ) {
-          setState('ajar')
-        }
+        if (event.target.matches(':focus-visible')) setFocused(true)
       }}
       onFocusOut={(event) => {
-        if (state() === 'ajar' && !card.contains(event.relatedTarget as Node | null)) setState('closed')
+        if (!box.contains(event.relatedTarget as Node | null)) putAway()
       }}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || state() === 'closed') return
+        if (event.key !== 'Escape' || !(open() || focused())) return
         event.stopPropagation()
         putAway()
       }}
     >
-      {/* Keeps the pointer over the box while the box slides away from it. */}
-      <span class="box-place" aria-hidden="true" onClick={() => opener.click()} />
+      <span class="box-shadow" aria-hidden="true" />
       <div class="box-body">
-        <span class="box-shade" aria-hidden="true" />
-        <span class="box-wall box-inside box-floor" aria-hidden="true" />
-        <span class="box-wall box-inside box-rear" aria-hidden="true" />
+        <span class="box-wall box-back" aria-hidden="true" />
         <span class="box-wall box-left" aria-hidden="true" />
-        <span class="box-wall box-right" aria-hidden="true" />
-        <div id={caseId} class="box-lift" inert={state() !== 'open'}>
-          <div class="box-carry">
-            <div class="box-case">
-              <span class="box-case-edge box-case-rear" aria-hidden="true" />
-              <span class="box-case-edge box-case-left" aria-hidden="true" />
-              <span class="box-case-edge box-case-right" aria-hidden="true" />
-              <span class="box-case-edge box-case-top" aria-hidden="true" />
-              <div class="box-case-front">
+        <span class="box-wall box-right" aria-hidden="true">
+          <i class="box-star" />
+        </span>
+        <span class="box-floor" aria-hidden="true" />
+        <span class="box-flap box-flap-left" aria-hidden="true">
+          <span />
+        </span>
+        <span class="box-flap box-flap-right" aria-hidden="true">
+          <span />
+        </span>
+        <div
+          ref={(element) => (rise = element)}
+          id={caseId}
+          class="box-rise"
+          inert={!open()}
+          onAnimationEnd={(event) => {
+            if (event.target === rise && event.animationName === 'case-returns') setReturning(false)
+          }}
+        >
+          <div class="box-case">
+            <span class="case-back" aria-hidden="true" />
+            <span class="case-spine" aria-hidden="true" />
+            <span class="case-edge" aria-hidden="true" />
+            <span class="case-top" aria-hidden="true" />
+            <span class="case-bottom" aria-hidden="true" />
+            <div class="case-front">
+              <div class="case-art">
                 <Cover
                   src={props.item.imageUrl}
                   title={props.item.title}
@@ -191,68 +357,74 @@ export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
                 </Show>
                 <Show when={props.item.activity}>
                   {(activity) => (
-                    <span class="figures absolute left-0 top-0 bg-background px-2 py-1 text-xs font-medium">
+                    <span class="figures absolute left-2 top-2 rounded-full bg-background/85 px-2.5 py-1 text-xs font-medium">
                       {playtime(activity().playtimeSeconds)}
                     </span>
                   )}
                 </Show>
-                <button
-                  ref={(element) => (caseButton = element)}
-                  type="button"
-                  class={['box-case-open', { 'cursor-grab active:cursor-grabbing': props.look.draggable }]}
-                  aria-label={`Open ${props.item.title}`}
-                  onPointerDown={startTurn}
-                  onPointerMove={moveTurn}
-                  onPointerUp={endTurn}
-                  onPointerCancel={endTurn}
-                  onPointerLeave={() => !turn && endTurn()}
-                  onClick={() => {
-                    if (!turned) openPeek(props.item)
-                    turned = false
-                  }}
-                />
+              </div>
+              <span class="case-gloss" aria-hidden="true" />
+              <button
+                ref={(element) => (caseButton = element)}
+                type="button"
+                class="case-button"
+                aria-label={`Open ${props.item.title}`}
+                onPointerDown={startTurn}
+                onPointerMove={moveTurn}
+                onPointerUp={endTurn}
+                onPointerCancel={endTurn}
+                onPointerLeave={() => !turn && endTurn()}
+                onClick={() => {
+                  if (!turned && !rising()) openPeek(props.item, rise)
+                  turned = false
+                }}
+              />
+              <span class="case-link">
                 <TimelineLink
                   item={props.item}
-                  class="absolute bottom-0 right-0 rounded-none bg-background text-foreground hover:bg-foreground hover:text-background"
+                  class="pointer-events-auto absolute bottom-2 right-2 bg-primary text-on-primary shadow-float hover:bg-primary hover:text-on-primary hover:brightness-110"
                 />
-              </div>
+              </span>
             </div>
           </div>
         </div>
-        <span class="box-lid" aria-hidden="true">
-          <i class="box-lip" />
-          <i class="box-lip box-lip-left" />
-          <i class="box-lip box-lip-right" />
-        </span>
         <div class="box-wall box-front">
+          <span class="box-seam" aria-hidden="true" />
           <div class="box-label">
-            <h3 class="line-clamp-2">{props.item.title}</h3>
-            <p>
+            <h3 class="box-title">{props.item.title}</h3>
+            <p class="box-date">
               <OnAir item={props.item} class="mr-1 size-1.5 align-middle" />
               {label()}
             </p>
           </div>
-          <button
-            ref={(element) => (opener = element)}
-            type="button"
-            class="box-open"
-            aria-expanded={state() === 'open' ? 'true' : 'false'}
-            aria-controls={caseId}
-            aria-label={`${state() === 'open' ? 'Put away' : 'Take out'} ${props.item.title}`}
-            onPointerDown={startPull}
-            onPointerMove={movePull}
-            onPointerUp={() => pull && letGo()}
-            onPointerCancel={() => pull && letGo()}
-            onClick={(event) => {
-              const byKeyboard = event.detail === 0
-              // A box that opens by dragging ignores a plain press.
-              const needsDrag = props.look.opening === 'drag' && state() !== 'open' && !byKeyboard
-              if (!pulled && !needsDrag) toggle(byKeyboard)
-              pulled = false
-            }}
-          />
         </div>
       </div>
+      <button
+        ref={(element) => (opener = element)}
+        type="button"
+        class="box-opener"
+        aria-expanded={open() ? 'true' : 'false'}
+        aria-controls={caseId}
+        aria-label={`${open() ? 'Put away' : 'Take out'} ${props.item.title}`}
+        onPointerDown={startPull}
+        onPointerMove={movePull}
+        onPointerUp={endPull}
+        onPointerCancel={endPull}
+        onClick={(event) => {
+          const byKeyboard = event.detail === 0
+          // Letting go after a pull is not a press.
+          if (!byKeyboard && pulled) {
+            pulled = false
+            return
+          }
+          if (open()) putAway()
+          else {
+            reveal()
+            // The case can take focus once it is no longer inert.
+            if (byKeyboard) queueMicrotask(() => caseButton.focus({ preventScroll: true }))
+          }
+        }}
+      />
     </article>
   )
 }
