@@ -83,13 +83,7 @@ function List(props: { appId: number }) {
       when={loaded().length > 0}
       fallback={<p class="mt-8 text-muted">This game has no achievements yet.</p>}
     >
-      <IconChoice
-        label="View"
-        class="mt-6 justify-end"
-        value={layout()}
-        options={layouts}
-        onChange={setLayout}
-      />
+      <IconChoice label="View" class="ml-auto mt-6" value={layout()} options={layouts} onChange={setLayout} />
       <Show
         when={layout() === 'list'}
         fallback={<Grid appId={props.appId} items={loaded().slice(0, count())} />}

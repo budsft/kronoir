@@ -15,7 +15,7 @@ export function IconChoice<T extends string>(props: {
     <div
       role="group"
       aria-label={props.label}
-      class={cn('flex gap-0.5 rounded-full bg-wash p-1', props.class)}
+      class={cn('flex w-fit gap-0.5 rounded-full bg-wash p-1', props.class)}
     >
       <For each={props.options}>
         {(option) => (
