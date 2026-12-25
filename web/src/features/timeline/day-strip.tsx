@@ -16,6 +16,14 @@ type Props = {
   onMove: (date: string, settle: boolean) => void
 }
 
+/** Where the pointer is on the strip, and the day it holds. */
+type Pointer = {
+  pointed: string | null
+  dragged: string | null
+  onPoint: (date: string | null) => void
+  onDrag: (date: string | null) => void
+}
+
 const countOf = (day: Day | undefined) =>
   day ? `${day.total} ${day.total === 1 ? 'title' : 'titles'}` : 'nothing new'
 
@@ -25,6 +33,8 @@ const countOf = (day: Day | undefined) =>
  */
 export function DayStrip(props: Props) {
   const [open, setOpen] = createSignal(false)
+  const [pointed, setPointed] = createSignal<string | null>(null)
+  const [dragged, setDragged] = createSignal<string | null>(null)
   const near = createNearness((x, y) => x > innerWidth - 150 && Math.abs(y / innerHeight - 0.5) < 0.3)
   let knob!: HTMLButtonElement
   return (
@@ -57,7 +67,13 @@ export function DayStrip(props: Props) {
           inert={!open()}
         >
           <div class="h-full pb-1 pt-4">
-            <Slider {...props} />
+            <Slider
+              {...props}
+              pointed={pointed()}
+              dragged={dragged()}
+              onPoint={setPointed}
+              onDrag={setDragged}
+            />
           </div>
         </div>
         <button
@@ -81,31 +97,28 @@ export function DayStrip(props: Props) {
         </button>
       </div>
       <Show when={open()}>
-        <Reading {...props} />
+        <Reading {...props} shown={dragged() ?? pointed() ?? props.date ?? props.startsOn} />
       </Show>
     </div>
   )
 }
 
-/** The day that was pointed at last, while the pointer is over the strip. */
-const [pointed, setPointed] = createSignal<string | null>(null)
-const [dragged, setDragged] = createSignal<string | null>(null)
-
 const middleOf = (position: number, count: number) => `${((position + 0.5) / count) * 100}%`
 
 /** Names the day under the pointer, or the one being read, beside the strip. */
-function Reading(props: Props) {
-  const date = createMemo(() => dragged() ?? pointed() ?? props.date ?? props.startsOn)
+function Reading(props: Props & { shown: string }) {
   const count = createMemo(() => datesOf(props.startsOn, props.endsOn).length)
-  const position = createMemo(() => Math.min(count() - 1, Math.max(0, daysBetween(props.startsOn, date()))))
-  const day = createMemo(() => props.days.find((entry) => entry.date === date()))
+  const position = createMemo(() =>
+    Math.min(count() - 1, Math.max(0, daysBetween(props.startsOn, props.shown))),
+  )
+  const day = createMemo(() => props.days.find((entry) => entry.date === props.shown))
   return (
     <div class="pointer-events-none absolute inset-x-0 bottom-14 top-4" aria-hidden="true">
       <p
         class="figures absolute right-full mr-2 -translate-y-1/2 whitespace-nowrap rounded-full border border-line-strong bg-raised px-3 py-1.5 text-[0.8125rem] shadow-float transition-[top] duration-150 ease-out"
         style={{ top: middleOf(position(), count()) }}
       >
-        <span class="font-medium">{formatDate(date(), 'short')}</span>
+        <span class="font-medium">{formatDate(props.shown, 'short')}</span>
         <span class="ml-2 text-muted">{countOf(day())}</span>
       </p>
     </div>
@@ -116,13 +129,13 @@ function Reading(props: Props) {
  * Every day as a bar, from the first at the top: its length is how many titles
  * arrive, the solid part how many are settled. Drag it, or use the arrow keys.
  */
-function Slider(props: Props) {
+function Slider(props: Props & Pointer) {
   let strip!: HTMLDivElement
   const dates = createMemo(() => datesOf(props.startsOn, props.endsOn))
   const byDate = createMemo(() => new Map(props.days.map((day) => [day.date, day])))
   const highest = createMemo(() => Math.max(4, ...props.days.map((day) => day.total)))
   const index = createMemo(() => {
-    const date = dragged() ?? props.date
+    const date = props.dragged ?? props.date
     return date === null ? 0 : Math.min(dates().length - 1, Math.max(0, daysBetween(props.startsOn, date)))
   })
   const current = createMemo(() => dates()[index()] ?? props.startsOn)
@@ -150,8 +163,8 @@ function Slider(props: Props) {
     return dates()[Math.min(dates().length - 1, Math.max(0, position))]!
   }
   const release = (event: PointerEvent) => {
-    if (dragged() === null) return
-    setDragged(null)
+    if (props.dragged === null) return
+    props.onDrag(null)
     props.onMove(dateAt(event), true)
   }
   const step = (event: KeyboardEvent) => {
@@ -189,23 +202,23 @@ function Slider(props: Props) {
         if (event.button !== 0) return
         event.currentTarget.setPointerCapture(event.pointerId)
         const date = dateAt(event)
-        setDragged(date)
+        props.onDrag(date)
         props.onMove(date, false)
       }}
       onPointerMove={(event) => {
         const date = dateAt(event)
-        if (event.pointerType === 'mouse') setPointed(date)
-        if (dragged() === null || date === dragged()) return
-        setDragged(date)
+        if (event.pointerType === 'mouse') props.onPoint(date)
+        if (props.dragged === null || date === props.dragged) return
+        props.onDrag(date)
         props.onMove(date, false)
       }}
-      onPointerLeave={() => setPointed(null)}
+      onPointerLeave={() => props.onPoint(null)}
       onPointerUp={release}
-      onPointerCancel={() => setDragged(null)}
+      onPointerCancel={() => props.onDrag(null)}
     >
       <div class="absolute inset-y-0 left-6 right-2 flex flex-col" aria-hidden="true">
         <For each={dates()}>
-          {(date) => <Bar day={byDate().get(date)} highest={highest()} pointed={pointed() === date} />}
+          {(date) => <Bar day={byDate().get(date)} highest={highest()} pointed={props.pointed === date} />}
         </For>
       </div>
       <div
@@ -230,7 +243,7 @@ function Slider(props: Props) {
       <span
         class={[
           'pointer-events-none absolute inset-x-1 h-1 -translate-y-1/2 rounded-full bg-foreground shadow-[0_0_0_2px_var(--raised)]',
-          { 'transition-[top] duration-200 ease-out': dragged() === null },
+          { 'transition-[top] duration-200 ease-out': props.dragged === null },
         ]}
         style={{ top: middle(index()) }}
         aria-hidden="true"
