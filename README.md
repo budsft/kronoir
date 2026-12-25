@@ -4,8 +4,6 @@ A timeline for anime, TV, movies and games that you host yourself.
 
 Kronoir shows what comes out, day by day. Watch or play what interests you, skip the rest, and see at a glance which seasons and months you are done with. Everything you finish finds its place in your journey.
 
-![The fall season as a timeline of covers](docs/images/timeline.jpg)
-
 - **Timeline** of every season or month, with a strip of days to move through it and a time map that turns a whole season into a dial.
 - **Progress** as compact cards, posters, blocks of glass or boxes on a shelf, for what you are watching, have stashed, look forward to and completed.
 - **Title pages** in the colours of the cover, with scores from MyAnimeList, TMDB, IMDb, Rotten Tomatoes, Metacritic, IGDB and Steam next to your own review.
@@ -13,10 +11,6 @@ Kronoir shows what comes out, day by day. Watch or play what interests you, skip
 - **Jobs** that keep dates, scores and timelines current. You can reschedule, run or switch off each of them.
 
 It is one program with one SQLite file, for one person.
-
-| | |
-| --- | --- |
-| ![Archive boxes on shelves, one of them opened](docs/images/progress.jpg) | ![A title page in the colours of its cover](docs/images/title.jpg) |
 
 ## Start
 
