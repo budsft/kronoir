@@ -10,7 +10,7 @@ export function SteamReviews(props: { exact: SteamExact }) {
     { name: 'Last 30 days', period: props.exact.recent },
   ]
   return (
-    <dl class="divide-y border-y">
+    <dl class="divide-y">
       <For each={rows()}>
         {({ name, period }) => {
           const share = () => (period.total ? (period.positive / period.total) * 100 : 0)
@@ -27,8 +27,8 @@ export function SteamReviews(props: { exact: SteamExact }) {
                   </span>
                 </p>
                 <div class="mt-2.5 flex items-center gap-3">
-                  <span class="h-1 flex-1 bg-wash-strong" aria-hidden="true">
-                    <span class="block h-full bg-foreground" style={{ width: `${share()}%` }} />
+                  <span class="h-1.5 flex-1 rounded-full bg-wash-strong" aria-hidden="true">
+                    <span class="block h-full rounded-full bg-finished" style={{ width: `${share()}%` }} />
                   </span>
                   <span class="figures w-10 text-right text-sm">{Math.floor(share())}%</span>
                 </div>

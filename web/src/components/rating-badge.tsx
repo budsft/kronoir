@@ -45,7 +45,7 @@ export function RatingBadge(props: { source: RatingSource; badge?: Badge; class?
   return (
     <span
       class={cn(
-        'inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xs text-[0.625rem] font-semibold tracking-tight text-muted',
+        'inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-sm text-[0.625rem] font-semibold tracking-tight text-muted',
         badge().framed && 'border border-line-strong',
         props.class,
       )}

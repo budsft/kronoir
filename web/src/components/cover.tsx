@@ -17,7 +17,7 @@ export function Cover(props: {
   const [failed, setFailed] = createSignal<string | null>(null)
   return (
     <div
-      class={cn('relative aspect-[2/3] overflow-hidden rounded-sm bg-wash-strong', props.class)}
+      class={cn('relative aspect-[2/3] overflow-hidden rounded-md bg-wash-strong', props.class)}
       style={{ '--tint': props.tint ?? 'oklch(0.6 0 0)' }}
     >
       <Show
@@ -36,8 +36,8 @@ export function Cover(props: {
             decoding="async"
             onError={() => setFailed(src())}
             class={[
-              'absolute inset-0 size-full object-cover transition-[filter,opacity] duration-300 ease-out',
-              { 'opacity-35 saturate-[0.2]': props.dimmed ?? false },
+              'absolute inset-0 size-full object-cover',
+              { 'opacity-40 saturate-[0.25]': props.dimmed ?? false },
             ]}
           />
         )}

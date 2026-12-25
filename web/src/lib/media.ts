@@ -60,6 +60,10 @@ export const statusIcon: Record<Status, string> = {
   dropped: 'icon-[lucide--x]',
 }
 
+/** The colour of a status, for `--status`. */
+export const statusColor = (status: Status) =>
+  status === 'planned' ? 'var(--faint-foreground)' : `var(--${status})`
+
 /** Nothing left to decide about the title. */
 export const isSettled = (status: Status) =>
   status === 'finished' || status === 'skipped' || status === 'dropped'

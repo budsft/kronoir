@@ -19,11 +19,11 @@ export function Toggle(props: ToggleProps) {
       aria-label={props.label}
       onCheckedChange={(checked) => props.onChange(checked)}
       class={cn(
-        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-line-strong bg-transparent p-px transition-colors data-checked:border-foreground data-checked:bg-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45',
+        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-line-strong bg-transparent p-px transition-colors data-checked:border-primary data-checked:bg-primary data-disabled:cursor-not-allowed data-disabled:opacity-45',
         props.class,
       )}
     >
-      <Primitive.SwitchThumb class="block size-4 rounded-full bg-muted transition-transform duration-150 ease-out data-checked:translate-x-4 data-checked:bg-background" />
+      <Primitive.SwitchThumb class="block size-4 rounded-full bg-muted transition-transform duration-150 ease-out data-checked:translate-x-4 data-checked:bg-on-primary" />
     </Primitive.Switch>
   )
 }

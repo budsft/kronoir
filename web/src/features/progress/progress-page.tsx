@@ -4,8 +4,11 @@ import { createMemo, For, Match, Show, Switch } from 'solid-js'
 import { overviewQuery, progressQuery } from '~/api/queries'
 import type { Counts, Layout, Media, ProgressItem, ProgressPage as ProgressData, Tab } from '~/api/types'
 import { Async, Empty, Page, Skeleton } from '~/components/shell/page'
+import { RowTabs, rowTab } from '~/components/shell/row-tabs'
+import { TopRow } from '~/components/shell/top-row'
 import { buttonVariants } from '~/components/ui/button'
 import { IconChoice } from '~/components/ui/icon-choice'
+import { coverWidth } from '~/lib/covers'
 import { mediaLabel } from '~/lib/media'
 import { changeSettings, settings } from '~/lib/session'
 import { BoxShelves } from './box-shelves'
@@ -32,11 +35,11 @@ export function ProgressPage(props: { media: Media; tab: Tab }) {
   })
   return (
     <Page>
-      <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-8 pt-8 sm:pt-12">
-        <nav
-          aria-label="Progress"
-          class="no-scrollbar -mx-1 -my-3 flex gap-6 overflow-x-auto px-1 py-3 sm:gap-9"
-        >
+      <TopRow
+        media={props.media}
+        tools={<LayoutSwitch media={props.media} tab={props.tab} value={layout()} />}
+      >
+        <RowTabs label="Progress">
           <For each={tabs}>
             {(tab) => (
               <Link
@@ -44,16 +47,15 @@ export function ProgressPage(props: { media: Media; tab: Tab }) {
                 params={{ media: props.media }}
                 search={tab === 'current' ? {} : { tab }}
                 activeOptions={{ exact: true, includeSearch: true }}
-                class="group whitespace-nowrap text-faint transition-colors hover:text-foreground aria-[current]:text-foreground"
+                class={rowTab}
               >
-                <span class="display text-[clamp(1.75rem,3.6vw,3rem)]">{tabLabel(tab, props.media)}</span>
+                {tabLabel(tab, props.media)}
                 <TabCount media={props.media} tab={tab} />
               </Link>
             )}
           </For>
-        </nav>
-        <LayoutSwitch media={props.media} tab={props.tab} value={layout()} />
-      </div>
+        </RowTabs>
+      </TopRow>
       <Async problem="This list could not be loaded" fallback={<ProgressSkeleton />}>
         <LoadedProgress media={props.media} tab={props.tab} layout={layout()} />
       </Async>
@@ -75,7 +77,7 @@ function TabCount(props: { media: Media; tab: Tab }) {
   })
   return (
     <Show when={count()}>
-      <sup class="figures ml-1.5 text-xs">{count()}</sup>
+      <sup class="figures ml-1 font-sans text-xs tracking-normal">{count()}</sup>
     </Show>
   )
 }
@@ -84,7 +86,7 @@ function LayoutSwitch(props: { media: Media; tab: Tab; value: Layout }) {
   return (
     <IconChoice
       label="View"
-      class="ml-auto"
+      class="max-sm:mb-3"
       value={props.value}
       options={layoutOptions}
       onChange={(layout) =>
@@ -113,17 +115,24 @@ function LoadedProgress(props: { media: Media; tab: Tab; layout: Layout }) {
 function Lists(props: { page: ProgressData; media: Media; tab: Tab; layout: Layout }) {
   const hidden = () => props.page.airing.hidden + props.page.main.hidden
   const split = () => props.page.airing.items.length > 0 && props.page.main.items.length > 0
+  /** Shelves are one piece of furniture, so everything goes onto the same one. */
+  const shelved = createMemo(() =>
+    props.layout === 'boxes' ? [...props.page.airing.items, ...props.page.main.items] : [],
+  )
   return (
     <>
-      <Show when={props.page.airing.items.length > 0}>
+      <Show when={props.layout === 'boxes'}>
+        <BoxShelves look={boxesOf(props.media)} items={shelved()} />
+      </Show>
+      <Show when={props.layout !== 'boxes' && props.page.airing.items.length > 0}>
         <Show when={split()}>
-          <h2 class="mb-4 text-sm font-medium">On the air</h2>
+          <h2 class="mb-3 text-sm font-medium">On the air</h2>
         </Show>
         <Titles items={props.page.airing.items} media={props.media} layout={props.layout} />
       </Show>
-      <Show when={props.page.main.items.length > 0}>
+      <Show when={props.layout !== 'boxes' && props.page.main.items.length > 0}>
         <Show when={split()}>
-          <h2 class="mb-4 mt-12 text-sm font-medium">Also watching</h2>
+          <h2 class="mb-3 mt-9 text-sm font-medium">Also watching</h2>
         </Show>
         <Titles items={props.page.main.items} media={props.media} layout={props.layout} />
       </Show>
@@ -144,35 +153,28 @@ function Lists(props: { page: ProgressData; media: Media; tab: Tab; layout: Layo
 }
 
 const grids: Record<Exclude<Layout, 'boxes'>, string> = {
-  compact: 'grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-5',
-  poster:
-    'grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-5 gap-y-9 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]',
-  glass: 'grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-4 gap-y-10',
+  compact: 'wide-covers gap-5',
+  poster: 'covers',
+  glass: 'wide-covers gap-x-3 gap-y-10 pt-6',
 }
 
 function Titles(props: { items: readonly ProgressItem[]; media: Media; layout: Layout }) {
+  const layout = () => (props.layout === 'boxes' ? 'compact' : props.layout)
   return (
-    <Show
-      when={props.layout !== 'boxes' ? props.layout : null}
-      fallback={<BoxShelves look={boxesOf(props.media)} items={props.items} />}
-    >
-      {(layout) => (
-        <div class={['grid', grids[layout()]]}>
-          <For each={props.items} keyed={(item) => item.id}>
-            {(item) => (
-              <Switch fallback={<CompactCard item={item()} />}>
-                <Match when={layout() === 'poster'}>
-                  <PosterCard item={item()} />
-                </Match>
-                <Match when={layout() === 'glass'}>
-                  <GlassCard item={item()} />
-                </Match>
-              </Switch>
-            )}
-          </For>
-        </div>
-      )}
-    </Show>
+    <div class={grids[layout()]} style={{ '--cover': coverWidth(layout(), props.media) }}>
+      <For each={props.items} keyed={(item) => item.id}>
+        {(item) => (
+          <Switch fallback={<CompactCard item={item()} />}>
+            <Match when={layout() === 'poster'}>
+              <PosterCard item={item()} />
+            </Match>
+            <Match when={layout() === 'glass'}>
+              <GlassCard item={item()} />
+            </Match>
+          </Switch>
+        )}
+      </For>
+    </div>
   )
 }
 
@@ -202,8 +204,13 @@ function NothingHere(props: { media: Media; tab: Tab }) {
 
 function ProgressSkeleton() {
   return (
-    <div role="status" aria-label="Loading" class={['grid', grids.compact]}>
-      <For each={[0, 1, 2, 3, 4, 5, 6, 7]}>{() => <Skeleton class="aspect-[4/3] rounded-md" />}</For>
+    <div
+      role="status"
+      aria-label="Loading"
+      class={grids.compact}
+      style={{ '--cover': coverWidth('compact') }}
+    >
+      <For each={[0, 1, 2, 3, 4, 5, 6, 7]}>{() => <Skeleton class="aspect-[4/3] rounded-lg" />}</For>
     </div>
   )
 }

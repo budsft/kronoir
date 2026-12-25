@@ -5,12 +5,12 @@ import { journeyQuery } from '~/api/queries'
 import type { JourneyItem, Media } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { Async, Empty, Page, Skeleton } from '~/components/shell/page'
-import { StatusMark } from '~/components/status-mark'
+import { TopRow } from '~/components/shell/top-row'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { openPeek } from '~/features/title/peek-state'
 import { today } from '~/lib/clock'
 import { formatDate, monthName, monthShort } from '~/lib/dates'
-import { mediaLabel } from '~/lib/media'
+import { mediaLabel, statusColor, statusLabel } from '~/lib/media'
 import { dragScroll } from './drag-scroll'
 import { layOut, monthAt, positionOf, SLOT, type Placed } from './layout'
 import { MonthStrip } from './month-strip'
@@ -31,7 +31,10 @@ function Loaded(props: { media: Media; title?: number }) {
         <Show
           when={items().length > 0}
           fallback={
-            <Page class="pt-14">
+            <Page>
+              <TopRow media={props.media}>
+                <h1 class="display text-[clamp(1.625rem,6vw,2.5rem)]">Journey</h1>
+              </TopRow>
               <Empty
                 title="Your first marker is still ahead"
                 message="Everything you finish or drop finds its place here, in the order it happened."
@@ -133,9 +136,30 @@ function Journey(props: { media: Media; items: readonly JourneyItem[]; title?: n
   ]
   return (
     <>
-      <Page class="pb-0 md:pb-0">
-        <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pt-8 sm:pt-12">
-          <h1 class="display text-[clamp(3rem,9vw,7rem)]" aria-live="polite">
+      <Page class="pb-0 pointer-coarse:pb-0">
+        <TopRow
+          media={props.media}
+          tools={
+            <div class="flex min-w-0 flex-1 basis-120 flex-wrap items-center justify-end gap-x-5 gap-y-1 max-xl:pb-3">
+              <MonthStrip months={layout().months} current={month()?.key ?? ''} onMove={goToMonth} />
+              <p class="figures text-sm text-muted">
+                {props.items.length} {props.items.length === 1 ? 'title' : 'titles'}
+              </p>
+              <div class="flex items-center">
+                <For each={tools.slice(0, 2)}>{(tool) => <Tool {...tool} onPress={step} />}</For>
+                <Button variant="ghost" size="sm" onClick={() => goTo(now() ?? layout().width)}>
+                  Today
+                </Button>
+                <For each={tools.slice(2)}>{(tool) => <Tool {...tool} onPress={step} />}</For>
+              </div>
+            </div>
+          }
+        >
+          {/* As wide as the longest month, so that nothing beside it moves. */}
+          <h1
+            class="display whitespace-nowrap text-[clamp(1.625rem,6vw,2.5rem)] sm:min-w-[7.4em]"
+            aria-live="polite"
+          >
             <Show when={month()}>
               {(shown) => (
                 <>
@@ -144,29 +168,19 @@ function Journey(props: { media: Media; items: readonly JourneyItem[]; title?: n
               )}
             </Show>
           </h1>
-          <div class="ml-auto flex items-center sm:pb-2">
-            <p class="figures mr-4 text-sm text-muted">
-              {props.items.length} {props.items.length === 1 ? 'title' : 'titles'}
-            </p>
-            <For each={tools.slice(0, 2)}>{(tool) => <Tool {...tool} onPress={step} />}</For>
-            <Button variant="ghost" size="sm" onClick={() => goTo(now() ?? layout().width)}>
-              Today
-            </Button>
-            <For each={tools.slice(2)}>{(tool) => <Tool {...tool} onPress={step} />}</For>
-          </div>
-        </div>
-        <div class="mt-9">
-          <MonthStrip months={layout().months} current={month()?.key ?? ''} onMove={goToMonth} />
-        </div>
+        </TopRow>
       </Page>
       <div
         ref={(element) => (area = element)}
         role="region"
         aria-label={`Your ${mediaLabel[props.media]} journey`}
         tabindex="0"
-        class="no-scrollbar relative mt-4 cursor-grab select-none overflow-x-auto overflow-y-hidden overscroll-x-contain pb-24 -outline-offset-2 data-dragging:cursor-grabbing md:pb-8"
+        class="no-scrollbar relative cursor-grab select-none overflow-x-auto overflow-y-hidden overscroll-x-contain -outline-offset-2 data-dragging:cursor-grabbing pointer-coarse:pb-20"
       >
-        <div class="relative h-[34rem]" style={{ width: `${layout().width}px`, 'min-width': '100%' }}>
+        <div
+          class="relative h-[clamp(34rem,calc(100dvh-6rem),44rem)]"
+          style={{ width: `${layout().width}px`, 'min-width': '100%' }}
+        >
           <span class="absolute inset-x-0 top-1/2 h-px bg-line-strong" aria-hidden="true" />
           <For each={layout().months}>
             {(entry) => (
@@ -226,6 +240,7 @@ function Tool(props: { label: string; by: number; icon: string; onPress: (by: nu
 
 /** A cover hung above or below the line, on a thread to its date. */
 function Marker(props: { entry: Placed; highlighted: boolean }) {
+  let art!: HTMLDivElement
   const item = () => props.entry.item
   const above = () => props.entry.lane === 0
   const thread = () => (props.entry.low ? 50 : 24)
@@ -238,28 +253,37 @@ function Marker(props: { entry: Placed; highlighted: boolean }) {
         ...(above() ? { bottom: `calc(50% + ${thread()}px)` } : { top: `calc(50% + ${thread()}px)` }),
       }}
     >
+      {/* The thread is tied to the line with a knot in the colour of the status. */}
       <span
         class={['absolute left-1/2 w-px bg-line-strong', above() ? 'top-full' : 'bottom-full']}
-        style={{ height: `${thread()}px` }}
-        aria-hidden="true"
-      />
+        style={{ height: `${thread()}px`, '--status': statusColor(item().status) }}
+        title={statusLabel(item().status, item().media)}
+      >
+        <span
+          class={[
+            'absolute left-1/2 size-2.5 -translate-x-1/2 rounded-full bg-(--status) shadow-[0_0_0_3px_var(--background)]',
+            above() ? '-bottom-1.25' : '-top-1.25',
+          ]}
+        />
+        <span class="sr-only">{statusLabel(item().status, item().media)}</span>
+      </span>
       <div class={['flex gap-2', above() ? 'flex-col-reverse' : 'flex-col']}>
-        <div class={['relative', { arrival: props.highlighted }]}>
+        <div
+          ref={(element) => (art = element)}
+          class={['relative rounded-md lit', { arrival: props.highlighted }]}
+        >
           <Cover
             src={item().imageUrl}
             title={item().title}
             tint={item().tint}
             dimmed={item().status === 'dropped'}
           />
-          <Show when={item().status === 'dropped'}>
-            <StatusMark status={item().status} media={item().media} />
-          </Show>
         </div>
         <div class="min-w-0 text-[0.8125rem] leading-tight">
           <button
             type="button"
-            class="line-clamp-2 text-left font-medium decoration-line-strong underline-offset-3 after:absolute after:inset-0 group-hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-foreground"
-            onClick={() => openPeek(item())}
+            class="line-clamp-2 text-left font-medium after:absolute after:inset-0 focus-visible:outline-none"
+            onClick={() => openPeek(item(), art)}
           >
             {item().title}
           </button>
@@ -272,11 +296,12 @@ function Marker(props: { entry: Placed; highlighted: boolean }) {
 
 function JourneySkeleton() {
   return (
-    <Page class="pt-12">
+    <Page>
+      <TopRow>
+        <Skeleton class="h-9 w-64" />
+      </TopRow>
       <div role="status" aria-label="Loading your journey">
-        <Skeleton class="h-24 w-2/3" />
-        <Skeleton class="mt-10 h-12" />
-        <Skeleton class="mt-8 h-96" />
+        <Skeleton class="mt-6 h-96" />
       </div>
     </Page>
   )

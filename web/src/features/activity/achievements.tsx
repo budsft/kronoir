@@ -40,7 +40,7 @@ export function Achievements(props: { summary: ActivitySummary }) {
         </Show>
       </dl>
       <div
-        class="mt-5 h-1 bg-wash-strong"
+        class="mt-5 h-1.5 rounded-full bg-wash-strong"
         role="progressbar"
         aria-label="Achievements unlocked"
         aria-valuemin={0}
@@ -48,7 +48,7 @@ export function Achievements(props: { summary: ActivitySummary }) {
         aria-valuenow={props.summary.unlocked}
       >
         <span
-          class="block h-full bg-foreground transition-[width] duration-500 ease-out"
+          class="block h-full rounded-full bg-finished transition-[width] duration-500 ease-out"
           style={{ width: `${share()}%` }}
         />
       </div>

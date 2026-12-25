@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/solid-query'
 import { useNavigate } from '@tanstack/solid-router'
+import { Portal } from '@solidjs/web'
 import {
   createEffect,
   createMemo,
@@ -15,14 +16,17 @@ import { errorMessage, post, put } from '~/api/client'
 import { queryClient, timelineQuery } from '~/api/queries'
 import type { Media, TimelinePage as TimelineData } from '~/api/types'
 import { Async, Empty, Page, Skeleton } from '~/components/shell/page'
+import { TopRow } from '~/components/shell/top-row'
 import { Button } from '~/components/ui/button'
+import { edgeButton, outOfSight } from '~/components/ui/edge-button'
 import { now, today } from '~/lib/clock'
 import { since } from '~/lib/dates'
 import { usesSeasons } from '~/lib/media'
+import { createNearness } from '~/lib/nearness'
 import { notifyError } from '~/lib/notify'
 import { periodName, periodSlug, shiftPeriod, type Period } from '~/lib/periods'
 import { settings } from '~/lib/session'
-import { dayId, DaySection } from './day-section'
+import { dayGrid, dayId, DaySection } from './day-section'
 import { DayStrip } from './day-strip'
 import { CategoryTabs, FilterMenu } from './filters'
 import { lastCategory, rememberCategory, rememberPlace } from './memory'
@@ -31,7 +35,7 @@ import { PeriodPicker } from './period-picker'
 import { TimeMap } from './time-map'
 
 /** How far below the top of the window a day counts as being read. */
-const READING_LINE = 200
+const READING_LINE = 160
 
 export function TimelinePage(props: { media: Media; period: Period; date?: string; title?: number }) {
   const navigate = useNavigate()
@@ -44,12 +48,6 @@ export function TimelinePage(props: { media: Media; period: Period; date?: strin
         period: periodSlug(props.media, period.period),
       },
     })
-  const neighbour = (by: number) => shiftPeriod(props.media, props.period, by)
-  const neighbourLabel = (by: number) => {
-    const period = neighbour(by)
-    return `${periodName(props.media, period.period)} ${period.year}`
-  }
-
   // Opening a period puts it on the shelf, so jobs keep it current.
   const opened = createMemo(
     () => ({ media: props.media, year: props.period.year, period: props.period.period }),
@@ -65,48 +63,79 @@ export function TimelinePage(props: { media: Media; period: Period; date?: strin
       .catch(() => undefined)
   })
 
+  // The tools stand in the top row, but only the loaded timeline knows them.
+  const tools = document.createElement('div')
+  tools.className = 'contents'
   return (
     <Page>
-      <div class="flex items-end justify-between gap-4 pt-8 sm:pt-12">
+      <TopRow
+        media={props.media}
+        tools={
+          <div class="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-2 pb-3 max-sm:w-full xl:pb-0 snug:gap-x-2">
+            <Steps media={props.media} period={props.period} onSelect={open} class="mr-auto sm:hidden" />
+            {tools}
+          </div>
+        }
+      >
         <PeriodPicker media={props.media} period={props.period} onSelect={open} />
-        <div class="flex shrink-0 sm:gap-1 sm:pb-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={neighbourLabel(-1)}
-            title={neighbourLabel(-1)}
-            onClick={() => open(neighbour(-1))}
-          >
-            <i class="icon-[lucide--arrow-left] size-5" aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={neighbourLabel(1)}
-            title={neighbourLabel(1)}
-            onClick={() => open(neighbour(1))}
-          >
-            <i class="icon-[lucide--arrow-right] size-5" aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
+        <Steps media={props.media} period={props.period} onSelect={open} class="max-sm:hidden" />
+      </TopRow>
       <Async problem="This timeline could not be loaded" fallback={<TimelineSkeleton />}>
-        <LoadedTimeline {...props} />
+        <LoadedTimeline {...props} tools={tools} />
       </Async>
     </Page>
   )
 }
 
-function LoadedTimeline(props: { media: Media; period: Period; date?: string; title?: number }) {
+/** To the season or month before and after. */
+function Steps(props: { media: Media; period: Period; onSelect: (period: Period) => void; class: string }) {
+  const steps = [
+    { by: -1, icon: 'icon-[lucide--arrow-left]' },
+    { by: 1, icon: 'icon-[lucide--arrow-right]' },
+  ]
+  return (
+    <div class={['flex shrink-0', props.class]}>
+      <For each={steps}>
+        {(step) => {
+          const target = createMemo(() => shiftPeriod(props.media, props.period, step.by))
+          const name = () => `${periodName(props.media, target().period)} ${target().year}`
+          return (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={name()}
+              title={name()}
+              onClick={() => props.onSelect(target())}
+            >
+              <i class={[step.icon, 'size-5']} aria-hidden="true" />
+            </Button>
+          )
+        }}
+      </For>
+    </div>
+  )
+}
+
+type LoadedProps = { period: Period; date?: string; title?: number; tools: HTMLElement }
+
+function LoadedTimeline(props: LoadedProps & { media: Media }) {
   const query = useQuery(() => timelineQuery(props.media, props.period.year, props.period.period))
   return (
     <Show when={query.data}>
-      {(page) => <Timeline page={page()} period={props.period} date={props.date} title={props.title} />}
+      {(page) => (
+        <Timeline
+          page={page()}
+          period={props.period}
+          date={props.date}
+          title={props.title}
+          tools={props.tools}
+        />
+      )}
     </Show>
   )
 }
 
-function Timeline(props: { page: TimelineData; period: Period; date?: string; title?: number }) {
+function Timeline(props: LoadedProps & { page: TimelineData }) {
   const navigate = useNavigate()
   const [category, setCategory] = createSignal<CategoryFilter>(() => lastCategory(props.page.media))
   // A category can be switched off in settings while it is selected.
@@ -209,16 +238,7 @@ function Timeline(props: { page: TimelineData; period: Period; date?: string; ti
 
   return (
     <>
-      <div class="sticky top-0 z-30 -mx-3 mt-4 bg-background px-3 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-5 after:bg-linear-to-b after:from-background after:to-transparent">
-        <DayStrip
-          startsOn={props.page.startsOn}
-          endsOn={props.page.endsOn}
-          days={days()}
-          date={reading()}
-          onMove={moveTo}
-        />
-      </div>
-      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-6 pt-3">
+      <Portal mount={props.tools}>
         <CategoryTabs
           media={props.page.media}
           value={shown()}
@@ -228,34 +248,30 @@ function Timeline(props: { page: TimelineData; period: Period; date?: string; ti
             rememberCategory(props.page.media, next)
           }}
         />
-        <div class="ml-auto flex items-center gap-1">
-          <p class="figures mr-3 text-sm text-muted">
-            <Show
-              when={totals().total === 0 || totals().settled < totals().total}
-              fallback={`Complete. All ${totals().total} settled.`}
-            >
-              {totals().settled} of {totals().total} settled
-            </Show>
-          </p>
+        <Totals {...totals()} />
+        <div class="flex items-center">
           <Show when={containsToday() && visible().length > 0}>
             <Button variant="ghost" size="sm" onClick={() => moveTo(today(), true)}>
-              Go to today
+              <span>
+                <span class="snug:sr-only">Go to </span>
+                <span class="snug:capitalize">today</span>
+              </span>
             </Button>
           </Show>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Time map"
-            title="Time map"
-            disabled={visible().length === 0}
-            onClick={() => setMapOpen(true)}
-          >
-            <i class="icon-[lucide--clock] size-4" aria-hidden="true" />
-          </Button>
           <RefreshButton page={props.page} />
           <FilterMenu media={props.page.media} />
         </div>
-      </div>
+      </Portal>
+      <Show when={visible().length > 0}>
+        <DayStrip
+          startsOn={props.page.startsOn}
+          endsOn={props.page.endsOn}
+          days={days()}
+          date={reading()}
+          onMove={moveTo}
+        />
+        <MapButton onPress={() => setMapOpen(true)} />
+      </Show>
       <TimeMap
         open={mapOpen()}
         media={props.page.media}
@@ -272,7 +288,10 @@ function Timeline(props: { page: TimelineData; period: Period; date?: string; ti
         onClose={() => setMapOpen(false)}
       />
       <Show when={props.page.error}>
-        <p role="alert" class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 border-y py-3 text-sm">
+        <p
+          role="alert"
+          class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-5 py-3 text-sm"
+        >
           <span class="text-danger">This timeline could not be updated.</span>
           <span class="text-muted">{props.page.error}.</span>
         </p>
@@ -293,6 +312,62 @@ function Timeline(props: { page: TimelineData; period: Period; date?: string; ti
         </For>
       </Show>
     </>
+  )
+}
+
+/** How much of the period is settled, in words and as a ring. */
+function Totals(props: { total: number; settled: number }) {
+  const complete = () => props.total > 0 && props.settled === props.total
+  const share = () => (props.total === 0 ? 0 : (props.settled / props.total) * 100)
+  return (
+    <p class="figures flex items-center gap-2 whitespace-nowrap text-sm text-muted">
+      <Show
+        when={!complete()}
+        fallback={
+          <>
+            <i class="icon-[lucide--circle-check] size-4 text-finished" aria-hidden="true" />
+            Complete. All {props.total} settled.
+          </>
+        }
+      >
+        <span
+          class="size-4 rounded-full mask-[radial-gradient(farthest-side,transparent_calc(100%-3px),black_calc(100%-3px))]"
+          style={{
+            background: `conic-gradient(var(--finished) ${share()}%, var(--line-strong) 0)`,
+          }}
+          aria-hidden="true"
+        />
+        <span>
+          {props.settled}
+          <span class="snug:sr-only"> of </span>
+          <span class="hidden snug:inline" aria-hidden="true">
+            /
+          </span>
+          {props.total}
+          <span class="snug:sr-only"> settled</span>
+        </span>
+      </Show>
+    </p>
+  )
+}
+
+/** Opens the time map from the lower right corner. */
+function MapButton(props: { onPress: () => void }) {
+  const near = createNearness((x, y) => x > innerWidth - 220 && y > innerHeight - 200)
+  return (
+    <button
+      type="button"
+      class={[
+        edgeButton,
+        'fixed bottom-4 right-4 z-30 pointer-coarse:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] pointer-coarse:right-1',
+        !near() && `translate-y-6 pointer-coarse:translate-none ${outOfSight}`,
+      ]}
+      aria-label="Time map"
+      title="Time map"
+      onClick={() => props.onPress()}
+    >
+      <i class="icon-[lucide--clock] size-5" aria-hidden="true" />
+    </button>
   )
 }
 
@@ -364,21 +439,14 @@ function RefreshButton(props: { page: TimelineData }) {
   )
 }
 
-function TimelineSkeleton() {
-  return (
-    <>
-      <Skeleton class="mt-12 h-20" />
-      <Covers label="Loading the timeline" />
-    </>
-  )
-}
+const TimelineSkeleton = () => <Covers label="Loading the timeline" />
 
 function Covers(props: { label: string }) {
   return (
     <div role="status" aria-label={props.label}>
-      <div class="mt-16 grid gap-10 md:grid-cols-[9.5rem_1fr] lg:grid-cols-[12rem_1fr]">
-        <Skeleton class="hidden h-20 md:block" />
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-5">
+      <div class={`${dayGrid} py-5`}>
+        <Skeleton class="hidden h-20 w-24 md:block" />
+        <div class="covers" style={{ '--cover': '9.5rem' }}>
           <For each={[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}>{() => <Skeleton class="aspect-[2/3]" />}</For>
         </div>
       </div>

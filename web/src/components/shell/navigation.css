@@ -1,0 +1,166 @@
+/* The tab that hangs from the top edge, the ribbon it unrolls into, and the
+   pill with a shelf's views. */
+
+@layer components {
+  .shell {
+    position: fixed;
+    z-index: 40;
+    top: 0;
+    left: max(var(--gutter), calc((100% - var(--page)) / 2 + var(--gutter)));
+    pointer-events: none;
+  }
+
+  /* A U, open to the edge it hangs from. The knob sits in its round end and
+     travels with it. */
+  .ribbon {
+    display: grid;
+    grid-template-rows: 0fr auto;
+    width: var(--tab);
+    max-height: calc(100dvh - 0.75rem);
+    padding-top: 0.875rem;
+    border: 1.5px solid var(--line-strong);
+    border-top: 0;
+    border-radius: 0 0 calc(var(--tab) / 2) calc(var(--tab) / 2);
+    background: var(--raised);
+    box-shadow: var(--shadow-float);
+    pointer-events: auto;
+    transition:
+      grid-template-rows 420ms cubic-bezier(0.5, 0, 0.15, 1),
+      padding-top 420ms var(--ease-out),
+      border-color 300ms ease;
+    animation: ribbon-drop 800ms var(--ease-out) backwards;
+  }
+
+  .ribbon:hover {
+    padding-top: 1.25rem;
+    border-color: color-mix(in oklab, var(--highlight) 60%, var(--line-strong));
+  }
+
+  .ribbon-roll {
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-width: none;
+
+    & li {
+      opacity: 0;
+      translate: 0 -0.75rem;
+      transition:
+        opacity 140ms ease,
+        translate 300ms ease;
+    }
+  }
+
+  .ribbon-knob {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 999px;
+    outline-offset: -0.375rem;
+
+    & svg {
+      width: 2.25rem;
+      height: 2.25rem;
+      transition: scale 420ms var(--ease-out);
+    }
+
+    & path {
+      transform-origin: 16px 16px;
+      transition: rotate 520ms var(--ease-out);
+    }
+
+    &:hover svg {
+      scale: 1.06;
+    }
+  }
+
+  .shell[data-open] {
+    & .ribbon {
+      grid-template-rows: 1fr auto;
+      padding-top: 0.625rem;
+      transition-duration: 560ms, 560ms, 300ms;
+      transition-timing-function: var(--ease-out), var(--ease-out), ease;
+    }
+
+    & .ribbon-roll li {
+      opacity: 1;
+      translate: none;
+      transition:
+        opacity 320ms ease calc(50ms + var(--i) * 34ms),
+        translate 480ms var(--ease-out) calc(50ms + var(--i) * 34ms);
+    }
+
+    /* The hand goes round once while the ribbon runs down. */
+    & .ribbon-knob path {
+      rotate: 360deg;
+    }
+  }
+
+  /* The views of a shelf slide out from behind the tab. */
+  .views {
+    position: absolute;
+    top: calc((var(--top) - 2.875rem) / 2);
+    left: calc(100% + 0.625rem);
+    display: flex;
+    gap: 0.125rem;
+    padding: 0.25rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--raised);
+    box-shadow: var(--shadow-float);
+    white-space: nowrap;
+    opacity: 0;
+    translate: -1.5rem 0;
+    clip-path: inset(-3rem 100% -3rem -3rem);
+    transition:
+      opacity 200ms ease,
+      translate 380ms var(--ease-out),
+      clip-path 380ms var(--ease-out);
+  }
+
+  .shell[data-views] .views {
+    opacity: 1;
+    translate: none;
+    clip-path: inset(-3rem);
+    pointer-events: auto;
+  }
+
+  /* What stands beside the tab makes room for the pill. */
+  .yields {
+    transition:
+      opacity 220ms ease,
+      translate 380ms var(--ease-out);
+  }
+
+  @media not (pointer: coarse) {
+    :root:has(.shell[data-views]) .yields {
+      opacity: 0;
+      translate: 1.5rem 0;
+      pointer-events: none;
+    }
+  }
+
+  /* Touch cannot hover, so the pill floats within reach of the thumb. */
+  @media (pointer: coarse) {
+    .views {
+      position: fixed;
+      top: auto;
+      bottom: calc(0.875rem + env(safe-area-inset-bottom));
+      left: 50%;
+      opacity: 1;
+      translate: -50% 0;
+      clip-path: none;
+      pointer-events: auto;
+    }
+
+    .shell[data-views] .views {
+      translate: -50% 0;
+    }
+  }
+
+  @keyframes ribbon-drop {
+    from {
+      translate: 0 -100%;
+    }
+  }
+}

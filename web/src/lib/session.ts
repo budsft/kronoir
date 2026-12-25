@@ -1,6 +1,7 @@
 import { createSignal } from 'solid-js'
 import { errorMessage, get, patch as sendPatch, whenSignedOut } from '~/api/client'
-import type { Bootstrap, Settings } from '~/api/types'
+import type { Bootstrap, Media, Settings } from '~/api/types'
+import { allMedia } from './media'
 import { mergePatch, type Patch } from './merge-patch'
 import { notifyError } from './notify'
 
@@ -26,6 +27,12 @@ export function settings(): Settings {
   const current = bootstrap()?.settings
   if (!current) throw new Error('Settings are only available when signed in.')
   return current
+}
+
+/** Shelves the owner uses, or all of them before the first one is added. */
+export function visibleShelves(): readonly Media[] {
+  const enabled = allMedia.filter((media) => settings().shelves[media].enabled)
+  return enabled.length ? enabled : allMedia
 }
 
 const setSettings = (next: Settings) =>

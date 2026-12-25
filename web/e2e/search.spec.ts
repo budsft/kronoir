@@ -1,4 +1,4 @@
-import { expect, expectConsole, test } from './test'
+import { expect, expectConsole, menu, test } from './test'
 
 test('shelves answer while typing, the provider follows', async ({ page, kronoir }) => {
   const [title] = await kronoir.titles('anime')
@@ -37,7 +37,7 @@ test('saved titles are found while the provider is down', async ({ page, kronoir
   const [game] = await kronoir.titles('game')
   kronoir.providers.answer('/', { status: 403 })
   await page.goto('/game/progress')
-  await page.getByRole('button', { name: 'Search' }).click()
+  await (await menu(page)).getByRole('button', { name: 'Search' }).click()
   await page.getByRole('searchbox').fill(game!.title)
   const search = page.getByRole('dialog', { name: 'Search' })
   await expect(search.getByRole('alert')).toContainText('Games could not be searched')

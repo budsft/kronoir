@@ -26,7 +26,7 @@ export function Select<T extends string>(props: {
       <Primitive.SelectTrigger
         aria-label={props.label}
         class={cn(
-          'flex h-9 w-full items-center justify-between gap-3 rounded-sm border border-line-strong bg-transparent px-3 text-left text-sm transition-colors hover:border-foreground/60 data-disabled:pointer-events-none data-disabled:opacity-45',
+          'flex h-9 w-full items-center justify-between gap-3 rounded-full border border-line-strong bg-transparent pl-4 pr-3 text-left text-sm transition-colors hover:border-foreground/60 data-disabled:pointer-events-none data-disabled:opacity-45',
           props.class,
         )}
       >
@@ -35,13 +35,13 @@ export function Select<T extends string>(props: {
       </Primitive.SelectTrigger>
       <Primitive.SelectContent
         sideOffset={4}
-        class={cn(floating, 'max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto p-1')}
+        class={cn(floating, 'max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto p-1.5')}
       >
         <For each={props.options}>
           {(option) => (
             <Primitive.SelectItem
               value={option.value}
-              class="flex cursor-default select-none items-center justify-between gap-4 rounded-xs px-2.5 py-1.5 text-sm outline-none data-highlighted:bg-wash-strong"
+              class="flex cursor-default select-none items-center justify-between gap-4 rounded-full px-3 py-1.5 text-sm outline-none data-highlighted:bg-wash-strong"
             >
               {option.label}
               <Primitive.SelectItemIndicator>

@@ -43,7 +43,7 @@ test('a review that cannot be saved stays in the editor', async ({ page, kronoir
   await expect(page.getByRole('blockquote')).toHaveText('Not lost.')
 })
 
-test('a title is stashed, resumed, finished and reviewed from the panel', async ({ page, kronoir }) => {
+test('a title is stashed, resumed, finished and reviewed from the dialog', async ({ page, kronoir }) => {
   const [title] = await kronoir.titles('tv')
   await page.goto('/tv/progress')
   await page.getByRole('button', { name: title!.title }).first().click()
@@ -65,7 +65,54 @@ test('a title is stashed, resumed, finished and reviewed from the panel', async 
   await expect(page.getByRole('button', { name: title!.title }).first()).toBeVisible()
 })
 
-test('the panel keeps the page still and returns the focus', async ({ page, kronoir }) => {
+test('a title opens in a dialog, or in a panel at the side', async ({ page, kronoir }) => {
+  const [title] = await kronoir.titles('movie')
+  await page.goto('/movie/progress')
+  const cover = page.getByRole('button', { name: title!.title }).first()
+  const opened = page.getByRole('dialog', { name: title!.title })
+  const area = async () => {
+    await page.waitForTimeout(700)
+    return (await opened.boundingBox())!
+  }
+  const { width, height } = page.viewportSize()!
+  await cover.click()
+  const dialog = await area()
+  expect(Math.round(dialog.x + dialog.width / 2)).toBe(Math.round(width / 2))
+  // While the cover is in the dialog it is missing on the page, and it comes back.
+  const art = page.locator('article').first().locator('img, .bg-tint').first()
+  await expect(art).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(opened).toHaveCount(0)
+  await expect(art).toBeVisible()
+
+  await page.goto('/settings/views')
+  await page.getByRole('group', { name: 'Opening a title' }).getByText('Side panel').click()
+  await page.goto('/movie/progress')
+  await cover.click()
+  const panel = await area()
+  expect(panel.x + panel.width).toBeGreaterThan(width - 30)
+  expect(panel.height).toBeGreaterThan(height - 60)
+})
+
+test('a skip is undone from its message, above the dialog that made it', async ({ page, kronoir }) => {
+  kronoir.providers.answer('/tmdb/discover/movie', {
+    body: {
+      total_pages: 1,
+      results: [
+        { id: 780, title: 'High Water', release_date: '2031-04-02', genre_ids: [], original_language: 'en' },
+      ],
+    },
+  })
+  await page.goto('/movie/timeline/2031/4')
+  await page.getByRole('button', { name: 'High Water', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'High Water' })
+  await dialog.getByRole('button', { name: 'Skip' }).click()
+  await expect(dialog.getByText(/^Skipped/)).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(dialog.getByText(/^Not started/)).toBeVisible()
+})
+
+test('the dialog keeps the page still and returns the focus', async ({ page, kronoir }) => {
   const [title] = await kronoir.titles('anime')
   await page.goto('/anime/progress')
   const opener = page.getByRole('button', { name: title!.title }).first()
@@ -98,7 +145,7 @@ test('a status that changed elsewhere is shown instead of overwritten', async ({
   await expect(page.getByText(/^Dropped/)).toBeVisible()
 })
 
-test('play time and achievements lead from the panel to their part of the page', async ({
+test('play time and achievements lead from the dialog to their part of the page', async ({
   page,
   kronoir,
 }) => {

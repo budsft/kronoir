@@ -50,7 +50,7 @@ function Picker(props: { kind: Kind; value: readonly string[]; onChange: (codes:
         {(code) => (
           <button
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-sm bg-wash-strong pl-3 pr-2 text-[0.8125rem] hover:bg-foreground hover:text-background"
+            class="inline-flex h-8 items-center gap-1.5 rounded-full bg-wash-strong pl-3.5 pr-2.5 text-[0.8125rem] hover:bg-primary hover:text-on-primary"
             aria-label={`Remove ${name(code)}`}
             onClick={() => toggle(code)}
           >
@@ -87,7 +87,7 @@ function Picker(props: { kind: Kind; value: readonly string[]; onChange: (codes:
             <For each={found()} keyed={(option) => option.code}>
               {(option) => (
                 <li>
-                  <label class="flex cursor-pointer items-center gap-3 rounded-xs px-2.5 py-1.5 text-sm hover:bg-wash-strong has-focus-visible:bg-wash-strong">
+                  <label class="flex cursor-pointer items-center gap-3 rounded-full px-3 py-1.5 text-sm hover:bg-wash-strong has-focus-visible:bg-wash-strong">
                     <input
                       type="checkbox"
                       class="size-4 accent-foreground"

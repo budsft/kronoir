@@ -79,7 +79,9 @@ function Written(props: { media: Media; id: number; review: ReviewData; onEdit: 
           <p class="flex items-center gap-2 text-sm">
             <i
               class={[
-                props.review.liked ? 'icon-[lucide--thumbs-up]' : 'icon-[lucide--thumbs-down]',
+                props.review.liked
+                  ? 'icon-[lucide--thumbs-up] text-finished'
+                  : 'icon-[lucide--thumbs-down] text-dropped',
                 'size-4.5',
               ]}
               aria-hidden="true"
@@ -150,7 +152,8 @@ function Editor(props: {
     <button
       type="button"
       aria-pressed={liked() === value ? 'true' : 'false'}
-      class="flex h-10 items-center gap-2 rounded-sm border border-line-strong px-4 text-sm transition-colors hover:border-foreground/60 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+      class="flex h-10 items-center gap-2 rounded-full border border-line-strong px-4 text-sm transition-colors hover:border-foreground/60 aria-pressed:border-transparent aria-pressed:status-solid"
+      style={{ '--status': value ? 'var(--finished)' : 'var(--dropped)' }}
       onClick={() => setLiked(liked() === value ? null : value)}
     >
       <i class={[icon, 'size-4']} aria-hidden="true" />

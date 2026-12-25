@@ -1,4 +1,4 @@
-import { expect, test } from './test'
+import { expect, menu, test } from './test'
 
 test('no page scrolls sideways', async ({ page, kronoir }) => {
   const game = (await kronoir.titles('game')).find((item) => item.activity)!
@@ -20,16 +20,21 @@ test('no page scrolls sideways', async ({ page, kronoir }) => {
   }
 })
 
-test('search and settings are in reach on every shelf', async ({ page }) => {
+test('everything is in reach without a pointer that hovers', async ({ page }) => {
   await page.goto('/movie/progress')
-  await page.getByRole('button', { name: 'Search' }).tap()
+  const views = page.getByRole('navigation', { name: 'Movies' })
+  await views.getByRole('link', { name: 'Timeline' }).tap()
+  await expect(page.getByRole('button', { name: 'Time map' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Open the strip of days' })).toBeInViewport()
+  await views.getByRole('link', { name: 'Movies settings' }).tap()
+  await expect(page.getByRole('heading', { name: 'Movies settings' })).toBeVisible()
+  await (await menu(page)).getByRole('button', { name: 'Search' }).tap()
   await expect(page.getByRole('searchbox')).toBeFocused()
   await page.getByRole('button', { name: 'Close' }).tap()
-  await page.getByRole('link', { name: 'Movies settings' }).tap()
-  await expect(page.getByRole('heading', { name: 'Movies settings' })).toBeVisible()
-  await page.getByRole('link', { name: 'Today' }).tap()
-  await page.getByRole('link', { name: 'Settings' }).tap()
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await (await menu(page)).getByRole('link', { name: 'Settings' }).tap()
+  await expect(page.getByRole('link', { name: 'Appearance' })).toBeVisible()
+  // Only a shelf has views.
+  await expect(page.getByRole('link', { name: 'Journey' })).toHaveCount(0)
 })
 
 test('a tap takes a box out, and one outside puts it away', async ({ page, kronoir }) => {
@@ -39,11 +44,11 @@ test('a tap takes a box out, and one outside puts it away', async ({ page, krono
   const box = page.locator('.box').filter({ hasText: title!.title }).first()
   await box.getByRole('button', { name: `Take out ${title!.title}` }).tap()
   await expect(box).toHaveAttribute('data-state', 'open')
-  await page.getByRole('heading', { name: 'On the air' }).tap()
+  await page.touchscreen.tap(120, 96)
   await expect(box).toHaveAttribute('data-state', 'closed')
 })
 
-test('the panel is a sheet that leaves the page behind it alone', async ({ page, kronoir }) => {
+test('a title opens in a sheet that leaves the page behind it alone', async ({ page, kronoir }) => {
   const [title] = await kronoir.titles('tv')
   await page.goto('/tv/progress')
   await page.getByRole('button', { name: title!.title }).first().tap()

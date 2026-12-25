@@ -9,6 +9,7 @@ import type {
   TimelineSettings,
 } from '~/api/types'
 import { Page } from '~/components/shell/page'
+import { TopRow } from '~/components/shell/top-row'
 import { Input } from '~/components/ui/field'
 import { Select } from '~/components/ui/select'
 import { SwitchRow } from '~/components/ui/switch'
@@ -18,72 +19,78 @@ import { layoutOptions } from '~/features/progress/looks'
 import { changeSettings, settings } from '~/lib/session'
 import { directions, fieldLabel, groupLabel, groupsOf, labelFields, listsOf, sortFields } from './date-fields'
 import { LocalePicker } from './locale-picker'
-import { BoxFields, GlassFields, layoutChoices } from './looks'
+import { BoxFields, GlassFields, layoutChoices, sizeChoices } from './looks'
 import { Choice, fieldWidth, Group, Row, Rows } from './parts'
 import { BoxPreview, GlassPreview } from './previews'
-import { tabNames, tabs } from './views'
+import { sizeOptions, sizePlaces, tabNames, tabs } from './views'
 
 export function ShelfSettings(props: { media: Media }) {
   const shelf = () => settings().shelves[props.media]
   const change = (patch: Patch<Shelf>) => void changeSettings({ shelves: { [props.media]: patch } })
   return (
-    <Page class="max-w-[92rem] pt-10 sm:pt-14">
-      <h1 class="display mb-12 text-[clamp(2.75rem,6vw,4.75rem)]">{mediaLabel[props.media]} settings</h1>
-      <Show when={props.media !== 'movie'}>
-        <Categories
+    <Page>
+      <TopRow>
+        <h1 class="display whitespace-nowrap text-[clamp(1.625rem,6vw,2.5rem)]">
+          {mediaLabel[props.media]} settings
+        </h1>
+      </TopRow>
+      <div class="max-w-[76rem] pt-4 sm:pt-6">
+        <Show when={props.media !== 'movie'}>
+          <Categories
+            media={props.media}
+            value={shelf().categories}
+            onChange={(categories) => change({ categories })}
+          />
+        </Show>
+        <Show when={props.media === 'anime'}>
+          <AnimeContent />
+        </Show>
+        <Show when={props.media === 'tv' || props.media === 'movie'}>
+          <Group title="Origin" description="Narrows the timeline. Titles you already follow stay.">
+            <Rows>
+              <Row label="Countries">
+                <LocalePicker
+                  kind="countries"
+                  value={shelf().countries}
+                  onChange={(countries) => change({ countries })}
+                />
+              </Row>
+              <Row label="Original languages">
+                <LocalePicker
+                  kind="languages"
+                  value={shelf().languages}
+                  onChange={(languages) => change({ languages })}
+                />
+              </Row>
+            </Rows>
+          </Group>
+        </Show>
+        <Lists media={props.media} shelf={shelf()} onChange={change} />
+        <Dates
           media={props.media}
-          value={shelf().categories}
-          onChange={(categories) => change({ categories })}
+          title="Dates on cards"
+          description="What Compact, Posters and Glass3D show."
+          value={shelf().progress.cardDates}
+          onChange={(cardDates) => change({ progress: { cardDates } })}
         />
-      </Show>
-      <Show when={props.media === 'anime'}>
-        <AnimeContent />
-      </Show>
-      <Show when={props.media === 'tv' || props.media === 'movie'}>
-        <Group title="Origin" description="Narrows the timeline. Titles you already follow stay.">
-          <Rows>
-            <Row label="Countries">
-              <LocalePicker
-                kind="countries"
-                value={shelf().countries}
-                onChange={(countries) => change({ countries })}
-              />
-            </Row>
-            <Row label="Original languages">
-              <LocalePicker
-                kind="languages"
-                value={shelf().languages}
-                onChange={(languages) => change({ languages })}
-              />
-            </Row>
-          </Rows>
+        <Dates
+          media={props.media}
+          title="Dates on boxes"
+          description="What is printed on TheBox labels."
+          value={shelf().progress.boxDates}
+          onChange={(boxDates) => change({ progress: { boxDates } })}
+        />
+        <Looks media={props.media} shelf={shelf()} onChange={change} />
+        <Group title="In the menu">
+          <SwitchRow
+            label={`Show ${mediaLabel[props.media]} in the menu`}
+            description="Switching it off changes nothing about your titles, and following one brings it back."
+            class="py-0"
+            checked={shelf().enabled}
+            onChange={(enabled) => change({ enabled })}
+          />
         </Group>
-      </Show>
-      <Lists media={props.media} shelf={shelf()} onChange={change} />
-      <Dates
-        media={props.media}
-        title="Dates on cards"
-        description="What Compact, Posters and Glass3D show."
-        value={shelf().progress.cardDates}
-        onChange={(cardDates) => change({ progress: { cardDates } })}
-      />
-      <Dates
-        media={props.media}
-        title="Dates on boxes"
-        description="What is printed on TheBox labels."
-        value={shelf().progress.boxDates}
-        onChange={(boxDates) => change({ progress: { boxDates } })}
-      />
-      <Looks media={props.media} shelf={shelf()} onChange={change} />
-      <Group title="On the rail">
-        <SwitchRow
-          label={`Show ${mediaLabel[props.media]} in the navigation`}
-          description="Switching it off changes nothing about your titles, and following one brings it back."
-          class="py-0"
-          checked={shelf().enabled}
-          onChange={(enabled) => change({ enabled })}
-        />
-      </Group>
+      </div>
     </Page>
   )
 }
@@ -201,7 +208,7 @@ function Limit(props: { label: string; value: number; onChange: (value: number) 
         aria-label={props.label}
         inputmode="numeric"
         maxlength={3}
-        class="figures h-9 w-12 px-1 text-center text-sm sm:w-14"
+        class="figures h-9 w-13 px-1 text-center text-sm sm:w-14"
         value={draft()}
         onInput={(event) => setDraft(event.currentTarget.value)}
         onChange={commit}
@@ -257,8 +264,32 @@ function Dates(props: {
 function Looks(props: { media: Media; shelf: Shelf; onChange: Change }) {
   const defaults = () => settings().layout
   const defaultName = (view: string) => layoutOptions.find((option) => option.value === view)?.label ?? ''
+  const sizeName = (size: string) => sizeOptions.find((option) => option.value === size)?.label ?? ''
   return (
     <>
+      <Group title="Cover size" description="How large covers are on this shelf.">
+        <Rows>
+          <For each={sizePlaces}>
+            {(entry) => (
+              <Row
+                label={entry.label}
+                description={
+                  props.shelf.sizes[entry.place] === 'default'
+                    ? `The default is ${sizeName(defaults().sizes[entry.place]).toLowerCase()}`
+                    : undefined
+                }
+              >
+                <Choice
+                  label={`Cover size, ${entry.label}`}
+                  value={props.shelf.sizes[entry.place]}
+                  options={sizeChoices}
+                  onChange={(size) => props.onChange({ sizes: { [entry.place]: size } })}
+                />
+              </Row>
+            )}
+          </For>
+        </Rows>
+      </Group>
       <Group title="Views" description="How this shelf shows its lists.">
         <Rows>
           <For each={tabs}>

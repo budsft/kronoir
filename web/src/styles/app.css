@@ -6,14 +6,26 @@
 @import '../features/progress/glass.css';
 @import '../features/progress/boxes.css';
 @import '../features/title/packing.css';
+@import '../features/title/spread.css';
+@import '../components/shell/navigation.css';
 
 @plugin '@iconify/tailwind4';
 
 /* Themes -------------------------------------------------------------------
-   Ink, bone and one red. Covers bring every other colour. */
+   The default is ink, bone and one red. Plum and Breeze have an accent of
+   their own. Statuses keep their colours in all of them. */
 
 @custom-variant dark {
-  &:where([data-theme='noir'], [data-theme='noir'] *, [data-theme='black'], [data-theme='black'] *) {
+  &:where(
+    [data-theme='noir'],
+    [data-theme='noir'] *,
+    [data-theme='black'],
+    [data-theme='black'] *,
+    [data-theme='plum'],
+    [data-theme='plum'] *,
+    [data-theme='breeze'],
+    [data-theme='breeze'] *
+  ) {
     @slot;
   }
   @media (prefers-color-scheme: dark) {
@@ -25,7 +37,7 @@
 
 /* An element that sets a dark theme itself, not what is inside it. */
 @custom-variant inky {
-  &:where([data-theme='noir'], [data-theme='black']) {
+  &:where([data-theme='noir'], [data-theme='black'], [data-theme='plum'], [data-theme='breeze']) {
     @slot;
   }
   @media (prefers-color-scheme: dark) {
@@ -54,6 +66,21 @@
     --now: oklch(0.55 0.215 27);
     --danger: oklch(0.5 0.17 20);
     --shadow: oklch(0.21 0.02 264 / 0.18);
+    --primary: var(--foreground);
+    --on-primary: var(--background);
+    /* What answers the pointer and the keyboard: the edge of a cover and its glow. */
+    --highlight: oklch(0.47 0.13 262);
+    --aura: transparent;
+
+    /* Far enough apart in lightness to be told apart without seeing the hue. */
+    --watching: #b27c06;
+    --finished: #33966a;
+    --skipped: #1a64ab;
+    --stashed: #69356f;
+    --dropped: #b01c2a;
+    /* The lightest a filled status may be to carry text. */
+    --solid-l: 0.52;
+    --on-status: oklch(1 0 0);
   }
 
   [data-theme] {
@@ -74,6 +101,14 @@
       --now: oklch(0.65 0.215 28);
       --danger: oklch(0.72 0.14 20);
       --shadow: oklch(0 0 0 / 0.55);
+      --highlight: oklch(0.87 0.075 82);
+      --watching: #efbd4e;
+      --finished: #62c28f;
+      --skipped: #3893d8;
+      --stashed: #c0aef2;
+      --dropped: #de5757;
+      --solid-l: 1;
+      --on-status: oklch(0.17 0.01 264);
     }
   }
 
@@ -83,8 +118,61 @@
     --raised: oklch(0.195 0.005 264);
   }
 
+  [data-theme='plum'] {
+    --background: #121016;
+    --surface: #19161d;
+    --raised: #221c2b;
+    --foreground: #eee9f0;
+    --muted-foreground: #b1a8b6;
+    --faint-foreground: #948b9c;
+    --line: rgb(238 226 255 / 0.11);
+    --line-strong: rgb(238 226 255 / 0.27);
+    --wash: rgb(226 208 255 / 0.055);
+    --wash-strong: rgb(226 208 255 / 0.115);
+    --now: #ff5f74;
+    --primary: #8461d4;
+    --on-primary: #ffffff;
+    --highlight: #b69cf5;
+    --aura: rgb(139 100 221 / 0.17);
+  }
+
+  [data-theme='breeze'] {
+    --background: #1b1f24;
+    --surface: #22272d;
+    --raised: #2a3037;
+    --foreground: #eff0f1;
+    --muted-foreground: #b0b8c0;
+    --faint-foreground: #939ca6;
+    --line: rgb(220 236 250 / 0.12);
+    --line-strong: rgb(220 236 250 / 0.28);
+    --wash: rgb(196 226 250 / 0.055);
+    --wash-strong: rgb(196 226 250 / 0.115);
+    --now: #ff6a72;
+    --primary: #3daee9;
+    --on-primary: #0d1b26;
+    --highlight: #5cc0f5;
+    --aura: rgb(61 174 233 / 0.12);
+  }
+
   * {
     border-color: var(--line);
+  }
+
+  :root {
+    /* The page: its margins, its widest measure, and the tab that hangs into it. */
+    --gutter: 1.25rem;
+    --page: 136rem;
+    --tab: 3.5rem;
+    --top: 4.75rem;
+    @media (width >= 40rem) {
+      --gutter: 2rem;
+    }
+    @media (width >= 64rem) {
+      --gutter: 3rem;
+    }
+    @media (width >= 80rem) {
+      --gutter: 4rem;
+    }
   }
 
   html {
@@ -95,7 +183,7 @@
 
   body {
     min-height: 100dvh;
-    background: var(--background);
+    background: radial-gradient(76rem 38rem at 72% -14rem, var(--aura), transparent) var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
     font-size: 0.9375rem;
@@ -105,7 +193,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--foreground);
+    outline: 2px solid var(--highlight);
     outline-offset: 2px;
   }
 
@@ -115,8 +203,8 @@
   }
 
   ::selection {
-    background: var(--foreground);
-    color: var(--background);
+    background: var(--primary);
+    color: var(--on-primary);
   }
 
   h1,
@@ -154,15 +242,40 @@
   --color-wash-strong: var(--wash-strong);
   --color-now: var(--now);
   --color-danger: var(--danger);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-highlight: var(--highlight);
+  --color-watching: var(--watching);
+  --color-finished: var(--finished);
+  --color-skipped: var(--skipped);
+  --color-stashed: var(--stashed);
+  --color-dropped: var(--dropped);
 
-  --radius-xs: 2px;
-  --radius-sm: 3px;
-  --radius-md: 5px;
-  --radius-lg: 8px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
 
   --shadow-float: 0 1px 1px var(--shadow), 0 12px 32px -8px var(--shadow);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Where everything fits into the top row, but only with short labels. */
+@custom-variant snug (@media (80rem <= width < 94rem));
+
+/* Looked at with the pointer or the keyboard: the `group` an element is in, or
+   the element itself. A tap does not count, it would never end. */
+@custom-variant pointed {
+  @media (hover: hover) {
+    &:where(.group:hover, .group:hover *) {
+      @slot;
+    }
+  }
+  &:where(.group:has(:focus-visible), .group:has(:focus-visible) *) {
+    @slot;
+  }
 }
 
 /* State attributes the headless components set. */
@@ -199,6 +312,88 @@
   );
 }
 
+/* A status in its colour: filled, softly filled, or as text. Set `--status`. */
+@utility status-solid {
+  background-color: oklch(from var(--status) min(l, var(--solid-l)) c h);
+  color: var(--on-status);
+}
+
+@utility status-soft {
+  background-color: color-mix(in oklab, var(--status) 15%, transparent);
+  color: color-mix(in oklab, var(--status) 68%, var(--foreground));
+}
+
+@utility status-text {
+  color: color-mix(in oklab, var(--status) 68%, var(--foreground));
+}
+
+/* A cover that answers the pointer: it rises, its edge lights up and glows.
+   It listens to the `group` it is in, or to itself, and does the same for the
+   keyboard. */
+@utility lit {
+  transition:
+    translate 380ms var(--ease-out),
+    box-shadow 380ms var(--ease-out);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 1.5rem color-mix(in oklab, var(--highlight) 26%, transparent);
+    opacity: 0;
+    transition: opacity 450ms ease;
+    pointer-events: none;
+  }
+
+  & img {
+    transition:
+      scale 500ms var(--ease-out),
+      filter 500ms ease,
+      opacity 500ms ease;
+  }
+
+  @variant pointed {
+    translate: 0 -4px;
+    box-shadow:
+      0 0 0 2px var(--highlight),
+      0 0 1.75rem -0.125rem color-mix(in oklab, var(--highlight) 46%, transparent),
+      0 1.125rem 2.5rem -0.5rem var(--shadow);
+
+    &::after {
+      opacity: 1;
+    }
+
+    & img {
+      scale: 1.035;
+      filter: brightness(1.05);
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    @variant pointed {
+      translate: none;
+      & img {
+        scale: 1;
+      }
+    }
+  }
+}
+
+/* As many covers in a row as fit at the width in `--cover`, and never only one. */
+@utility covers {
+  display: grid;
+  gap: 1.625rem 1.125rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--cover), calc(50% - 0.5625rem)), 1fr));
+}
+
+/* The same for covers that are wider than high, which may fill a phone. */
+@utility wide-covers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--cover), 100%), 1fr));
+}
+
 /* Lining figures that line up in columns. */
 @utility figures {
   font-variant-numeric: lining-nums tabular-nums;
@@ -212,7 +407,7 @@
 @keyframes arrival {
   0%,
   55% {
-    outline: 3px solid var(--foreground);
+    outline: 3px solid var(--highlight);
     outline-offset: 8px;
   }
   100% {

@@ -1,5 +1,4 @@
 import { createFileRoute, notFound } from '@tanstack/solid-router'
-import { ShelfLayout } from '~/components/shell/shelf-layout'
 import { isMedia } from '~/lib/media'
 
 export const Route = createFileRoute('/$media')({
@@ -9,9 +8,5 @@ export const Route = createFileRoute('/$media')({
       return { media }
     },
     stringify: ({ media }) => ({ media }),
-  },
-  component: () => {
-    const params = Route.useParams()
-    return <ShelfLayout media={params().media} />
   },
 })

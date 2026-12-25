@@ -12,7 +12,11 @@ export function IconChoice<T extends string>(props: {
   class?: string
 }) {
   return (
-    <div role="group" aria-label={props.label} class={cn('flex', props.class)}>
+    <div
+      role="group"
+      aria-label={props.label}
+      class={cn('flex gap-0.5 rounded-full bg-wash p-1', props.class)}
+    >
       <For each={props.options}>
         {(option) => (
           <button
@@ -20,10 +24,10 @@ export function IconChoice<T extends string>(props: {
             aria-pressed={props.value === option.value ? 'true' : 'false'}
             aria-label={option.label}
             title={option.label}
-            class="flex size-9 items-center justify-center border-b border-transparent text-faint transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
+            class="flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-wash-strong hover:text-foreground aria-pressed:bg-primary aria-pressed:text-on-primary"
             onClick={() => props.onChange(option.value)}
           >
-            <i class={[option.icon, 'size-4.5']} aria-hidden="true" />
+            <i class={[option.icon, 'size-4']} aria-hidden="true" />
           </button>
         )}
       </For>

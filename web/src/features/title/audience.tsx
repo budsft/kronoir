@@ -8,11 +8,11 @@ export function Audience(props: { audience: AudienceData }) {
   const rows = createMemo(() => {
     const { watching, completed, onHold, dropped, planned } = props.audience
     return [
-      { label: 'Watching', count: watching },
-      { label: 'Completed', count: completed },
-      { label: 'On hold', count: onHold },
-      { label: 'Dropped', count: dropped },
-      { label: 'Plan to watch', count: planned },
+      { label: 'Watching', count: watching, color: 'bg-watching' },
+      { label: 'Completed', count: completed, color: 'bg-finished' },
+      { label: 'On hold', count: onHold, color: 'bg-stashed' },
+      { label: 'Dropped', count: dropped, color: 'bg-dropped' },
+      { label: 'Plan to watch', count: planned, color: 'bg-foreground/40' },
     ]
   })
   const most = createMemo(() => Math.max(1, ...rows().map((row) => row.count)))
@@ -24,7 +24,7 @@ export function Audience(props: { audience: AudienceData }) {
             <dt class="text-muted">{row.label}</dt>
             <span class="h-1.5" aria-hidden="true">
               <span
-                class="block h-full rounded-r-xs bg-foreground/70"
+                class={['block h-full rounded-full', row.color]}
                 style={{ width: `${(row.count / most()) * 100}%` }}
               />
             </span>

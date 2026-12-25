@@ -1,4 +1,4 @@
-import { account, expect, expectConsole, test } from './test'
+import { account, expect, expectConsole, menu, test } from './test'
 
 test.describe('signed out', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
@@ -25,7 +25,7 @@ test('signing out ends the session in every tab', async ({ page, context }) => {
   await page.goto('/settings/account')
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
-  await other.getByRole('link', { name: 'TV' }).first().click()
+  await (await menu(other)).getByRole('link', { name: 'TV' }).click()
   await expect(other.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
 })
 

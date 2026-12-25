@@ -40,7 +40,7 @@ export function TimelineLink(props: { item: ProgressItem; class?: string }) {
             }}
             search={{ date: date(), title: props.item.id }}
             class={cn(
-              'relative z-10 inline-flex size-9 items-center justify-center rounded-sm text-muted transition-colors hover:bg-wash-strong hover:text-foreground',
+              'relative z-10 inline-flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-wash-strong hover:text-foreground',
               props.class,
             )}
             aria-label={`Show ${props.item.title} on the timeline`}
@@ -54,22 +54,23 @@ export function TimelineLink(props: { item: ProgressItem; class?: string }) {
   )
 }
 
-const cover =
-  'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground'
+/** The button of a card covers all of it, and the card itself shows its focus. */
+const cover = 'after:absolute after:inset-0 focus-visible:outline-none'
 
 /** Cover and text side by side at 4:3, on a ground taken from the cover. */
 export function CompactCard(props: { item: ProgressItem }) {
+  let art!: HTMLDivElement
   return (
     <article
-      class="@container group relative grid aspect-[4/3] grid-cols-2 overflow-hidden rounded-md bg-tint"
+      class="@container group relative grid aspect-[4/3] grid-cols-2 overflow-hidden rounded-lg bg-tint lit"
       style={{ '--tint': props.item.tint ?? 'oklch(0.6 0 0)' }}
     >
-      <div class="relative">
+      <div ref={(element) => (art = element)} class="relative overflow-hidden">
         <Cover
           src={props.item.imageUrl}
           title={props.item.title}
           tint={props.item.tint}
-          class="h-full rounded-none transition-transform duration-500 ease-out group-hover:scale-[1.025]"
+          class="h-full rounded-none"
         />
         <Show when={props.item.completedAt !== null}>
           <StatusMark status={props.item.status} media={props.item.media} />
@@ -84,7 +85,7 @@ export function CompactCard(props: { item: ProgressItem }) {
           <button
             type="button"
             class={['line-clamp-4 text-left [overflow-wrap:anywhere]', cover]}
-            onClick={() => openPeek(props.item)}
+            onClick={() => openPeek(props.item, art)}
           >
             {props.item.title}
           </button>
@@ -102,16 +103,17 @@ export function CompactCard(props: { item: ProgressItem }) {
 
 /** The whole cover, with its name and date below. */
 export function PosterCard(props: { item: ProgressItem }) {
+  let art!: HTMLDivElement
   return (
     <article class="group relative min-w-0">
-      <div class="relative">
+      <div ref={(element) => (art = element)} class="relative rounded-md lit">
         <Cover src={props.item.imageUrl} title={props.item.title} tint={props.item.tint} />
         <Show when={props.item.completedAt !== null}>
           <StatusMark status={props.item.status} media={props.item.media} />
         </Show>
         <Show when={props.item.activity}>
           {(activity) => (
-            <span class="figures absolute bottom-0 right-0 bg-background px-2 py-1 text-xs font-medium">
+            <span class="figures absolute bottom-2 right-2 rounded-full bg-background/85 px-2.5 py-1 text-xs font-medium backdrop-blur-sm">
               {playtime(activity().playtimeSeconds)}
             </span>
           )}
@@ -122,11 +124,8 @@ export function PosterCard(props: { item: ProgressItem }) {
           <h3 class="text-[0.9375rem] font-medium leading-snug">
             <button
               type="button"
-              class={[
-                'line-clamp-2 text-left decoration-line-strong underline-offset-3 group-hover:underline',
-                cover,
-              ]}
-              onClick={() => openPeek(props.item)}
+              class={['line-clamp-2 text-left', cover]}
+              onClick={() => openPeek(props.item, art)}
             >
               {props.item.title}
             </button>

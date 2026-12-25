@@ -5,10 +5,11 @@ import { errorMessage, post } from '~/api/client'
 import { queryClient, titleQuery } from '~/api/queries'
 import type { Media, TitlePage as TitleData } from '~/api/types'
 import { Async, Page, Skeleton } from '~/components/shell/page'
+import { TopRow } from '~/components/shell/top-row'
 import { providerOf, ratingSources } from '~/components/rating-badge'
 import { StatusActions, StatusLine } from '~/components/status-actions'
 import { Tinted } from '~/components/tinted'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { Achievements } from '~/features/activity/achievements'
 import { PlayHistory } from '~/features/activity/play-history'
 import { now } from '~/lib/clock'
@@ -43,7 +44,7 @@ function BackButton() {
   const canGoBack = useCanGoBack()
   return (
     <Show when={canGoBack()}>
-      <Button variant="ghost" size="sm" class="-ml-3 text-foreground" onClick={() => router.history.back()}>
+      <Button variant="ghost" size="sm" class="text-foreground" onClick={() => router.history.back()}>
         <i class="icon-[lucide--arrow-left] size-4" aria-hidden="true" />
         Back
       </Button>
@@ -73,37 +74,41 @@ function Body(props: { page: TitleData }) {
   return (
     <article>
       <Tinted tint={card().tint}>
-        <Page class="pb-12 pt-5 md:pb-14">
-          <div class="flex min-h-9 items-center justify-between">
+        <Page class="pb-9 pointer-coarse:pb-9">
+          <TopRow
+            media={card().media}
+            tools={
+              <Show when={card().releasedOn}>
+                {(date) => (
+                  <Link
+                    to="/$media/timeline/$year/$period"
+                    params={{
+                      media: card().media,
+                      year: date().slice(0, 4),
+                      period: periodSlug(card().media, periodOf(card().media, date()).period),
+                    }}
+                    search={{ date: date(), title: card().id }}
+                    class={buttonVariants({ variant: 'ghost', size: 'sm', class: 'text-foreground' })}
+                  >
+                    <i class="icon-[lucide--calendar-days] size-4" aria-hidden="true" />
+                    {formatDate(date())}
+                  </Link>
+                )}
+              </Show>
+            }
+          >
             <BackButton />
-            <Show when={card().releasedOn}>
-              {(date) => (
-                <Link
-                  to="/$media/timeline/$year/$period"
-                  params={{
-                    media: card().media,
-                    year: date().slice(0, 4),
-                    period: periodSlug(card().media, periodOf(card().media, date()).period),
-                  }}
-                  search={{ date: date(), title: card().id }}
-                  class="ml-auto inline-flex items-center gap-2 text-sm underline decoration-line-strong underline-offset-4 hover:decoration-foreground"
-                >
-                  <i class="icon-[lucide--calendar-days] size-4" aria-hidden="true" />
-                  {formatDate(date())}
-                </Link>
-              )}
-            </Show>
-          </div>
-          <div class="mt-6 grid items-end gap-x-12 gap-y-7 sm:grid-cols-[13rem_1fr] lg:grid-cols-[19rem_1fr]">
+          </TopRow>
+          <div class="mt-3 grid items-end gap-x-10 gap-y-6 sm:grid-cols-[12rem_1fr] lg:grid-cols-[16rem_1fr]">
             <PackingCover
               card={card()}
               packing={packing()}
               onPacked={() => setPacking(false)}
-              class="w-44 sm:w-full"
+              class="w-40 sm:w-full"
             />
             <div class="min-w-0">
-              <p class="text-sm">{line().join(' · ')}</p>
-              <h1 class="display mt-3 text-[clamp(2.5rem,6vw,5.5rem)] leading-[0.98] [overflow-wrap:anywhere]">
+              <p class="text-sm text-muted">{line().join(' · ')}</p>
+              <h1 class="display mt-2 text-[clamp(2.25rem,4.6vw,4.25rem)] leading-none [overflow-wrap:anywhere]">
                 {card().title}
               </h1>
               <Show when={card().originalTitle && card().originalTitle !== card().title}>
@@ -117,7 +122,7 @@ function Body(props: { page: TitleData }) {
                 media={card().media}
                 status={card().status}
                 entry={props.page.entry}
-                class="mt-7 font-medium"
+                class="mt-5 font-medium"
               />
               <StatusActions
                 item={card()}
@@ -128,8 +133,8 @@ function Body(props: { page: TitleData }) {
           </div>
         </Page>
       </Tinted>
-      <Page class="grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_22rem] xl:grid-cols-[1fr_25rem]">
-        <div class="min-w-0 space-y-12">
+      <Page class="grid gap-x-16 gap-y-10 pt-2 lg:grid-cols-[1fr_22rem] xl:grid-cols-[1fr_25rem]">
+        <div class="min-w-0 space-y-10">
           <Ratings page={props.page} />
           <Show when={detail()?.story ?? card().synopsis}>
             {(story) => (
@@ -251,13 +256,13 @@ function Freshness(props: { page: TitleData }) {
 
 function TitleSkeleton() {
   return (
-    <Page class="pt-16">
+    <Page class="pt-(--top)">
       <div
         role="status"
         aria-label="Loading the title"
-        class="grid items-end gap-12 sm:grid-cols-[13rem_1fr] lg:grid-cols-[19rem_1fr]"
+        class="mt-3 grid items-end gap-10 sm:grid-cols-[12rem_1fr] lg:grid-cols-[16rem_1fr]"
       >
-        <Skeleton class="aspect-[2/3] w-44 sm:w-full" />
+        <Skeleton class="aspect-[2/3] w-40 sm:w-full" />
         <div>
           <Skeleton class="h-24 w-3/4" />
           <Skeleton class="mt-6 h-10 w-72" />

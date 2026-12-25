@@ -5,20 +5,23 @@ import { merge, omit } from 'solid-js'
 import { cn } from '~/lib/cn'
 
 export const buttonVariants = cva(
-  'inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-transparent font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 aria-disabled:opacity-45',
+  'inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-full border border-transparent font-medium transition-[color,background-color,border-color,filter] duration-150 disabled:pointer-events-none disabled:opacity-45 aria-disabled:opacity-45',
   {
     variants: {
       variant: {
-        solid: 'bg-foreground text-background hover:bg-foreground/85',
+        solid: 'bg-primary text-on-primary hover:bg-primary/85',
         outline:
           'border-line-strong text-foreground hover:border-foreground/60 hover:bg-wash data-open:bg-wash',
         ghost: 'text-muted hover:bg-wash hover:text-foreground data-open:bg-wash data-open:text-foreground',
+        /* A status to change to. Its colour comes from `--status`. */
+        status: 'status-solid hover:brightness-110',
+        'status-soft': 'status-soft hover:brightness-125',
         danger: 'border-danger/40 text-danger hover:border-danger/70 hover:bg-danger/10',
         link: 'text-foreground underline decoration-line-strong underline-offset-4 hover:decoration-foreground',
       },
       size: {
-        sm: 'h-8 px-3 text-[0.8125rem]',
-        md: 'h-10 px-4 text-sm',
+        sm: 'h-8 px-3.5 text-[0.8125rem]',
+        md: 'h-10 px-5 text-sm',
         icon: 'size-9',
         'icon-sm': 'size-8',
         bare: '',

@@ -20,19 +20,23 @@ export function CategoryTabs(props: {
     return enabled.length > 1 ? ['all', ...enabled] : []
   })
   return (
-    <div role="group" aria-label="Category" class="no-scrollbar flex gap-5 overflow-x-auto">
+    <div
+      role="group"
+      aria-label="Category"
+      class="no-scrollbar flex min-w-0 gap-0.5 overflow-x-auto rounded-full"
+    >
       <For each={options()}>
         {(option) => (
           <button
             type="button"
             aria-pressed={props.value === option ? 'true' : 'false'}
-            class="whitespace-nowrap border-b border-transparent py-1.5 text-sm text-muted transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
+            class="h-8 whitespace-nowrap rounded-full px-3.5 text-sm text-muted transition-colors hover:text-foreground aria-pressed:bg-wash-strong aria-pressed:text-foreground"
             onClick={() => props.onChange(option)}
           >
             {option === 'all' ? 'All' : categoryLabel[option]}
             <Show when={option !== 'all' && props.complete.has(option)}>
               <i
-                class="icon-[lucide--check] ml-1 inline-block size-3.5 align-[-0.125em]"
+                class="icon-[lucide--check] ml-1 inline-block size-3.5 align-[-0.125em] text-finished"
                 aria-hidden="true"
               />
               <span class="sr-only">, complete</span>
@@ -61,7 +65,7 @@ export function FilterMenu(props: { media: Media }) {
         render={(part) => (
           <Button {...part} variant="ghost" size="sm">
             <i class="icon-[lucide--list-filter] size-4" aria-hidden="true" />
-            Filter
+            <span class="snug:sr-only">Filter</span>
             <Show when={active() > 0}>
               <span class="figures text-foreground">{active()}</span>
             </Show>
@@ -110,7 +114,7 @@ function SteamMinimum(props: { value: number; disabled: boolean; onChange: (valu
     <label class="flex items-center justify-between gap-4 pb-3 text-sm text-muted">
       At least this many reviews
       <Input
-        class="figures h-8 w-20 px-2 text-right text-sm"
+        class="figures h-8 w-20 px-3 text-right text-sm"
         inputmode="numeric"
         maxlength={5}
         disabled={props.disabled}

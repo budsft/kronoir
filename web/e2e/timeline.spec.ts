@@ -1,15 +1,15 @@
 import type { Page } from '@playwright/test'
 import type { TimelinePage } from '../src/api/types'
-import { expect, expectConsole, test } from './test'
+import { expect, expectConsole, menu, test } from './test'
 
 const card = (page: Page, id: number) => page.locator(`[data-title="${id}"]`)
 const today = () => new Date().toISOString().slice(0, 10)
-/** The day under the strip of days. */
+/** The day at the top of the window. */
 const reading = (page: Page) =>
   page.evaluate(
     () =>
       [...document.querySelectorAll<HTMLElement>('[data-day]')].findLast(
-        (day) => day.getBoundingClientRect().top <= 200,
+        (day) => day.getBoundingClientRect().top <= 160,
       )?.dataset.day,
   )
 
@@ -34,9 +34,10 @@ test('a timeline opens at today and comes back to the day that was read', async 
   await page.evaluate(() => scrollTo(0, 1600))
   await expect.poll(() => reading(page)).not.toBe(next)
   const day = await reading(page)
-  const rail = page.getByRole('navigation', { name: 'Main' }).first()
-  await rail.getByRole('link', { name: 'Anime' }).click()
-  await expect(page.getByRole('link', { name: 'Watching' })).toBeVisible()
+  await (await menu(page)).getByRole('link', { name: 'Today' }).click()
+  await expect(page.getByRole('heading', { name: 'On today' })).toBeVisible()
+  await page.goto('/anime/progress')
+  await page.getByRole('button', { name: 'Menu' }).hover()
   await page.getByRole('link', { name: 'Timeline', exact: true }).click()
   await expect.poll(() => reading(page)).toBe(day)
 })
@@ -106,15 +107,21 @@ test('the chosen category stays, unless a title from elsewhere is in another', a
     .first()
     .click()
   await expect(card(page, elsewhere.id)).toBeInViewport()
-  await expect(card(page, elsewhere.id)).toHaveClass(/arrival/)
+  await expect(card(page, elsewhere.id).locator('.arrival')).toBeVisible()
   await expect(categories.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(card(page, elsewhere.id)).not.toHaveClass(/arrival/)
+  await expect(card(page, elsewhere.id).locator('.arrival')).toHaveCount(0)
 })
 
 test('the time map goes to a day by keyboard and by hand', async ({ page, kronoir }) => {
   const items = await open(page, (path) => kronoir.get(path), 'anime')
   const dates = [...new Set(items.map((item) => item.releasedOn!))].sort()
-  await page.getByRole('button', { name: 'Time map' }).click()
+  // Its button waits in the corner until the pointer comes near.
+  const corner = async () => {
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width - 60, height - 60)
+    await page.getByRole('button', { name: 'Time map' }).click()
+  }
+  await corner()
   const dial = page.getByRole('slider', { name: 'Day on the dial' })
   await expect(dial).toBeFocused()
   await page.keyboard.press('Home')
@@ -123,7 +130,9 @@ test('the time map goes to a day by keyboard and by hand', async ({ page, kronoi
   await expect(dial).toHaveCount(0)
   await expect.poll(() => reading(page)).toBe(dates[1])
 
-  await page.getByRole('button', { name: 'Time map' }).click()
+  await corner()
+  await expect(dial).toBeFocused()
+  await page.waitForTimeout(750)
   const box = (await dial.boundingBox())!
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
   await page.mouse.move(x, y - box.height * 0.3)
@@ -135,6 +144,37 @@ test('the time map goes to a day by keyboard and by hand', async ({ page, kronoi
   await expect(dial).toHaveCount(0)
   const middle = new Date((Date.parse(dates[0]!) + Date.parse(dates.at(-1)!)) / 2).toISOString().slice(0, 7)
   await expect.poll(() => reading(page).then((day) => day?.slice(0, 7))).toBe(middle)
+})
+
+test('the strip of days comes out of the right edge and moves the page', async ({ page, kronoir }) => {
+  const items = await open(page, (path) => kronoir.get(path), 'anime')
+  const dates = [...new Set(items.map((item) => item.releasedOn!))].sort()
+  const { width, height } = page.viewportSize()!
+  const button = page.getByRole('button', { name: 'Open the strip of days' })
+  const seen = () => button.evaluate((element) => element.getBoundingClientRect().right <= innerWidth)
+  await page.mouse.move(width / 2, height / 2)
+  await expect.poll(seen).toBe(false)
+  await page.mouse.move(width - 40, height / 2)
+  await expect.poll(seen).toBe(true)
+  await button.click()
+
+  const strip = page.getByRole('slider', { name: 'Day', exact: true })
+  await page.waitForTimeout(600)
+  const area = (await strip.boundingBox())!
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(area.x + area.width / 2, area.y + 2, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(() => reading(page)).toBe(dates[0])
+  await strip.press('ArrowDown')
+  await expect.poll(() => reading(page)).toBe(dates[1])
+
+  // It stays while the page is read, and goes when it is told to.
+  await page.mouse.move(width / 2, height / 2)
+  await page.waitForTimeout(700)
+  await expect(strip).toBeInViewport()
+  await strip.press('Escape')
+  await expect(button).toBeFocused()
 })
 
 test('the picker goes between the years on the shelf and takes a season off it', async ({

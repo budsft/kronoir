@@ -5,11 +5,11 @@ import { knownTitlesQuery, searchQuery } from '~/api/queries'
 import type { Media, TitleCard } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { Async } from '~/components/shell/page'
-import { visibleShelves } from '~/components/shell/rail'
 import { CloseButton, Dialog, DialogContent } from '~/components/ui/dialog'
 import { openPeek } from '~/features/title/peek-state'
-import { isMedia, mediaLabel, statusIcon, statusLabel } from '~/lib/media'
+import { isMedia, mediaLabel, statusColor, statusIcon, statusLabel } from '~/lib/media'
 import { periodOf, periodSlug } from '~/lib/periods'
+import { visibleShelves } from '~/lib/session'
 import { closeSearch, openSearch, searching } from './search-state'
 
 /** Kept while the window is closed, so a search can be picked up again. */
@@ -31,7 +31,7 @@ export function SearchWindow() {
       <DialogContent
         hideTitle
         title="Search"
-        class="top-0 max-h-dvh w-full max-w-none translate-y-0 rounded-none border-0 max-sm:h-dvh sm:top-[10dvh] sm:max-h-[80dvh] sm:w-[calc(100vw-3rem)] sm:max-w-2xl sm:rounded-lg sm:border"
+        class="top-0 max-h-dvh w-full max-w-none translate-y-0 rounded-none border-0 max-sm:h-dvh sm:top-[8dvh] sm:max-h-[84dvh] sm:w-[calc(100vw-3rem)] sm:max-w-2xl sm:rounded-xl sm:border"
       >
         <Show when={searching()}>
           <Search />
@@ -110,13 +110,17 @@ function Search() {
           />
           <CloseButton class="-mr-2" />
         </div>
-        <div role="group" aria-label="Shelf" class="no-scrollbar mt-2 flex gap-5 overflow-x-auto">
+        <div
+          role="group"
+          aria-label="Shelf"
+          class="no-scrollbar -mx-1 mt-1 flex gap-0.5 overflow-x-auto pb-3"
+        >
           <For each={visibleShelves()}>
             {(shelf) => (
               <button
                 type="button"
                 aria-pressed={media() === shelf ? 'true' : 'false'}
-                class="-mb-px whitespace-nowrap border-b border-transparent py-2 text-sm text-muted transition-colors hover:text-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
+                class="h-8 whitespace-nowrap rounded-full px-3.5 text-sm text-muted transition-colors hover:text-foreground aria-pressed:bg-wash-strong aria-pressed:text-foreground"
                 onClick={() => {
                   setChosen(shelf)
                   input.focus()
@@ -198,7 +202,7 @@ function Results(props: { title: string; items: readonly TitleCard[]; everyShelf
 }
 
 const icon =
-  'relative z-10 flex size-9 shrink-0 items-center justify-center rounded-sm text-faint transition-colors hover:bg-wash-strong hover:text-foreground'
+  'relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full text-faint transition-colors hover:bg-wash-strong hover:text-foreground'
 
 function Result(props: { item: TitleCard; showShelf: boolean }) {
   const facts = createMemo(() => {
@@ -211,8 +215,8 @@ function Result(props: { item: TitleCard; showShelf: boolean }) {
   })
   const inJourney = () => props.item.status === 'finished' || props.item.status === 'dropped'
   return (
-    <li class="group relative flex items-center gap-4 rounded-sm px-2 py-1.5 hover:bg-wash focus-within:bg-wash">
-      <Cover src={props.item.imageUrl} title="" tint={props.item.tint} class="w-10 shrink-0" />
+    <li class="group relative flex items-center gap-4 rounded-md px-2 py-1.5 hover:bg-wash-strong focus-within:bg-wash-strong">
+      <Cover src={props.item.imageUrl} title="" tint={props.item.tint} class="w-10 shrink-0 rounded-xs" />
       <div class="min-w-0 flex-1">
         <button
           type="button"
@@ -228,7 +232,10 @@ function Result(props: { item: TitleCard; showShelf: boolean }) {
         <p class="truncate text-[0.8125rem] text-muted">{facts().join(' · ')}</p>
       </div>
       <Show when={props.item.status !== 'planned'}>
-        <span class="flex items-center gap-1.5 text-[0.8125rem] text-muted">
+        <span
+          class="flex items-center gap-1.5 text-[0.8125rem] status-text"
+          style={{ '--status': statusColor(props.item.status) }}
+        >
           <i class={[statusIcon[props.item.status], 'size-3.5']} aria-hidden="true" />
           <span class="max-sm:sr-only">{statusLabel(props.item.status, props.item.media)}</span>
         </span>

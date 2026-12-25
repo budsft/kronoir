@@ -44,7 +44,7 @@ export function MonthStrip(props: {
   }
   const current = () => props.months[index()]
   return (
-    <div class="select-none">
+    <div class="min-w-48 flex-1 select-none pt-2">
       <div
         ref={(element) => (strip = element)}
         role="slider"
@@ -56,7 +56,7 @@ export function MonthStrip(props: {
         aria-valuetext={
           current() && `${monthName(current()!.month)} ${current()!.year}, ${current()!.count} titles`
         }
-        class="relative h-12 cursor-ew-resize touch-pan-y"
+        class="relative h-8 cursor-ew-resize touch-pan-y rounded-xs"
         onKeyDown={step}
         onPointerDown={(event) => {
           if (event.button !== 0) return
@@ -75,8 +75,8 @@ export function MonthStrip(props: {
                 <Show when={month.count > 0}>
                   <span
                     class={[
-                      'w-[64%] max-w-3',
-                      month.key === props.current ? 'bg-foreground' : 'bg-foreground/35',
+                      'w-[64%] max-w-3 rounded-t-[3px]',
+                      month.key === props.current ? 'bg-highlight' : 'bg-foreground/35',
                     ]}
                     style={{ height: `${10 + (month.count / highest()) * 90}%` }}
                   />
@@ -87,14 +87,14 @@ export function MonthStrip(props: {
         </div>
         <span
           class={[
-            'pointer-events-none absolute -bottom-1 -top-1.5 w-[3px] -translate-x-1/2 bg-foreground shadow-[0_0_0_2px_var(--background)]',
+            'pointer-events-none absolute -bottom-1 -top-1 w-[3px] -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_0_2px_var(--background)]',
             { 'transition-[left] duration-150 ease-out': !dragging() },
           ]}
           style={{ left: left(index()) }}
           aria-hidden="true"
         />
       </div>
-      <div class="figures relative mt-2 h-4 text-xs text-faint" aria-hidden="true">
+      <div class="figures relative mt-1 h-4 text-[0.6875rem] text-faint" aria-hidden="true">
         <For each={january()}>
           {(month) => (
             <span

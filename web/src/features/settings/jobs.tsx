@@ -170,7 +170,7 @@ function Progress(props: { run: JobRun }) {
   return (
     <div class="mt-4 max-w-xl">
       <div
-        class="h-1 overflow-hidden bg-wash-strong"
+        class="h-1.5 overflow-hidden rounded-full bg-wash-strong"
         role="progressbar"
         aria-label="Progress"
         aria-valuemin={0}
@@ -179,7 +179,7 @@ function Progress(props: { run: JobRun }) {
       >
         <span
           class={[
-            'block h-full bg-foreground transition-[width] duration-300',
+            'block h-full rounded-full bg-highlight transition-[width] duration-300',
             { 'animate-pulse': !props.run.total },
           ]}
           style={{ width: props.run.total ? `${share()}%` : '100%' }}

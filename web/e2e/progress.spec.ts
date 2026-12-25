@@ -189,11 +189,29 @@ test('mixed glass gives every title one treatment and keeps it', async ({ page, 
 })
 
 test('anime on the air stand apart in every view', async ({ page, kronoir }) => {
-  for (const layout of ['compact', 'poster', 'glass', 'boxes']) {
+  for (const layout of ['compact', 'poster', 'glass']) {
     await kronoir.settings(views(layout))
     await page.goto('/anime/progress')
     await expect(page.getByRole('heading', { name: 'On the air' })).toBeVisible()
   }
+})
+
+test('covers are as large as chosen, for every shelf or for one', async ({ page, kronoir }) => {
+  const width = async (path: string) => {
+    await page.goto(path)
+    const cover = page.locator('article').first()
+    await expect(cover).toBeVisible()
+    return (await cover.boundingBox())!.width
+  }
+  await kronoir.settings({ ...views('poster'), layout: { sizes: { progress: 's' } } })
+  const small = await width('/anime/progress')
+  const timeline = await width('/anime/timeline')
+  await kronoir.settings({ shelves: { anime: { sizes: { progress: 'xl' } } } })
+  expect(await width('/anime/progress')).toBeGreaterThan(small * 1.6)
+  // Only where it was chosen.
+  expect(await width('/anime/timeline')).toBe(timeline)
+  await kronoir.settings({ layout: { sizes: { timeline: 'l' } } })
+  expect(await width('/anime/timeline')).toBeGreaterThan(timeline)
 })
 
 test('a list says how many titles its limit leaves out', async ({ page, kronoir }) => {

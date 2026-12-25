@@ -53,7 +53,7 @@ export function Connections() {
 function Copyable(props: { value: string; class?: string }) {
   return (
     <div class={['flex max-w-xl items-center gap-2', props.class]}>
-      <code class="min-w-0 flex-1 select-all break-all rounded-sm border border-line-strong px-3 py-2 text-[0.8125rem]">
+      <code class="min-w-0 flex-1 select-all break-all rounded-md border border-line-strong px-4 py-2 text-[0.8125rem]">
         {props.value}
       </code>
       <Button variant="outline" size="sm" class="h-9" onClick={() => void copy(props.value)}>

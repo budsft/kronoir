@@ -22,7 +22,14 @@ type Props = {
 export function TimeMap(props: Props & { open: boolean }) {
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent variant="full" hideTitle title="Time map" initialFocus="[data-dial]">
+      <DialogContent
+        variant="full"
+        hideTitle
+        title="Time map"
+        initialFocus="[data-dial]"
+        // It opens out of its button in the corner, and closes back into it.
+        class="[--corner:calc(100%-2.6rem)_calc(100%-2.6rem)] [clip-path:circle(150%_at_var(--corner))] transition-[clip-path] duration-700 ease-out data-starting-style:[clip-path:circle(0%_at_var(--corner))] data-ending-style:duration-450 data-ending-style:[clip-path:circle(0%_at_var(--corner))]"
+      >
         <Show when={props.open}>
           <Dial {...props} />
         </Show>
@@ -227,9 +234,19 @@ function Mark(props: { date: string; angle: number; width: number; day: Day | un
         stroke-width={isToday() ? 5 : 2}
       />
       <Show when={props.day}>
-        <line {...line(RING, RING + height())} class="stroke-foreground/22" stroke-width={thickness()} />
+        <line
+          {...line(RING, RING + height())}
+          class="stroke-foreground/22"
+          stroke-width={thickness()}
+          stroke-linecap="round"
+        />
         <Show when={settled() > 0}>
-          <line {...line(RING, RING + settled())} class="stroke-foreground" stroke-width={thickness()} />
+          <line
+            {...line(RING, RING + settled())}
+            class={isComplete(props.day!) ? 'stroke-finished' : 'stroke-foreground'}
+            stroke-width={thickness()}
+            stroke-linecap="round"
+          />
         </Show>
       </Show>
       <Show when={isToday()}>

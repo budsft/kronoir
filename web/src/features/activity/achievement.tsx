@@ -32,8 +32,8 @@ export function AchievementIcon(props: { appId: number; achievement: Achievement
   return (
     <span
       class={[
-        'relative block aspect-square overflow-hidden rounded-xs bg-wash-strong',
-        { 'outline-2 outline-offset-2 outline-foreground': isRare(props.achievement) },
+        'relative block aspect-square overflow-hidden rounded-sm bg-wash-strong',
+        { 'outline-2 outline-offset-2 outline-highlight': isRare(props.achievement) },
         props.class,
       ]}
     >

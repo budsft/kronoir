@@ -1,15 +1,15 @@
 import type { JobList, Settings } from '../src/api/types'
-import { expect, expectConsole, test } from './test'
+import { expect, expectConsole, menu, test } from './test'
 
 test('a theme applies at once and on every device', async ({ page, context }) => {
   const other = await context.newPage()
   await other.goto('/')
   await page.goto('/settings/appearance')
-  await page.getByRole('radio', { name: 'Light' }).check()
+  await page.getByRole('radio', { name: /^Light/ }).check()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper')
   await expect(other.locator('html')).toHaveAttribute('data-theme', 'paper')
   await page.reload()
-  await expect(page.getByRole('radio', { name: 'Light' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /^Light/ })).toBeChecked()
 })
 
 test('a shelf follows the default views until it has its own', async ({ page, kronoir }) => {
@@ -84,14 +84,13 @@ test('categories, content and origin narrow the timeline', async ({ page, kronoi
   await expect(page.getByRole('button', { name: 'Any country' })).toBeVisible()
 })
 
-test('a shelf leaves the rail and comes back with its first new title', async ({ page, kronoir }) => {
+test('a shelf leaves the menu and comes back with its first new title', async ({ page, kronoir }) => {
   await page.goto('/movie/settings')
-  const rail = page.getByRole('navigation', { name: 'Main' }).first()
-  await page.getByRole('switch', { name: 'Show Movies in the navigation' }).click()
-  await expect(rail.getByRole('link', { name: 'Movies' })).toHaveCount(0)
+  await page.getByRole('switch', { name: 'Show Movies in the menu' }).click()
+  await expect((await menu(page)).getByRole('link')).toHaveText(['Today', 'Anime', 'TV', 'Games', 'Settings'])
   await page.goto('/')
   await page.getByRole('link', { name: 'Movies' }).click()
-  await expect(rail.getByRole('link', { name: 'Movies' })).toBeVisible()
+  await expect((await menu(page)).getByRole('link', { name: 'Movies' })).toBeVisible()
   expect((await kronoir.titles('movie')).length).toBeGreaterThan(0)
 })
 

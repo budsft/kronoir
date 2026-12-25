@@ -7,7 +7,7 @@ export function Group(props: { title: string; description?: string; children: JS
   return (
     <section
       aria-labelledby={title}
-      class="grid gap-x-14 gap-y-5 border-t py-9 first:border-t-0 first:pt-0 xl:grid-cols-[15rem_1fr]"
+      class="grid gap-x-14 gap-y-5 border-t py-8 first-of-type:border-t-0 first-of-type:pt-0 lg:grid-cols-[15rem_1fr]"
     >
       <header>
         <h2 id={title} class="font-medium">
@@ -58,13 +58,13 @@ export function Choice<T extends string>(props: {
   const name = createUniqueId()
   return (
     <fieldset
-      class="flex max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col"
+      class="flex w-fit gap-0.5 rounded-lg border border-line-strong p-[3px] max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col"
       disabled={props.disabled}
     >
       <legend class="sr-only">{props.label}</legend>
       <For each={props.options}>
         {(option) => (
-          <label class="relative -ml-px inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 border border-line-strong px-1.5 text-center text-[0.8125rem] leading-tight text-muted transition-colors sm:px-3 sm:text-sm first-of-type:ml-0 first-of-type:rounded-l-sm last-of-type:rounded-r-sm hover:text-foreground has-checked:z-10 has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:z-20 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground has-disabled:cursor-not-allowed has-disabled:opacity-45">
+          <label class="relative inline-flex min-h-8 cursor-pointer items-center justify-center gap-2 rounded-2xl px-2 text-center text-[0.8125rem] leading-tight text-muted transition-colors sm:px-3.5 sm:text-sm hover:bg-wash hover:text-foreground has-checked:bg-primary has-checked:text-on-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-highlight has-disabled:cursor-not-allowed has-disabled:opacity-45">
             <input
               type="radio"
               class="unseen-input"

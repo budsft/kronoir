@@ -4,11 +4,17 @@ import { createServer, type Server as HttpServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test as base, expect, request, type APIRequestContext } from '@playwright/test'
+import { test as base, expect, request, type APIRequestContext, type Page } from '@playwright/test'
 import type { Media, ProgressItem, ProgressPage, Status, Tab } from '../src/api/types'
 import { demo, root } from './paths'
 
 export { expect }
+
+/** Unrolls the menu and gives what is in it. */
+export async function menu(page: Page) {
+  await page.getByRole('button', { name: 'Menu' }).click()
+  return page.getByRole('navigation', { name: 'Main' })
+}
 
 type Answer = { status?: number; body?: unknown }
 

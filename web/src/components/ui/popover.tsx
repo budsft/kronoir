@@ -7,7 +7,7 @@ export const Popover = Primitive.Popover
 export const PopoverTrigger = Primitive.PopoverTrigger
 
 export const floating =
-  'z-50 rounded-md border bg-raised text-foreground shadow-float outline-none transition duration-150 ease-out data-starting-style:-translate-y-1 data-starting-style:opacity-0 data-ending-style:opacity-0'
+  'z-50 rounded-lg border bg-raised text-foreground shadow-float outline-none transition duration-150 ease-out data-starting-style:-translate-y-1 data-starting-style:opacity-0 data-ending-style:opacity-0'
 
 type ContentProps = Omit<ComponentProps<typeof Primitive.PopoverContent>, 'class' | 'children'> & {
   class?: string

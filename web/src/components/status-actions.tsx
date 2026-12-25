@@ -3,7 +3,7 @@ import type { LibraryEntry, Media, Status } from '~/api/types'
 import { Button } from '~/components/ui/button'
 import { formatInstant } from '~/lib/dates'
 import { changeStatus, type Trackable } from '~/lib/library'
-import { statusIcon, statusLabel } from '~/lib/media'
+import { statusColor, statusIcon, statusLabel } from '~/lib/media'
 
 type Action = { to: Status; label: string; icon: string; main?: boolean }
 
@@ -63,7 +63,8 @@ export function StatusActions(props: {
       <For each={actionsFor(props.item.status, props.item.media)} keyed={(action) => action.to}>
         {(action) => (
           <Button
-            variant={action().main ? 'solid' : 'outline'}
+            variant={action().to === 'planned' ? 'outline' : action().main ? 'status' : 'status-soft'}
+            style={{ '--status': statusColor(action().to) }}
             disabled={busy()}
             onClick={() => void change(action().to)}
           >
@@ -101,10 +102,16 @@ export function StatusLine(props: {
   }
   return (
     <p class={['flex items-center gap-2 text-sm', props.class]}>
-      <i class={[statusIcon[props.status], 'size-4']} aria-hidden="true" />
+      <i
+        class={[statusIcon[props.status], 'size-4 status-text']}
+        style={{ '--status': statusColor(props.status) }}
+        aria-hidden="true"
+      />
       <span>
-        {statusLabel(props.status, props.media)}
-        <span class="opacity-75">{since()}</span>
+        <span class="status-text" style={{ '--status': statusColor(props.status) }}>
+          {statusLabel(props.status, props.media)}
+        </span>
+        <span class="text-muted">{since()}</span>
       </span>
     </p>
   )

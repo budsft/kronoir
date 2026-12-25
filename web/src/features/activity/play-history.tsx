@@ -180,8 +180,8 @@ function Chart(props: ViewProps) {
             <Show when={day.seconds > 0}>
               <span
                 class={[
-                  'absolute bottom-0 w-[max(2px,calc(100%/366-1px))] rounded-t-xs',
-                  day.date === props.shown ? 'bg-foreground' : 'bg-foreground/45',
+                  'absolute bottom-0 w-[max(2px,calc(100%/366-1px))] rounded-t-[2px]',
+                  day.date === props.shown ? 'bg-foreground' : 'bg-highlight/60',
                 ]}
                 style={{
                   left: `${(position() / props.days.length) * 100}%`,
@@ -199,7 +199,7 @@ function Chart(props: ViewProps) {
   )
 }
 
-const shades = ['bg-wash', 'bg-foreground/22', 'bg-foreground/42', 'bg-foreground/68', 'bg-foreground']
+const shades = ['bg-wash', 'bg-highlight/25', 'bg-highlight/45', 'bg-highlight/70', 'bg-highlight']
 
 /** Weeks as columns; the more was played on a day, the stronger its square. */
 function Calendar(props: ViewProps) {
@@ -236,7 +236,7 @@ function Calendar(props: ViewProps) {
               {(day, position) => (
                 <span
                   class={[
-                    'aspect-square rounded-xs',
+                    'aspect-square rounded-[3px]',
                     shades[levelOf(day, hours())],
                     { 'outline-2 outline-offset-1 outline-foreground': day.date === props.shown },
                   ]}

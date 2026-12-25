@@ -1,4 +1,4 @@
-import type { BoxSettings, GlassSettings, LayoutChoice } from '~/api/types'
+import type { BoxSettings, GlassSettings, LayoutChoice, SizeChoice } from '~/api/types'
 import { SwitchRow } from '~/components/ui/switch'
 import { layoutOptions } from '~/features/progress/looks'
 import { Choice, Row, Rows, type ChoiceOption } from './parts'
@@ -6,6 +6,14 @@ import { Choice, Row, Rows, type ChoiceOption } from './parts'
 export const layoutChoices: readonly ChoiceOption<LayoutChoice>[] = [
   { value: 'default', label: 'Default' },
   ...layoutOptions,
+]
+
+export const sizeChoices: readonly ChoiceOption<SizeChoice>[] = [
+  { value: 'default', label: 'Default' },
+  { value: 's', label: 'S' },
+  { value: 'm', label: 'M' },
+  { value: 'l', label: 'L' },
+  { value: 'xl', label: 'XL' },
 ]
 
 type Fields<T> = { value: T; onChange: (change: Partial<T>) => void }
@@ -33,8 +41,8 @@ export function GlassFields(props: Fields<GlassSettings>) {
         />
       </Row>
       <SwitchRow
-        label="Light under the glass"
-        description="The colour a block throws on the ground, stronger while you point at it."
+        label="Light behind the glass"
+        description="It comes up behind the block you point at."
         checked={props.value.highlight}
         onChange={(highlight) => props.onChange({ highlight })}
       />
@@ -44,7 +52,8 @@ export function GlassFields(props: Fields<GlassSettings>) {
           value={props.value.highlightColor}
           disabled={!props.value.highlight}
           options={[
-            { value: 'cover', label: 'From the cover' },
+            { value: 'theme', label: 'Theme' },
+            { value: 'cover', label: 'Cover' },
             { value: 'warm', label: 'Warm' },
             { value: 'cool', label: 'Cool' },
           ]}

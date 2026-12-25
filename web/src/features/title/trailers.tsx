@@ -15,7 +15,7 @@ export function Trailers(props: { trailers: readonly Trailer[] }) {
       <For each={props.trailers} keyed={(trailer) => trailer.youtubeId}>
         {(trailer) => (
           <li class="sm:first:col-span-2">
-            <div class="relative aspect-video overflow-hidden rounded-sm bg-black">
+            <div class="relative aspect-video overflow-hidden rounded-lg bg-black">
               <Show
                 when={playing() === trailer().youtubeId}
                 fallback={
@@ -31,8 +31,8 @@ export function Trailers(props: { trailers: readonly Trailer[] }) {
                       loading="lazy"
                       class="size-full object-cover opacity-80 transition-opacity group-hover:opacity-100"
                     />
-                    <span class="absolute bottom-0 left-0 flex size-14 items-center justify-center bg-background text-foreground transition-colors group-hover:bg-foreground group-hover:text-background">
-                      <i class="icon-[lucide--play] size-6" aria-hidden="true" />
+                    <span class="absolute bottom-3 left-3 flex size-13 items-center justify-center rounded-full bg-background/90 text-foreground transition-colors group-hover:bg-primary group-hover:text-on-primary">
+                      <i class="icon-[lucide--play] size-5" aria-hidden="true" />
                     </span>
                   </button>
                 }

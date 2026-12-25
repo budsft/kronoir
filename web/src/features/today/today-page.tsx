@@ -3,29 +3,28 @@ import { Link } from '@tanstack/solid-router'
 import type { JSX } from '@solidjs/web'
 import { createMemo, For, Show } from 'solid-js'
 import { overviewQuery } from '~/api/queries'
-import type { Media, Overview, ProgressItem, ShelfCounts } from '~/api/types'
+import type { Media, Overview, ProgressItem, ShelfCounts, Status } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { Async, Page, Skeleton } from '~/components/shell/page'
-import { PhoneTools, visibleShelves } from '~/components/shell/rail'
+import { TopRow } from '~/components/shell/top-row'
 import { buttonVariants } from '~/components/ui/button'
 import { cardLabel, OnAir } from '~/features/progress/cards'
 import { openPeek } from '~/features/title/peek-state'
 import { today } from '~/lib/clock'
+import { coverWidth } from '~/lib/covers'
 import { ahead, daysBetween, formatDate, formatTime, localDate } from '~/lib/dates'
-import { allMedia, mediaIcon, mediaLabel } from '~/lib/media'
+import { allMedia, mediaIcon, mediaLabel, statusColor } from '~/lib/media'
+import { visibleShelves } from '~/lib/session'
 
 export function TodayPage() {
   return (
-    <Page class="pt-10 sm:pt-14">
-      <header class="pb-10 sm:pb-14">
-        <div class="flex items-center justify-between">
-          <p class="text-lg text-muted">{formatDate(today(), 'weekday')}</p>
-          <PhoneTools />
-        </div>
-        <h1 class="display mt-1 text-[clamp(3.75rem,13vw,11.5rem)] leading-[0.86]">
+    <Page>
+      <TopRow>
+        <h1 class="display whitespace-nowrap text-[clamp(1.625rem,6vw,2.5rem)]">
           {formatDate(today(), 'month')} <span class="figures text-now">{Number(today().slice(8))}</span>
         </h1>
-      </header>
+        <p class="mt-1 text-muted">{formatDate(today(), 'weekday')}</p>
+      </TopRow>
       <Async problem="Your overview could not be loaded" fallback={<TodaySkeleton />}>
         <Loaded />
       </Async>
@@ -48,7 +47,7 @@ function Loaded() {
 
 function Section(props: { title: string; note?: string; children: JSX.Element }) {
   return (
-    <section class="grid gap-x-10 gap-y-5 border-t py-9 md:grid-cols-[9.5rem_1fr] lg:grid-cols-[12rem_1fr]">
+    <section class="grid gap-x-8 gap-y-4 border-t py-6 first-of-type:border-t-0 first-of-type:pt-3 md:grid-cols-[8.5rem_1fr] lg:grid-cols-[10rem_1fr]">
       <header>
         <h2 class="text-sm font-medium">{props.title}</h2>
         <Show when={props.note}>
@@ -103,28 +102,35 @@ function todayLabel(item: ProgressItem) {
 
 function Covers(props: { items: readonly ProgressItem[]; label: (item: ProgressItem) => string }) {
   return (
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-x-4 gap-y-7 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-x-5">
+    <div class="covers" style={{ '--cover': coverWidth('timeline') }}>
       <For each={props.items} keyed={(item) => `${item.media}-${item.id}`}>
-        {(item) => (
-          <article class="group relative min-w-0">
-            <Cover src={item().imageUrl} title={item().title} tint={item().tint} eager />
-            <h3 class="mt-2.5 text-sm font-medium leading-snug">
-              <button
-                type="button"
-                class="line-clamp-2 text-left decoration-line-strong underline-offset-3 after:absolute after:inset-0 group-hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-foreground"
-                onClick={() => openPeek(item())}
-              >
-                {item().title}
-              </button>
-            </h3>
-            <p class="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-muted">
-              <OnAir item={item()} class="shrink-0" />
-              <span class="truncate">{props.label(item())}</span>
-            </p>
-          </article>
-        )}
+        {(item) => <Arrival item={item()} label={props.label(item())} />}
       </For>
     </div>
+  )
+}
+
+function Arrival(props: { item: ProgressItem; label: string }) {
+  let art!: HTMLDivElement
+  return (
+    <article class="group relative min-w-0">
+      <div ref={(element) => (art = element)} class="rounded-md lit">
+        <Cover src={props.item.imageUrl} title={props.item.title} tint={props.item.tint} eager />
+      </div>
+      <h3 class="mt-3 text-sm font-medium leading-snug">
+        <button
+          type="button"
+          class="line-clamp-2 text-left after:absolute after:inset-0 focus-visible:outline-none"
+          onClick={() => openPeek(props.item, art)}
+        >
+          {props.item.title}
+        </button>
+      </h3>
+      <p class="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-muted">
+        <OnAir item={props.item} class="shrink-0" />
+        <span class="truncate">{props.label}</span>
+      </p>
+    </article>
   )
 }
 
@@ -135,16 +141,16 @@ function Agenda(props: { items: readonly ProgressItem[] }) {
         {(item) => {
           const date = () => item().releasedOn ?? today()
           return (
-            <li class="group relative flex items-center gap-5 py-3">
+            <li class="group relative flex items-center gap-5 rounded-md py-3 transition-colors hover:bg-wash sm:-mx-3 sm:px-3">
               <p class="w-16 shrink-0" aria-label={formatDate(date(), 'long')}>
                 <span class="display figures block text-4xl">{Number(date().slice(8))}</span>
                 <span class="text-[0.8125rem] text-muted">{formatDate(date(), 'monthShort')}</span>
               </p>
-              <Cover src={item().imageUrl} title="" tint={item().tint} class="w-11 shrink-0" />
+              <Cover src={item().imageUrl} title="" tint={item().tint} class="w-11 shrink-0 rounded-xs" />
               <div class="min-w-0 flex-1">
                 <button
                   type="button"
-                  class="block max-w-full truncate text-left font-medium decoration-line-strong underline-offset-3 after:absolute after:inset-0 group-hover:underline"
+                  class="block max-w-full truncate rounded-xs text-left font-medium after:absolute after:inset-0"
                   onClick={() => openPeek(item())}
                 >
                   {item().title}
@@ -168,12 +174,12 @@ function Shelf(props: { shelf: ShelfCounts }) {
   const parts = createMemo(() => {
     const { watching, stashed, finished, dropped, skipped } = props.shelf.counts
     return [
-      { count: watching, label: media() === 'game' ? 'playing' : 'watching', bar: 'bg-foreground' },
-      { count: stashed, label: 'stashed', bar: 'bg-foreground/60' },
-      { count: finished, label: 'finished', bar: 'bg-foreground/35' },
-      { count: dropped, label: 'dropped', bar: 'bg-foreground/20' },
-      { count: skipped, label: 'skipped', bar: 'bg-foreground/10' },
-    ].filter((part) => part.count > 0)
+      { count: watching, label: media() === 'game' ? 'playing' : 'watching', status: 'watching' },
+      { count: stashed, label: 'stashed', status: 'stashed' },
+      { count: finished, label: 'finished', status: 'finished' },
+      { count: dropped, label: 'dropped', status: 'dropped' },
+      { count: skipped, label: 'skipped', status: 'skipped' },
+    ].filter((part): part is typeof part & { status: Status } => part.count > 0)
   })
   return (
     <li class="group relative py-4">
@@ -187,7 +193,12 @@ function Shelf(props: { shelf: ShelfCounts }) {
         </Link>
         <For each={parts()}>
           {(part) => (
-            <p class="figures text-sm text-muted">
+            <p class="figures flex items-center gap-1.5 text-sm text-muted">
+              <span
+                class="size-2 rounded-full bg-(--status)"
+                style={{ '--status': statusColor(part.status) }}
+                aria-hidden="true"
+              />
               <span class="font-medium text-foreground">{part.count.toLocaleString()}</span> {part.label}
             </p>
           )}
@@ -196,8 +207,15 @@ function Shelf(props: { shelf: ShelfCounts }) {
           <p class="text-sm text-muted">Nothing tracked yet</p>
         </Show>
       </div>
-      <div class="mt-3 flex h-1 gap-px overflow-hidden" aria-hidden="true">
-        <For each={parts()}>{(part) => <span class={part.bar} style={{ 'flex-grow': part.count }} />}</For>
+      <div class="mt-3 flex h-1.5 gap-0.5" aria-hidden="true">
+        <For each={parts()}>
+          {(part) => (
+            <span
+              class="rounded-full bg-(--status)"
+              style={{ 'flex-grow': part.count, '--status': statusColor(part.status) }}
+            />
+          )}
+        </For>
       </div>
     </li>
   )
@@ -228,7 +246,7 @@ const TimelineButton = (props: { media: Media }) => (
 
 function FirstSteps() {
   return (
-    <div class="border-t py-12">
+    <div class="py-8">
       <h2 class="display text-4xl">Start with a timeline</h2>
       <p class="mt-4 max-w-prose text-muted">
         Pick what you follow. Its timeline shows everything that comes out, day by day. Watch what interests
@@ -243,8 +261,8 @@ function FirstSteps() {
 
 function TodaySkeleton() {
   return (
-    <div role="status" aria-label="Loading your overview" class="border-t py-9">
-      <div class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-5 md:ml-[calc(12rem+2.5rem)]">
+    <div role="status" aria-label="Loading your overview" class="py-3">
+      <div class="covers md:ml-[10.5rem] lg:ml-[12rem]" style={{ '--cover': coverWidth('timeline') }}>
         <For each={[0, 1, 2, 3, 4, 5]}>{() => <Skeleton class="aspect-[2/3]" />}</For>
       </div>
     </div>

@@ -2,12 +2,16 @@ import { createMemo, For, Show } from 'solid-js'
 import type { Media } from '~/api/types'
 import { Button } from '~/components/ui/button'
 import { today } from '~/lib/clock'
+import { coverWidth } from '~/lib/covers'
 import { formatDate } from '~/lib/dates'
 import { skipAll } from '~/lib/library'
 import { isComplete, type Day } from './model'
 import { TimelineCard } from './timeline-card'
 
 export const dayId = (date: string) => `day-${date}`
+
+/** The date on the left, what arrives on the right. */
+export const dayGrid = 'grid gap-x-8 gap-y-4 md:grid-cols-[8.5rem_1fr] lg:grid-cols-[10rem_1fr]'
 
 export function DaySection(props: { day: Day; media: Media; first: boolean; highlighted: number | null }) {
   const open = createMemo(() => props.day.items.filter((item) => item.status === 'planned'))
@@ -17,9 +21,9 @@ export function DaySection(props: { day: Day; media: Media; first: boolean; high
       id={dayId(props.day.date)}
       data-day={props.day.date}
       aria-label={formatDate(props.day.date, 'long')}
-      class="grid scroll-mt-40 gap-x-10 gap-y-5 border-t py-9 md:grid-cols-[9.5rem_1fr] lg:grid-cols-[12rem_1fr]"
+      class={`${dayGrid} scroll-mt-20 border-t py-6 first-of-type:border-t-0 first-of-type:pt-3 md:scroll-mt-0`}
     >
-      <header class="flex items-end gap-4 self-start md:sticky md:top-40 md:block">
+      <header class="flex items-end gap-4 self-start md:sticky md:top-[calc(var(--top)+1rem)] md:block">
         <p class={['display figures text-6xl lg:text-7xl', { 'text-now': isToday() }]} aria-hidden="true">
           {Number(props.day.date.slice(8))}
         </p>
@@ -30,7 +34,7 @@ export function DaySection(props: { day: Day; media: Media; first: boolean; high
               when={!isComplete(props.day)}
               fallback={
                 <span class="inline-flex items-center gap-1.5">
-                  <i class="icon-[lucide--check] size-3.5" aria-hidden="true" />
+                  <i class="icon-[lucide--circle-check] size-3.5 text-finished" aria-hidden="true" />
                   {props.day.total === 1 ? 'Settled' : `All ${props.day.total} settled`}
                 </span>
               }
@@ -43,14 +47,14 @@ export function DaySection(props: { day: Day; media: Media; first: boolean; high
           <Button
             variant="link"
             size="bare"
-            class="ml-auto pb-1 text-[0.8125rem] font-normal text-muted hover:text-foreground md:mt-3 md:pb-0"
+            class="ml-auto pb-1 text-[0.8125rem] font-normal text-muted hover:text-foreground md:mt-2.5 md:pb-0"
             onClick={() => void skipAll(props.media, open())}
           >
             Skip {open().length} not started
           </Button>
         </Show>
       </header>
-      <div class="grid grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-x-4 gap-y-7 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-x-5">
+      <div class="covers" style={{ '--cover': coverWidth('timeline', props.media) }}>
         <For each={props.day.items} keyed={(item) => item.id}>
           {(item, index) => (
             <TimelineCard

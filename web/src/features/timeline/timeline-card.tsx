@@ -1,24 +1,23 @@
 import { Show } from 'solid-js'
-import type { TitleCard } from '~/api/types'
+import type { Status, TitleCard } from '~/api/types'
 import { Cover } from '~/components/cover'
-import { StatusMark } from '~/components/status-mark'
+import { StatusDot } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
 import { changeStatus } from '~/lib/library'
-import { isSettled } from '~/lib/media'
+import { isSettled, statusColor } from '~/lib/media'
 import { cardCredit } from './model'
-
-const action =
-  'flex size-9 items-center justify-center bg-background/90 text-foreground transition-colors hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background'
 
 /** One arrival: opens the title, and tracks or skips it without opening. */
 export function TimelineCard(props: { item: TitleCard; eager?: boolean; highlighted?: boolean }) {
+  let cover!: HTMLDivElement
   const planned = () => props.item.status === 'planned'
   return (
-    <article
-      class={['group relative min-w-0', { arrival: props.highlighted ?? false }]}
-      data-title={props.item.id}
-    >
-      <div class="relative">
+    <article class="group relative min-w-0" data-title={props.item.id}>
+      {/* Above the button that covers the card, and only its actions can be pressed. */}
+      <div
+        ref={(element) => (cover = element)}
+        class={['pointer-events-none relative z-10 rounded-md lit', { arrival: props.highlighted ?? false }]}
+      >
         <Cover
           src={props.item.imageUrl}
           title={props.item.title}
@@ -26,48 +25,60 @@ export function TimelineCard(props: { item: TitleCard; eager?: boolean; highligh
           dimmed={isSettled(props.item.status)}
           eager={props.eager}
         />
-        <StatusMark status={props.item.status} media={props.item.media} />
+        <Show when={planned()}>
+          <Action
+            to="watching"
+            label={props.item.media === 'game' ? 'Play' : 'Watch'}
+            icon="icon-[lucide--play]"
+            class="bottom-2"
+            item={props.item}
+          />
+        </Show>
+        <Show when={planned() || props.item.status === 'skipped'}>
+          <Action
+            to={planned() ? 'skipped' : 'planned'}
+            label={planned() ? 'Skip' : 'Bring back'}
+            icon={planned() ? 'icon-[lucide--fast-forward]' : 'icon-[lucide--undo-2]'}
+            class="top-2"
+            item={props.item}
+          />
+        </Show>
       </div>
-      <h3 class="mt-2.5 text-sm font-medium leading-snug">
-        <button
-          type="button"
-          class="line-clamp-2 text-left decoration-line-strong underline-offset-3 after:absolute after:inset-0 group-hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-foreground"
-          onClick={() => openPeek(props.item)}
-        >
-          {props.item.title}
-        </button>
-      </h3>
+      <div class="mt-3 flex items-start gap-2.5">
+        <h3 class="min-w-0 flex-1 text-sm font-medium leading-snug">
+          <button
+            type="button"
+            class="line-clamp-2 text-left after:absolute after:inset-0 focus-visible:outline-none"
+            onClick={() => openPeek(props.item, cover)}
+          >
+            {props.item.title}
+          </button>
+        </h3>
+        <StatusDot status={props.item.status} media={props.item.media} class="mr-1 mt-1.5" />
+      </div>
       <Show when={cardCredit(props.item)}>
         <p class="mt-0.5 truncate text-[0.8125rem] text-muted">{cardCredit(props.item)}</p>
       </Show>
-      {/* Above the button that covers the card. */}
-      <div class="absolute right-0 top-0 flex flex-col opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-        <Show when={planned()}>
-          <button
-            type="button"
-            class={action}
-            aria-label={`${props.item.media === 'game' ? 'Play' : 'Watch'} ${props.item.title}`}
-            title={props.item.media === 'game' ? 'Play' : 'Watch'}
-            onClick={() => void changeStatus(props.item, 'watching')}
-          >
-            <i class="icon-[lucide--play] size-4" aria-hidden="true" />
-          </button>
-        </Show>
-        <Show when={planned() || props.item.status === 'skipped'}>
-          <button
-            type="button"
-            class={action}
-            aria-label={`${planned() ? 'Skip' : 'Bring back'} ${props.item.title}`}
-            title={planned() ? 'Skip' : 'Bring back'}
-            onClick={() => void changeStatus(props.item, planned() ? 'skipped' : 'planned')}
-          >
-            <i
-              class={[planned() ? 'icon-[lucide--fast-forward]' : 'icon-[lucide--undo-2]', 'size-4']}
-              aria-hidden="true"
-            />
-          </button>
-        </Show>
-      </div>
     </article>
+  )
+}
+
+/** A round button on the cover, in the colour of the status it leads to. */
+function Action(props: { to: Status; label: string; icon: string; class: string; item: TitleCard }) {
+  return (
+    <button
+      type="button"
+      class={[
+        'pointer-events-auto absolute right-2 z-10 flex size-9 items-center justify-center rounded-full opacity-0 shadow-float transition-[opacity,scale,filter] duration-200 ease-out hover:scale-110 hover:brightness-110 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100',
+        props.to === 'planned' ? 'bg-raised text-foreground' : 'status-solid',
+        props.class,
+      ]}
+      style={{ '--status': statusColor(props.to) }}
+      aria-label={`${props.label} ${props.item.title}`}
+      title={props.label}
+      onClick={() => void changeStatus(props.item, props.to)}
+    >
+      <i class={[props.icon, 'size-4']} aria-hidden="true" />
+    </button>
   )
 }
