@@ -47,9 +47,22 @@ pub struct Meta {
     pub steam_app_ids: Vec<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub imdb_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tvdb_id: Option<i64>,
     /// When a show's next episode airs, if that is known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_on: Option<String>,
+}
+
+impl Meta {
+    /// Both IMDb and TheTVDB have the show, and it is on a channel. TMDB alone
+    /// also has clips, single broadcasts and private projects. Votes would not
+    /// tell them from a series that has yet to start, because it has none.
+    pub fn is_established(&self) -> bool {
+        self.imdb_id.is_some()
+            && self.tvdb_id.is_some()
+            && self.credits.as_ref().is_some_and(|channels| !channels.is_empty())
+    }
 }
 
 /// A title as a provider described it.

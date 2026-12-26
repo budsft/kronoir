@@ -7,6 +7,7 @@
 mod followed;
 mod tints;
 mod titles;
+mod tvdb;
 mod windows;
 
 use std::{

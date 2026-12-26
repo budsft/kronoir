@@ -7,6 +7,7 @@ use crate::{
     activity,
     domain::{
         media::{Category, Media, Origin, Period, Status},
+        series::{Genre, is_series},
         settings::{Settings, TimelineSettings},
     },
     error::Result,
@@ -70,6 +71,7 @@ struct ListedRow {
     season_number: Option<i64>,
     position: i64,
     status: Option<Status>,
+    tvdb_genres: Option<String>,
     #[sqlx(flatten)]
     title: TitleRow,
 }
@@ -79,6 +81,22 @@ struct Listed {
     position: i64,
     tracked: bool,
     steam_candidates: Vec<i64>,
+    established: bool,
+    tvdb_genres: Vec<String>,
+}
+
+impl Listed {
+    /// Moves what is no series to the other shows. One that you follow stays
+    /// where you found it.
+    fn sort_out(&mut self, chosen: &[Genre]) {
+        let followed = self.tracked && self.card.status != Status::Skipped;
+        if self.card.category == Category::TvSeries
+            && !followed
+            && !(self.established && is_series(&self.tvdb_genres, &self.card.genres, chosen))
+        {
+            self.card.category = Category::TvOther;
+        }
+    }
 }
 
 fn has(names: &[String], wanted: &str) -> bool {
@@ -155,6 +173,9 @@ impl Catalog {
                 listed.push(item);
             }
         }
+        for item in &mut listed {
+            item.sort_out(&settings.timeline.series_genres);
+        }
         let shelf = settings.shelf(period.media);
         listed.retain(|item| {
             shelf.categories.contains(&item.card.category) && allowed(&item.card, &settings.timeline)
@@ -200,10 +221,12 @@ impl Catalog {
 
     async fn listed(&self, media: Media, window_id: i64) -> Result<Vec<Listed>> {
         let query = format!(
-            "SELECT w.released_on AS window_released_on, w.season_number, w.position, l.status, {TITLE_COLUMNS}
+            "SELECT w.released_on AS window_released_on, w.season_number, w.position, l.status,
+                    g.genres AS tvdb_genres, {TITLE_COLUMNS}
                FROM window_titles w
                JOIN titles t ON t.media = ?1 AND t.external_id = w.external_id
                LEFT JOIN library l ON l.media = t.media AND l.external_id = t.external_id
+               LEFT JOIN show_genres g ON t.media = 'tv' AND g.show_id = t.external_id
               WHERE w.window_id = ?2"
         );
         let rows: Vec<ListedRow> = sqlx::query_as(sqlx::AssertSqlSafe(query))
@@ -224,8 +247,10 @@ impl Catalog {
             "t.released_on"
         };
         let query = format!(
-            "SELECT {date} AS window_released_on, l.season_number, {} AS position, l.status, {TITLE_COLUMNS}
+            "SELECT {date} AS window_released_on, l.season_number, {} AS position, l.status,
+                    g.genres AS tvdb_genres, {TITLE_COLUMNS}
                FROM library l JOIN titles t ON t.media = l.media AND t.external_id = l.external_id
+               LEFT JOIN show_genres g ON t.media = 'tv' AND g.show_id = t.external_id
               WHERE l.media = ?1 AND {date} >= ?2 AND {date} < ?3",
             i64::MAX
         );
@@ -286,12 +311,21 @@ impl Catalog {
 impl From<ListedRow> for Listed {
     fn from(row: ListedRow) -> Self {
         let steam_candidates = row.title.steam_candidates();
+        let established = row.title.meta().is_established();
+        let genres = row.tvdb_genres.and_then(|genres| serde_json::from_str(&genres).ok());
         let mut card = TitleCard::new(row.title, row.status.unwrap_or(Status::Planned));
         card.released_on = Some(row.window_released_on);
         card.season_number = row.season_number;
         // Timelines list hundreds of titles; the text is loaded when one opens.
         card.synopsis = None;
-        Self { card, position: row.position, tracked: row.status.is_some(), steam_candidates }
+        Self {
+            card,
+            position: row.position,
+            tracked: row.status.is_some(),
+            steam_candidates,
+            established,
+            tvdb_genres: genres.unwrap_or_default(),
+        }
     }
 }
 
@@ -304,6 +338,7 @@ mod tests {
         clock::now_ms,
         db::Db,
         events::Events,
+        genres,
         library::{Library, StatusChange, TimelineSpot},
         settings::SettingsStore,
         titles::{Title, upsert},
@@ -375,6 +410,16 @@ mod tests {
         }
     }
 
+    /// A show with everything that a series has.
+    fn show(id: i64, category: Category) -> Title {
+        let mut show = Title::new(Media::Tv, id, format!("Show {id}"), category);
+        show.meta.imdb_id = Some(format!("tt000000{id}"));
+        show.meta.tvdb_id = Some(id);
+        show.meta.credits = Some(vec!["Channel".into()]);
+        show.meta.genres = vec!["Drama".into()];
+        show
+    }
+
     fn anime(id: i64) -> Title {
         Title::new(Media::Anime, id, format!("Anime {id}"), Category::Series)
     }
@@ -406,7 +451,6 @@ mod tests {
     async fn a_period_is_known_only_when_every_category_was_read() {
         let fixture = fixture().await;
         let october = Period::new(Media::Tv, 2026, 10).unwrap();
-        let show = |id, category| Title::new(Media::Tv, id, format!("Show {id}"), category);
         fixture.window(october, "tv-series", vec![(show(1, Category::TvSeries), "2026-10-05")]).await;
         let page = fixture.catalog.page(october).await.unwrap();
         assert_eq!((page.items.len(), page.synced_at), (1, None));
@@ -416,6 +460,39 @@ mod tests {
         let page = fixture.catalog.page(october).await.unwrap();
         assert!(page.synced_at.is_some());
         assert_eq!(page.items.iter().map(|item| item.id).collect::<Vec<_>>(), [2, 1]);
+    }
+
+    #[tokio::test]
+    async fn the_owner_decides_what_counts_as_a_series() {
+        let fixture = fixture().await;
+        let october = Period::new(Media::Tv, 2026, 10).unwrap();
+        let mut clip = show(3, Category::TvSeries);
+        clip.meta.credits = None;
+        let mut titles: Vec<_> = (1..=2).map(|id| show(id, Category::TvSeries)).collect();
+        titles.extend([clip, show(4, Category::TvSeries), show(5, Category::TvSeries)]);
+        let titles = titles.into_iter().map(|title| (title, "2026-10-05")).collect();
+        fixture.window(october, "tv-series", titles).await;
+        // Show 5 has none at TheTVDB, so those of TMDB decide.
+        for (id, name) in [(1, "Crime"), (2, "Sport"), (3, "Drama"), (4, "Reality")] {
+            genres::store(&fixture.db, id, &[name.to_owned()]).await.unwrap();
+        }
+        assert_eq!(fixture.ids(october).await, [1, 5]);
+
+        let patch = json!({ "timeline": { "seriesGenres": ["Reality"] } });
+        fixture.settings.patch(&patch).await.unwrap();
+        assert_eq!(fixture.ids(october).await, [4, 5]);
+
+        // Everything else is among the other shows, for whoever wants them.
+        let patch = json!({ "shelves": { "tv": { "categories": ["tv-other"] } } });
+        fixture.settings.patch(&patch).await.unwrap();
+        assert_eq!(fixture.ids(october).await, [1, 2, 3]);
+
+        // What you follow stays a series, and what you skip does not.
+        let patch = json!({ "shelves": { "tv": { "categories": ["tv-series"] } } });
+        fixture.settings.patch(&patch).await.unwrap();
+        fixture.track(Media::Tv, 2, Status::Watching, None).await;
+        fixture.track(Media::Tv, 3, Status::Skipped, None).await;
+        assert_eq!(fixture.ids(october).await, [2, 4, 5]);
     }
 
     #[tokio::test]

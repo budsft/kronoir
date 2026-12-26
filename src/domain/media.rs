@@ -126,7 +126,7 @@ impl Media {
 
     pub const fn default_categories(self) -> &'static [Category] {
         match self {
-            // News, reality and talk shows stay out until asked for.
+            // Everything that is no series stays out until asked for.
             Self::Tv => &[Category::TvSeries, Category::TvDocumentary],
             _ => self.categories(),
         }
@@ -195,6 +195,23 @@ impl Period {
     }
 }
 
+/// Two dates that are further apart are not about the same premiere: one of the
+/// sources counts the seasons differently, or counts a preview.
+const SAME_PREMIERE: i32 = 3;
+
+/// The day a season starts. TMDB is often a day early with streaming shows, so
+/// TheTVDB has the last word as long as both mean the same premiere.
+pub fn premiere_date(tmdb: &str, tvdb: Option<&str>) -> String {
+    let day = |date: &str| date.parse::<jiff::civil::Date>().ok();
+    tvdb.filter(|tvdb| {
+        day(tmdb)
+            .zip(day(tvdb))
+            .is_some_and(|(tmdb, tvdb)| (tvdb - tmdb).get_days().abs() <= SAME_PREMIERE)
+    })
+    .unwrap_or(tmdb)
+    .to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::civil::date;
@@ -227,5 +244,15 @@ mod tests {
             assert_eq!(serde_json::to_value(status).unwrap(), status.as_str());
         }
         assert!("unknown".parse::<Media>().is_err());
+    }
+
+    #[test]
+    fn a_premiere_is_corrected_by_a_few_days_at_most() {
+        let corrected = |tvdb| premiere_date("2026-12-31", tvdb);
+        assert_eq!(corrected(Some("2027-01-01")), "2027-01-01");
+        assert_eq!(corrected(Some("2026-12-28")), "2026-12-28");
+        assert_eq!(corrected(Some("2027-01-04")), "2026-12-31");
+        assert_eq!(corrected(Some("2025-12-31")), "2026-12-31");
+        assert_eq!(corrected(None), "2026-12-31");
     }
 }

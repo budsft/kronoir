@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Settings, Status, TimelinePage, TitleCard } from '~/api/types'
-import { cardCredit, groupDays, isComplete, nearestDay } from './model'
+import { cardCredit, groupDays, isComplete, nearestDay, shownCategory } from './model'
 
 const timeline: Settings['timeline'] = {
   showSkipped: true,
@@ -11,6 +11,7 @@ const timeline: Settings['timeline'] = {
   showAdult: false,
   showKorean: false,
   showChinese: false,
+  seriesGenres: ['Drama'],
 }
 
 const card = (id: number, date: string, status: Status, extra: Partial<TitleCard> = {}): TitleCard => ({
@@ -112,4 +113,16 @@ test('cardCredit names the makers', () => {
   )
   const anime = { media: 'anime', credits: [], episodes: 12 } as const
   expect(cardCredit(card(1, '2026-10-02', 'planned', { ...anime, credits: [] }))).toBe('12 episodes')
+})
+
+test('a timeline opens with the category chosen last, or the first that is offered', () => {
+  const shelf = { categories: ['tv-series', 'tv-documentary'] as const, showAll: false }
+  const shown = (chosen: Parameters<typeof shownCategory>[0], change = {}) =>
+    shownCategory(chosen, { ...shelf, categories: [...shelf.categories], ...change })
+  expect(shown('tv-documentary')).toBe('tv-documentary')
+  expect(shown('tv-other')).toBe('tv-series')
+  expect(shown('all')).toBe('tv-series')
+  expect(shown('all', { showAll: true })).toBe('all')
+  // With one category there is nothing to choose, and nothing to hide.
+  expect(shown('tv-series', { categories: ['tv-series'] })).toBe('all')
 })

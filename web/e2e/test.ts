@@ -111,6 +111,7 @@ async function startServer(data: string, providers: Providers) {
       IGDB_CLIENT_ID: 'test',
       IGDB_CLIENT_SECRET: 'test',
       OMDB_API_KEY: 'test',
+      TVDB_API_KEY: 'test',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })

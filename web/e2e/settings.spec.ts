@@ -1,4 +1,4 @@
-import type { JobList, Settings } from '../src/api/types'
+import type { JobList, Settings, TimelinePage } from '../src/api/types'
 import { expect, expectConsole, menu, test } from './test'
 
 test('a theme applies at once and on every device', async ({ page, context }) => {
@@ -82,6 +82,35 @@ test('categories, content and origin narrow the timeline', async ({ page, kronoi
   await page.goto('/tv/settings')
   await page.getByRole('button', { name: 'Remove Japan' }).click()
   await expect(page.getByRole('button', { name: 'Any country' })).toBeVisible()
+})
+
+test('genres decide what is a series, and a tab with everything is there on request', async ({
+  page,
+  kronoir,
+}) => {
+  await page.goto('/tv/timeline')
+  await expect(page.locator('[data-day]').first()).toBeVisible()
+  const timeline = new URL(page.url()).pathname
+  const categories = page.getByRole('group', { name: 'Category' })
+  await expect(categories.getByRole('button')).toHaveText([/^Series/, /^Documentaries/])
+  const series = async () => {
+    const { items } = await kronoir.get<TimelinePage>(`/timeline${timeline.replace('/timeline', '')}`)
+    return items.filter((item) => item.category === 'tv-series').length
+  }
+  const before = await series()
+
+  await page.goto('/tv/settings')
+  const reality = page.getByRole('checkbox', { name: 'Reality' })
+  await expect(reality).not.toBeChecked()
+  await reality.check()
+  await expect.poll(series).toBeGreaterThan(before)
+  await page.getByRole('switch', { name: 'All' }).click()
+
+  await page.goto(timeline)
+  await expect(categories.getByRole('button')).toHaveText(['All', /^Series/, /^Documentaries/])
+  await categories.getByRole('button', { name: 'All' }).click()
+  await page.reload()
+  await expect(categories.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('a shelf leaves the menu and comes back with its first new title', async ({ page, kronoir }) => {

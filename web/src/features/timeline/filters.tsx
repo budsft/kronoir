@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover
 import { SwitchRow } from '~/components/ui/switch'
 import { categoryLabel } from '~/lib/media'
 import { changeSettings, settings } from '~/lib/session'
-import type { CategoryFilter } from './model'
+import { categoryTabs, type CategoryFilter } from './model'
 
 export function CategoryTabs(props: {
   media: Media
@@ -15,10 +15,7 @@ export function CategoryTabs(props: {
   complete: ReadonlySet<Category>
   onChange: (value: CategoryFilter) => void
 }) {
-  const options = createMemo((): CategoryFilter[] => {
-    const enabled = settings().shelves[props.media].categories
-    return enabled.length > 1 ? ['all', ...enabled] : []
-  })
+  const options = createMemo(() => categoryTabs(settings().shelves[props.media]))
   return (
     <div
       role="group"

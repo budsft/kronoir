@@ -12,6 +12,7 @@ services:
       IGDB_CLIENT_ID: ${IGDB_CLIENT_ID:-}
       IGDB_CLIENT_SECRET: ${IGDB_CLIENT_SECRET:-}
       OMDB_API_KEY: ${OMDB_API_KEY:-}
+      TVDB_API_KEY: ${TVDB_API_KEY:-}
     ports:
       - "${KRONOIR_ADDRESS:-127.0.0.1}:${KRONOIR_PORT:-8700}:8700"
     volumes:

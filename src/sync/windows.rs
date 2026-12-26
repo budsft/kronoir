@@ -1,24 +1,30 @@
 //! Fills timeline seasons and months from the providers.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use futures_util::{StreamExt, stream};
 use jiff::tz::TimeZone;
 
-use super::{Sync, Target};
+use super::{Sync, Target, tvdb::Wanted};
 use crate::{
     catalog::{Entry, Page, Part, Window, lifetime},
     clock::{DAY, HOUR, now_ms, today},
     details::Detail,
-    domain::media::{Category, Media, Period},
+    domain::media::{Category, Media, Period, premiere_date},
     error::Result,
     events::Event,
+    premieres,
     providers::{Lane, tmdb::Locale},
     titles::{self, Title},
 };
 
 /// How many titles are looked up at the same time.
 const PARALLEL: usize = 8;
+/// Once this many shows are listed for a month and category, no others are looked
+/// up. With 60, as for movies, four in ten well-known ones would be missing.
+const SHOWS: usize = 150;
+/// How many shows are checked before the timeline is told about them.
+const STEP: usize = 40;
 
 /// What a finished sync still wants to look up, none of it essential.
 #[derive(Default)]
@@ -171,75 +177,93 @@ impl Sync {
     }
 
     async fn list_movies(&self, lane: Lane, part: &Part, window: &Window) -> Result<Listed> {
-        let movies = self
-            .providers
-            .tmdb
-            .discover(lane, part.period, Category::Movie, locale(&part.locale()))
-            .await?;
+        let movies = self.providers.tmdb.movies(lane, part.period, locale(&part.locale())).await?;
         let kept: Vec<i64> = movies.iter().map(|movie| movie.external_id).collect();
         self.catalog.add_entries(window.id, &entries(movies, 0)).await?;
         self.announce(part.period);
         // Lists have no directors. A stored page has them for good.
         let missing = self.without_detail(Media::Movie, &kept, 0).await?;
-        self.fetch_details(lane, Media::Movie, &missing, |_, _| async { Ok(()) }).await?;
+        self.fetch_details(lane, Media::Movie, &missing).await?;
         Ok(Listed { kept, ..Listed::default() })
     }
 
-    /// TMDB lists shows by the dates of any episode, so every candidate is
-    /// looked up to find out whether a season starts in this month.
+    /// TMDB does not list seasons, so every show that may start one in this
+    /// month is looked up. The most popular come first, and what is found is
+    /// shown right away: nothing that comes later can take its place.
     async fn list_shows(&self, lane: Lane, part: &Part, window: &Window) -> Result<Listed> {
         let period = part.period;
         let category: Category = part.category.parse()?;
-        let shows = self.providers.tmdb.discover(lane, period, category, locale(&part.locale())).await?;
-        let position =
-            |id: i64| shows.iter().position(|show| show.external_id == id).unwrap_or(0) as i64;
-
-        // New shows are certain, so they appear at once.
-        let premieres: Vec<Entry> = shows
-            .iter()
-            .filter_map(|show| {
-                let released_on = show.released_on.clone().filter(|date| period.contains(date))?;
-                Some(Entry {
-                    position: position(show.external_id),
-                    title: show.clone(),
-                    released_on,
-                    season_number: Some(1),
-                })
-            })
-            .collect();
-        let mut kept: Vec<i64> = premieres.iter().map(|entry| entry.title.external_id).collect();
-        self.catalog.add_entries(window.id, &premieres).await?;
-        self.announce(period);
-
-        let ids: Vec<i64> = shows.iter().map(|show| show.external_id).collect();
+        let shows = self.providers.tmdb.shows(lane, period, category, locale(&part.locale())).await?;
         // Seasons of a past month no longer change once they were read after it.
         let (_, end) = period.bounds();
         let over =
             end.to_zoned_datetime(TimeZone::UTC).map_or(0, |end| end.timestamp().as_millisecond());
-        let stale = self.without_detail(Media::Tv, &ids, (now_ms() - DAY).min(over)).await?;
-        let known: Vec<i64> = ids.iter().copied().filter(|id| !stale.contains(id)).collect();
-        for (title, detail) in titles::details(&self.db, Media::Tv, &known).await? {
-            if let Some(entry) = season_entry(period, category, title, &detail, &position) {
-                kept.push(entry.title.external_id);
-                self.catalog.add_entries(window.id, &[entry]).await?;
+        let since = (now_ms() - DAY).min(over);
+
+        let mut listed = Listed::default();
+        let mut correct = true;
+        // Among the series there are others, which must not take their places.
+        let counts =
+            |entry: &&Entry| category != Category::TvSeries || entry.title.meta.is_established();
+        let mut found = 0;
+        for (step, shows) in shows.chunks(STEP).enumerate() {
+            let ids: Vec<i64> = shows.iter().map(|show| show.external_id).collect();
+            let stale = self.without_detail(Media::Tv, &ids, since).await?;
+            listed.incomplete |= self.fetch_details(lane, Media::Tv, &stale).await? > 0;
+            let mut stored: HashMap<i64, (Title, Detail)> = titles::details(&self.db, Media::Tv, &ids)
+                .await?
+                .into_iter()
+                .map(|found| (found.0.external_id, found))
+                .collect();
+            let mut entries: Vec<Entry> = shows
+                .iter()
+                .enumerate()
+                .filter_map(|(index, show)| {
+                    let position = (step * STEP + index) as i64;
+                    premiere(period, show, stored.remove(&show.external_id), position)
+                })
+                .collect();
+            found += entries.iter().filter(counts).count();
+            if correct && let Err(error) = self.read_tvdb(lane, category, &entries, since).await {
+                // What TMDB says has to do until TheTVDB answers again.
+                tracing::warn!(%error, "shows could not be looked up at TheTVDB");
+                (correct, listed.incomplete) = (false, true);
+            }
+            let exact = premieres::stored(&self.db, &ids).await?;
+            for entry in &mut entries {
+                let key = (entry.title.external_id, entry.season_number.unwrap_or(1));
+                let date = premiere_date(&entry.released_on, exact.get(&key).map(String::as_str));
+                // The next month does not list a show that TMDB has in this one.
+                if period.contains(&date) {
+                    entry.released_on = date;
+                }
+            }
+            if !entries.is_empty() {
+                listed.kept.extend(entries.iter().map(|entry| entry.title.external_id));
+                self.catalog.add_entries(window.id, &entries).await?;
+                self.announce(period);
+            }
+            if found >= SHOWS {
+                break;
             }
         }
-        let found = std::sync::Mutex::new(Vec::new());
-        let failed = self
-            .fetch_details(lane, Media::Tv, &stale, |title, detail| {
-                let entry = season_entry(period, category, title.clone(), detail, &position);
-                let found = &found;
-                async move {
-                    if let Some(entry) = entry {
-                        self.catalog.add_entries(window.id, std::slice::from_ref(&entry)).await?;
-                        found.lock().expect("no panics").push(entry.title.external_id);
-                    }
-                    Ok(())
-                }
-            })
-            .await?;
-        kept.extend(found.into_inner().expect("no panics"));
-        Ok(Listed { kept, pages: 0, incomplete: failed > 0 })
+        Ok(listed)
+    }
+
+    /// The genres of those that may be series, and the days on which seasons
+    /// start.
+    async fn read_tvdb(
+        &self,
+        lane: Lane,
+        category: Category,
+        entries: &[Entry],
+        since: i64,
+    ) -> Result<()> {
+        if category == Category::TvSeries {
+            let maybe = entries.iter().filter(|entry| entry.title.meta.is_established());
+            self.read_genres(lane, &wanted(maybe)).await?;
+        }
+        self.read_premieres(lane, &wanted(entries), since).await
     }
 
     async fn list_games(&self, lane: Lane, part: &Part, window: &Window) -> Result<Listed> {
@@ -275,21 +299,14 @@ impl Sync {
     }
 
     /// Fetches and stores details, a few at a time. Returns how many failed.
-    async fn fetch_details<F, W>(&self, lane: Lane, media: Media, ids: &[i64], then: F) -> Result<usize>
-    where
-        F: Fn(&Title, &Detail) -> W,
-        W: Future<Output = Result<()>>,
-    {
+    async fn fetch_details(&self, lane: Lane, media: Media, ids: &[i64]) -> Result<usize> {
         let mut results = stream::iter(ids.iter().copied())
             .map(|id| async move { self.providers.tmdb.detail(lane, media, id).await })
             .buffer_unordered(PARALLEL);
         let mut failed = 0;
         while let Some(result) = results.next().await {
             match result {
-                Ok((title, detail)) => {
-                    self.store_details(vec![(title.clone(), detail.clone())]).await?;
-                    then(&title, &detail).await?;
-                }
+                Ok(found) => self.store_details(vec![found]).await?,
                 Err(error @ crate::providers::ProviderError::NotConfigured(_)) => {
                     return Err(error.into());
                 }
@@ -318,23 +335,46 @@ fn entries(titles: Vec<Title>, first: usize) -> Vec<Entry> {
         .collect()
 }
 
-/// The first season that starts in the period, as a timeline entry.
-fn season_entry(
+/// The first season of a listed show that starts in the period, as a timeline
+/// entry. Without its details nobody can tell whether a show belongs there.
+fn premiere(
     period: Period,
-    category: Category,
-    title: Title,
-    detail: &Detail,
-    position: &impl Fn(i64) -> i64,
+    show: &Title,
+    stored: Option<(Title, Detail)>,
+    position: i64,
 ) -> Option<Entry> {
-    let season = detail.seasons.iter().filter(|season| period.contains(&season.released_on)).min_by(
-        |left, right| left.released_on.cmp(&right.released_on).then(left.number.cmp(&right.number)),
-    )?;
+    let (title, detail) = stored.filter(|(title, _)| is_known_elsewhere(title))?;
+    let first = detail
+        .seasons
+        .into_iter()
+        .filter(|season| period.contains(&season.released_on))
+        .min_by(|left, right| (&left.released_on, left.number).cmp(&(&right.released_on, right.number)))
+        .map(|season| (season.released_on, season.number));
+    let new = || show.released_on.clone().filter(|date| period.contains(date)).map(|date| (date, 1));
+    let (released_on, number) = first.or_else(new)?;
     Some(Entry {
-        position: position(title.external_id),
-        title: Title { category, ..title },
-        released_on: season.released_on.clone(),
-        season_number: Some(season.number),
+        title: Title { category: show.category, ..title },
+        released_on,
+        season_number: Some(number),
+        position,
     })
+}
+
+/// Whether anybody else knows the show. Which of them are series is decided when
+/// a page is put together, because the owner can change what counts as one.
+fn is_known_elsewhere(show: &Title) -> bool {
+    show.meta.imdb_id.is_some() || show.meta.tvdb_id.is_some()
+}
+
+/// The listed seasons whose show is known at TheTVDB.
+fn wanted<'a>(entries: impl IntoIterator<Item = &'a Entry>) -> Vec<Wanted> {
+    entries
+        .into_iter()
+        .filter_map(|entry| {
+            let season = (entry.title.external_id, entry.season_number?);
+            Some(Wanted { season, series_id: entry.title.meta.tvdb_id? })
+        })
+        .collect()
 }
 
 fn locale((countries, languages): &(Vec<String>, Vec<String>)) -> Locale<'_> {

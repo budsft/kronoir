@@ -30,7 +30,7 @@ import { dayGrid, dayId, DaySection } from './day-section'
 import { DayStrip } from './day-strip'
 import { CategoryTabs, FilterMenu } from './filters'
 import { lastCategory, rememberCategory, rememberPlace } from './memory'
-import { completeCategories, groupDays, nearestDay, type CategoryFilter } from './model'
+import { completeCategories, groupDays, nearestDay, shownCategory, type CategoryFilter } from './model'
 import { PeriodPicker } from './period-picker'
 import { TimeMap } from './time-map'
 
@@ -139,11 +139,7 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
   const navigate = useNavigate()
   const [category, setCategory] = createSignal<CategoryFilter>(() => lastCategory(props.page.media))
   // A category can be switched off in settings while it is selected.
-  const shown = createMemo((): CategoryFilter => {
-    const selected = category()
-    const enabled = settings().shelves[props.page.media].categories
-    return selected !== 'all' && enabled.includes(selected) ? selected : 'all'
-  })
+  const shown = createMemo(() => shownCategory(category(), settings().shelves[props.page.media]))
   const days = createMemo(() => groupDays(props.page, shown(), settings().timeline))
   const visible = createMemo(() => days().filter((day) => day.items.length > 0))
   const totals = createMemo(() => ({
@@ -210,11 +206,13 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
     () => {
       const { date, title } = props
       const onScreen = visible().some((day) => day.items.some((item) => item.id === title))
-      return { date, title, ready: visible().length > 0, onScreen }
+      const hidden = onScreen ? undefined : props.page.items.find((item) => item.id === title)
+      const ready = visible().length > 0 || hidden !== undefined
+      return { date, title, ready, elsewhere: hidden?.category }
     },
-    ({ date, title, ready, onScreen }) => {
+    ({ date, title, ready, elsewhere }) => {
       if (!date || !ready) return
-      if (title && !onScreen) setCategory('all')
+      if (elsewhere) setCategory(elsewhere)
       const arrival = requestAnimationFrame(() => {
         const card = title ? document.querySelector(`[data-title="${title}"]`) : null
         if (title && card) {

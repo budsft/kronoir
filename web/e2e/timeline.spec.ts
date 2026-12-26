@@ -55,7 +55,7 @@ test('going back from a title restores the exact place', async ({ page, kronoir 
 
 test('a title can be watched or skipped from its card, and a skip undone', async ({ page, kronoir }) => {
   const items = await open(page, (path) => kronoir.get(path), 'tv')
-  const [first, second] = items.filter((item) => item.status === 'planned')
+  const [first, second] = items.filter((item) => item.status === 'planned' && item.category === 'tv-series')
   await card(page, first!.id).hover()
   await page
     .getByRole('button', { name: `Skip ${first!.title}` })
@@ -108,7 +108,7 @@ test('the chosen category stays, unless a title from elsewhere is in another', a
     .click()
   await expect(card(page, elsewhere.id)).toBeInViewport()
   await expect(card(page, elsewhere.id).locator('.arrival')).toBeVisible()
-  await expect(categories.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(categories.getByRole('button', { name: 'Steam' })).toHaveAttribute('aria-pressed', 'true')
   await expect(card(page, elsewhere.id).locator('.arrival')).toHaveCount(0)
 })
 
@@ -228,7 +228,7 @@ test('a provider that is down is named, and asked again on request', async ({ pa
 test('a change that cannot be saved is taken back', async ({ page, kronoir }) => {
   expectConsole('500')
   const items = await open(page, (path) => kronoir.get(path), 'tv')
-  const title = items.find((item) => item.status === 'planned')!
+  const title = items.find((item) => item.status === 'planned' && item.category === 'tv-series')!
   await page.route('**/api/library/**', (route) =>
     route.fulfill({
       status: 500,

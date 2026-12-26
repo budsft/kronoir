@@ -21,6 +21,11 @@ const sources = [
     text: 'IMDb, Rotten Tomatoes and Metacritic scores, licensed under CC BY-NC 4.0.',
   },
   {
+    name: 'TheTVDB',
+    href: 'https://thetvdb.com/',
+    text: 'Genres of shows and the days on which seasons start. Metadata provided by TheTVDB. Please consider adding missing information or subscribing.',
+  },
+  {
     name: 'Steam',
     href: 'https://store.steampowered.com/',
     text: 'Review counts and achievement pictures. Kronoir is not affiliated with Valve.',

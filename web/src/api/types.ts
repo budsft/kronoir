@@ -50,7 +50,7 @@ export type Category = "series" | "anime-movie" | "tv-series" | "tv-documentary"
 /**
  * Which metadata providers have credentials.
  */
-export type ConfiguredProviders = { tmdb: boolean, igdb: boolean, omdb: boolean, };
+export type ConfiguredProviders = { tmdb: boolean, igdb: boolean, omdb: boolean, tvdb: boolean, };
 
 export type Counts = { planned: number, watching: number, stashed: number, finished: number, skipped: number, dropped: number, total: number, };
 
@@ -122,6 +122,11 @@ export type GameActivity = { summary: ActivitySummary, sessions: number,
  * Days with play time, oldest first.
  */
 days: Array<PlayDay>, };
+
+/**
+ * The genres of TheTVDB, by the names it gives them.
+ */
+export type Genre = "Drama" | "Comedy" | "Crime" | "Mystery" | "Thriller" | "Suspense" | "Romance" | "Fantasy" | "Science Fiction" | "Horror" | "Adventure" | "Animation" | "Anime" | "History" | "War" | "Western" | "Soap" | "Mini-Series" | "Action" | "Family" | "Children" | "Musical" | "Sport" | "Martial Arts" | "Food" | "Travel" | "Home and Garden" | "Indie" | "Documentary" | "Reality" | "News" | "Talk Show" | "Game Show" | "Awards Show" | "Podcast";
 
 /**
  * Where the light behind a block of glass takes its colour from.
@@ -339,6 +344,10 @@ export type ShelfSettings = { enabled: boolean,
  */
 categories: Array<Category>, 
 /**
+ * Offers all selected categories together, beside each of them.
+ */
+showAll: boolean, 
+/**
  * ISO 3166-1 origin countries. Empty means any. TV and movies only.
  */
 countries: Array<string>, 
@@ -410,7 +419,11 @@ export type TimelineSettings = { showSkipped: boolean, showDropped: boolean,
 /**
  * Hide untracked Steam games with fewer reviews than the minimum.
  */
-steamMinimumEnabled: boolean, steamMinimum: number, showKids: boolean, showAdult: boolean, showKorean: boolean, showChinese: boolean, };
+steamMinimumEnabled: boolean, steamMinimum: number, showKids: boolean, showAdult: boolean, showKorean: boolean, showChinese: boolean, 
+/**
+ * Genres of TheTVDB that make a show a series. Without one it is "other".
+ */
+seriesGenres: Array<Genre>, };
 
 export type TimelineYear = { year: number, periods: Array<PeriodState>, complete: boolean, };
 
@@ -427,7 +440,11 @@ export type TitlePage = { card: TitleCard, detail: Detail | null, detailAt: numb
 /**
  * Newer details are being fetched; an event follows when they arrive.
  */
-refreshing: boolean, entry: LibraryEntry | null, externalRatings: Array<ExternalRating>, steamExact: SteamExact | null, imdbId: string | null, };
+refreshing: boolean, entry: LibraryEntry | null, externalRatings: Array<ExternalRating>, steamExact: SteamExact | null, imdbId: string | null, 
+/**
+ * The show at TheTVDB, if that is where dates of its seasons come from.
+ */
+tvdbId: number | null, };
 
 export type Trailer = { title: string, youtubeId: string, kind: string | null, };
 

@@ -33,6 +33,7 @@ Anime works right away. The other shelves need free keys in `.env`:
 | TV, movies | `TMDB_ACCESS_TOKEN` | [TMDB](https://www.themoviedb.org/settings/api), the "API Read Access Token" |
 | Games | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | [IGDB](https://api-docs.igdb.com/#getting-started), through a Twitch application |
 | More scores | `OMDB_API_KEY` | [OMDb](https://www.omdbapi.com/apikey.aspx) |
+| Better TV data | `TVDB_API_KEY` | [TheTVDB](https://thetvdb.com/api-information), optional: tells series from other shows by genre, and corrects season dates |
 
 Run `docker compose up -d` again after changing them.
 
@@ -72,6 +73,6 @@ For work on the web app, keep the server running and use `bun run dev` in `web/`
 
 ## Sources and licence
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Game data comes from IGDB.com, anime data from MyAnimeList through Tenrai, scores from OMDb under CC BY-NC 4.0, and review counts from Steam. Kronoir is not affiliated with any of them.
+This product uses the TMDB API but is not endorsed or certified by TMDB. Game data comes from IGDB.com, anime data from MyAnimeList through Tenrai, scores from OMDb under CC BY-NC 4.0, and review counts from Steam. Genres and season dates of shows come from metadata provided by [TheTVDB](https://thetvdb.com). Please consider adding missing information or [subscribing](https://thetvdb.com/subscribe). Kronoir is not affiliated with any of them.
 
 Kronoir itself is under the [MIT licence](LICENSE).

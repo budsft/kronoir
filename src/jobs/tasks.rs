@@ -268,6 +268,10 @@ impl Jobs {
                 AND NOT EXISTS (SELECT 1 FROM library l WHERE l.media = titles.media AND l.external_id = titles.external_id)
                 AND NOT EXISTS (SELECT 1 FROM window_titles w JOIN windows ON windows.id = w.window_id
                                  WHERE windows.media = titles.media AND w.external_id = titles.external_id)",
+            "DELETE FROM season_premieres WHERE fetched_at < ?1
+                AND show_id NOT IN (SELECT external_id FROM titles WHERE media = 'tv')",
+            "DELETE FROM show_genres WHERE fetched_at < ?1
+                AND show_id NOT IN (SELECT external_id FROM titles WHERE media = 'tv')",
             "DELETE FROM steam_reviews WHERE fetched_at < ?1
                 AND steam_app_id NOT IN (SELECT steam_app_id FROM titles WHERE steam_app_id IS NOT NULL)",
             "DELETE FROM external_ratings WHERE fetched_at < ?1 AND imdb_id NOT IN

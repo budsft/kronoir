@@ -5,7 +5,7 @@ use std::sync::Arc;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
-use super::{Sync, Target};
+use super::{Sync, Target, tvdb::Wanted};
 use crate::{
     cache,
     clock::{DAY, HOUR, now_ms, today},
@@ -13,6 +13,7 @@ use crate::{
     domain::media::Media,
     error::{Error, Result},
     events::Event,
+    premieres,
     providers::{Lane, ProviderError, steam, tenrai},
     steam_reviews,
     titles::{self, Title},
@@ -29,11 +30,13 @@ struct Due {
     ratings: Option<String>,
     /// The Steam app to count reviews of.
     reviews: Option<i64>,
+    /// The newest season, to ask TheTVDB for its premiere.
+    premiere: Option<Wanted>,
 }
 
 impl Due {
     fn is_nothing(&self) -> bool {
-        !self.detail && self.ratings.is_none() && self.reviews.is_none()
+        !self.detail && self.ratings.is_none() && self.reviews.is_none() && self.premiere.is_none()
     }
 }
 
@@ -128,6 +131,9 @@ impl Sync {
         if let Some(app_id) = due.reviews {
             self.refresh_exact_reviews(Lane::Page, app_id).await?;
         }
+        if let Some(season) = due.premiere {
+            self.read_premieres(Lane::Page, &[season], now).await?;
+        }
         Ok(())
     }
 
@@ -144,8 +150,7 @@ impl Sync {
                 .fetch_one(&self.db.read)
                 .await?;
         let lifetime = detail_lifetime(&title, &today(&TimeZone::UTC).to_string());
-        let mut due =
-            Due { detail: detail_at.is_none_or(|at| at < now - lifetime), ratings: None, reviews: None };
+        let mut due = Due { detail: detail_at.is_none_or(|at| at < now - lifetime), ..Due::default() };
         if matches!(media, Media::Tv | Media::Movie)
             && self.providers.omdb.missing().is_none()
             && let Some(imdb_id) = title.meta.imdb_id
@@ -158,6 +163,16 @@ impl Sync {
             && steam_reviews::exact_at(&self.db, app_id).await?.is_none_or(|at| at < now - SCORES)
         {
             due.reviews = Some(app_id);
+        }
+        if media == Media::Tv
+            && self.providers.tvdb.missing().is_none()
+            && let Some(series_id) = title.meta.tvdb_id
+            && let Some((_, detail)) = titles::details(&self.db, media, &[id]).await?.pop()
+            && let Some(newest) = detail.seasons.last()
+        {
+            let season = (id, newest.number);
+            let asked = premieres::asked_since(&self.db, &[id], now - lifetime).await?;
+            due.premiere = (!asked.contains(&season)).then_some(Wanted { season, series_id });
         }
         Ok(due)
     }
