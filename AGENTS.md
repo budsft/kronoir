@@ -1,6 +1,20 @@
 # Working on Kronoir
 
-For people and coding agents alike. Read [docs/architecture.md](docs/architecture.md) first; it has the one rule that explains most of the code.
+For people and coding agents alike.
+
+## How it fits together
+
+One Rust program serves the web app, its API, the API for Krotrek and the jobs, with one SQLite database. The web app is built with Vite and becomes part of the binary.
+
+**A page never waits for a provider if something is stored.** It shows what is there, a refresh runs in the background if that is out of date, and an event tells the browser when there is news. Most of the server follows from this. Jobs call the same functions as pages, in the slower of two lanes.
+
+- `src/domain/` has the rules, `src/providers/` a client for each source, `src/sync/` reads from them and stores the result, `src/catalog/` keeps seasons and months. A *window* is one query at a provider: a season, a month, or a month of one TV category.
+- `titles` is what providers say, `library` what the owner did with it. A refresh replaces the first and never touches the second.
+- Reads use a pool of connections, writes wait in line for a single one. Never wait for a provider while holding a write transaction.
+- A change of status names the status it starts from. If it is another one by now, the server refuses and the page shows the current state.
+- Settings are one JSON document, changed by merge patches and validated as a whole. If one stored value is no longer valid, all of them fall back to the defaults, so never rename or remove a value.
+- In `web/src/`, `routes/` has the addresses, `features/` a folder for each part of the app, `components/` what they share. Server data lives in the query cache only, and `api/live.ts` turns events into refetches.
+- `openPeek` opens a title over the page. Hand it the element with the cover, because the dialog unfolds from there.
 
 ## Commands
 
@@ -22,6 +36,7 @@ bun run e2e                                  # browser, about 40 seconds
 
 - Fix the cause, not the place where it shows. Leave no code, option or comment behind that nothing uses.
 - Comments say why, in full sentences. What the code does should be clear from the code.
+- The README has what people need to run Kronoir, this file what one needs to change it. There is no other documentation in the repository; limits, lifetimes and reasons stand beside the code.
 - Text for people is short, plain and specific: what happened, and what they can do.
 - An error of a provider is normal. Store what arrived, say what is missing, try again later.
 - Read from providers through `Lane::Page` when somebody is waiting, and `Lane::Job` otherwise.

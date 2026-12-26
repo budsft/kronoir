@@ -8,7 +8,7 @@ Kronoir shows what comes out, day by day. Watch or play what interests you, skip
 - **Progress** as compact cards, posters, blocks of glass or boxes on a shelf, for what you are watching, have stashed, look forward to and completed.
 - **Title pages** in the colours of the cover, with scores from MyAnimeList, TMDB, IMDb, Rotten Tomatoes, Metacritic, IGDB and Steam next to your own review.
 - **Themes** in dark, true black, light, Plum and Breeze, and covers as large as you like them.
-- **Play time and achievements** for Steam games, sent by [Krotrek](docs/operations.md#krotrek).
+- **Play time and achievements** for Steam games, sent by [Krotrek](https://github.com/budsft/krotrek). It needs a token from *Settings, Connections*.
 - **Jobs** that keep dates, scores and timelines current. You can reschedule, run or switch off each of them.
 
 It is one program with one SQLite file, for one person.
@@ -36,11 +36,27 @@ Anime works right away. The other shelves need free keys in `.env`:
 
 Run `docker compose up -d` again after changing them.
 
-Kronoir only listens on your own machine until you change that. See [Operations](docs/operations.md) for other devices, HTTPS, backups and updates.
+Kronoir only listens on your own machine until you change that. `.env.example` has the settings for other devices, HTTPS and where the data is kept.
+
+## Keep it running
+
+- **Update:** `docker compose pull && docker compose up -d`. An older version cannot read the database afterwards, so have a backup.
+- **Backups** are made every night and the last seven are kept, in `backups/` beside the database. Copy them to another disk as well.
+- **Go back to one:** `docker compose stop kronoir`, then `docker compose run --rm kronoir restore kronoir-2026-12-24.db`, then `docker compose start kronoir`.
+- **Forgot your password:** `docker compose run --rm kronoir reset-password`
+- **Behind a proxy of your own,** pass on `Host`, `X-Forwarded-Proto` and `X-Forwarded-For`, and do not buffer `/api/events`, or open pages stop updating by themselves. In nginx that is `proxy_buffering off`.
+- **Something is out of date?** *Settings, Jobs* shows what each job last did and why it failed.
 
 ## Coming from an older Kronoir or Krollect
 
-Version 1 is a new program with a new database, and it does everything Krollect did. It takes over titles, reviews, opened timelines and settings from the one, and play sessions, achievements and pictures from the other. [How to import](docs/operations.md#import) takes five minutes, and the old databases are only read.
+Version 1 is a new program with a new database, and it does everything Krollect did. Stop the old programs, copy their databases into a folder `old`, and import them:
+
+```bash
+docker compose run --rm -v "$PWD/old:/old:ro" kronoir import \
+  --kronoir /old/kronoir.db --krollect /old/krollect.db
+```
+
+The old databases are only read, and nothing that is in the new one already changes. Add `--help` to see how Krotrek can keep its token.
 
 ## Development
 
@@ -52,11 +68,7 @@ cargo run --example demo -- data/demo                          # invented titles
 KRONOIR_DATA_DIR=data/demo cargo run                           # http://localhost:8700, demo / demo demo demo
 ```
 
-For work on the web app, keep the server running and use `bun run dev` in `web/`.
-
-- [Architecture](docs/architecture.md): how the parts fit together
-- [Providers](docs/providers.md): where the data comes from, and how often
-- [AGENTS.md](AGENTS.md): conventions and checks, for people and for coding agents
+For work on the web app, keep the server running and use `bun run dev` in `web/`. [AGENTS.md](AGENTS.md) says how the parts fit together and what to check, for people and for coding agents.
 
 ## Sources and licence
 
