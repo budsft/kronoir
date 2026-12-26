@@ -131,7 +131,7 @@ async fn a_season_is_read_page_by_page_and_unchanged_pages_are_reused() {
 
 fn show(id: i64, first: &str, seasons: Value) -> Value {
     json!({ "id": id, "name": format!("Show {id}"), "first_air_date": first, "type": "Scripted",
-            "status": "Returning Series", "original_language": "en", "genres": [], "networks": [{ "name": "Channel" }],
+            "status": "Returning Series", "original_language": "en", "genres": [{ "id": 18, "name": "Drama" }], "networks": [{ "name": "Channel" }],
             "last_air_date": "2026-12-20", "external_ids": { "imdb_id": format!("tt000000{id}"), "tvdb_id": id * 10 }, "seasons": seasons })
 }
 
@@ -162,6 +162,9 @@ async fn serve_shows(server: &MockServer) {
             listed(5, "2026-10-20", 1.0),
             listed(6, "2026-10-28", 0.5),
             listed(7, "2026-10-29", 60.0),
+            listed(8, "2026-10-29", 60.0),
+            listed(9, "2026-10-29", 60.0),
+            listed(10, "2026-10-29", 60.0),
         ])))
         .mount(server)
         .await;
@@ -189,13 +192,21 @@ async fn serve_shows(server: &MockServer) {
             .mount(server)
             .await;
     }
-    // Neither IMDb nor TheTVDB have show 7.
-    let mut unknown = show(7, "2026-10-29", json!([{ "season_number": 1, "air_date": "2026-10-29" }]));
-    unknown["external_ids"] = json!({ "imdb_id": null, "tvdb_id": null });
-    Mock::given(path("/tmdb/tv/7"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(unknown))
-        .mount(server)
-        .await;
+    // Each of these lacks one thing that every TV series has.
+    for (id, field, value) in [
+        (7, "external_ids", json!({ "imdb_id": "tt0000007", "tvdb_id": null })),
+        (8, "networks", json!([])),
+        (9, "genres", json!([])),
+        (10, "genres", json!([{ "id": 18, "name": "Drama" }, { "id": 10764, "name": "Reality" }])),
+    ] {
+        let seasons = json!([{ "season_number": 1, "air_date": "2026-10-29" }]);
+        let mut other = show(id, "2026-10-29", seasons);
+        other[field] = value;
+        Mock::given(path(format!("/tmdb/tv/{id}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(other))
+            .mount(server)
+            .await;
+    }
 }
 
 #[tokio::test]
@@ -215,11 +226,9 @@ async fn a_month_of_shows_lists_the_seasons_that_start_in_it() {
             (number("id"), item["releasedOn"].as_str().unwrap(), number("seasonNumber"))
         })
         .collect();
-    // On one day the more popular show comes first, new or not. Show 6 is new,
-    // so it is listed although its details could not be read. Show 7 is unknown
-    // elsewhere, so it is not, however popular.
-    let expected =
-        [(1, "2026-10-05", 1), (2, "2026-10-20", 4), (5, "2026-10-20", 1), (6, "2026-10-28", 1)];
+    // On one day the more popular show comes first, new or not. Show 6 could not
+    // be read, and those after it are no TV series, however popular.
+    let expected = [(1, "2026-10-05", 1), (2, "2026-10-20", 4), (5, "2026-10-20", 1)];
     assert_eq!(listed, expected);
     assert_eq!(items[0]["credits"], json!(["Channel"]));
 }
@@ -286,7 +295,7 @@ async fn a_month_does_without_corrections_when_they_fail() {
     client.get(timeline).await;
     let page =
         eventually(&mut client, timeline, |page| page["syncedAt"].is_i64() && settled(page)).await.json;
-    let expected = [(1, "2026-10-05"), (2, "2026-10-20"), (5, "2026-10-20"), (6, "2026-10-28")];
+    let expected = [(1, "2026-10-05"), (2, "2026-10-20"), (5, "2026-10-20")];
     assert_eq!(premieres(&page), expected);
     assert_eq!(page["error"], Value::Null);
 }

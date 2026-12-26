@@ -559,12 +559,8 @@ impl Item {
         title.original_title = text(self.original_title.clone());
         title.image_url = image(&self.poster_path, "w500");
         title.source_url = Some(format!("https://www.themoviedb.org/{kind}/{}", self.id));
-        title.format = match self.show_type.as_deref() {
-            _ if media == Media::Movie => Some("Movie".into()),
-            // TMDB's word for a show that is neither reality, news nor talk.
-            Some("Scripted") => Some("Series".into()),
-            _ => text(self.show_type.clone()),
-        };
+        title.format =
+            if media == Media::Movie { Some("Movie".into()) } else { text(self.show_type.clone()) };
         title.released_on = self.release_date.as_deref().and_then(iso_date);
         title.ended_on = self.last_air_date.as_deref().and_then(iso_date);
         title.airing_status = text(self.status.clone());
@@ -723,7 +719,7 @@ mod tests {
         }));
         let title = show.title(Media::Tv).unwrap();
         assert_eq!((title.category, title.episodes), (Category::TvSeries, Some(62)));
-        assert_eq!(title.format.as_deref(), Some("Series"));
+        assert_eq!(title.format.as_deref(), Some("Scripted"));
         assert_eq!(title.ended_on.as_deref(), Some("2013-09-29"));
         assert_eq!(
             (title.meta.imdb_id.as_deref(), title.meta.tvdb_id),

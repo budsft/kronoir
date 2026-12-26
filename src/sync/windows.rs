@@ -316,20 +316,16 @@ fn entries(titles: Vec<Title>, first: usize) -> Vec<Entry> {
 }
 
 /// The first season of a listed show that starts in the period, as a timeline
-/// entry. A new show is certain also without its details, but once they are
-/// there, another database has to know it as well.
+/// entry. Without its details nobody can tell whether a show belongs there.
 fn premiere(
     period: Period,
     show: &Title,
     stored: Option<(Title, Detail)>,
     position: i64,
 ) -> Option<Entry> {
-    let (title, seasons) = match stored {
-        Some((title, _)) if !is_known_elsewhere(&title) => return None,
-        Some((title, detail)) => (title, detail.seasons),
-        None => (show.clone(), Vec::new()),
-    };
-    let first = seasons
+    let (title, detail) = stored.filter(|(title, _)| belongs(show.category, title))?;
+    let first = detail
+        .seasons
         .into_iter()
         .filter(|season| period.contains(&season.released_on))
         .min_by(|left, right| (&left.released_on, left.number).cmp(&(&right.released_on, right.number)))
@@ -344,11 +340,23 @@ fn premiere(
     })
 }
 
-/// Whether IMDb or TheTVDB have the show too. Many that only TMDB has are single
-/// broadcasts, clips and private projects. Votes would not tell them apart from
-/// a series that has yet to start, because neither has any.
-fn is_known_elsewhere(show: &Title) -> bool {
-    show.meta.imdb_id.is_some() || show.meta.tvdb_id.is_some()
+/// Whether a show is what its category promises. An empty month is better than
+/// one filled with something else.
+///
+/// TMDB calls nearly everything "Scripted", from drama to award shows, clips and
+/// private projects. A TV series is on a channel, tells a story, and both IMDb
+/// and TheTVDB have it. For the other categories one of the two is enough. Votes
+/// are of no use here, because a series that has yet to start has none.
+fn belongs(category: Category, show: &Title) -> bool {
+    let meta = &show.meta;
+    let (imdb, tvdb) = (meta.imdb_id.is_some(), meta.tvdb_id.is_some());
+    if category != Category::TvSeries {
+        return imdb || tvdb;
+    }
+    let on_a_channel = meta.credits.as_ref().is_some_and(|channels| !channels.is_empty());
+    let tells_a_story = !meta.genres.is_empty()
+        && !meta.genres.iter().any(|genre| matches!(genre.as_str(), "News" | "Reality" | "Talk"));
+    imdb && tvdb && on_a_channel && tells_a_story
 }
 
 /// The listed seasons whose show is known at TheTVDB.
