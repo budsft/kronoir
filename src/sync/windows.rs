@@ -316,15 +316,19 @@ fn entries(titles: Vec<Title>, first: usize) -> Vec<Entry> {
 }
 
 /// The first season of a listed show that starts in the period, as a timeline
-/// entry. A new show is certain also without its details.
+/// entry. A new show is certain also without its details, but once they are
+/// there, another database has to know it as well.
 fn premiere(
     period: Period,
     show: &Title,
     stored: Option<(Title, Detail)>,
     position: i64,
 ) -> Option<Entry> {
-    let (title, seasons) =
-        stored.map_or_else(|| (show.clone(), Vec::new()), |(title, detail)| (title, detail.seasons));
+    let (title, seasons) = match stored {
+        Some((title, _)) if !is_known_elsewhere(&title) => return None,
+        Some((title, detail)) => (title, detail.seasons),
+        None => (show.clone(), Vec::new()),
+    };
     let first = seasons
         .into_iter()
         .filter(|season| period.contains(&season.released_on))
@@ -338,6 +342,13 @@ fn premiere(
         season_number: Some(number),
         position,
     })
+}
+
+/// Whether IMDb or TheTVDB have the show too. Many that only TMDB has are single
+/// broadcasts, clips and private projects. Votes would not tell them apart from
+/// a series that has yet to start, because neither has any.
+fn is_known_elsewhere(show: &Title) -> bool {
+    show.meta.imdb_id.is_some() || show.meta.tvdb_id.is_some()
 }
 
 /// The listed seasons whose show is known at TheTVDB.

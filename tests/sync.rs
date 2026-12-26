@@ -161,6 +161,7 @@ async fn serve_shows(server: &MockServer) {
             listed(1, "2026-10-05", 8.0),
             listed(5, "2026-10-20", 1.0),
             listed(6, "2026-10-28", 0.5),
+            listed(7, "2026-10-29", 60.0),
         ])))
         .mount(server)
         .await;
@@ -188,6 +189,13 @@ async fn serve_shows(server: &MockServer) {
             .mount(server)
             .await;
     }
+    // Neither IMDb nor TheTVDB have show 7.
+    let mut unknown = show(7, "2026-10-29", json!([{ "season_number": 1, "air_date": "2026-10-29" }]));
+    unknown["external_ids"] = json!({ "imdb_id": null, "tvdb_id": null });
+    Mock::given(path("/tmdb/tv/7"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(unknown))
+        .mount(server)
+        .await;
 }
 
 #[tokio::test]
@@ -208,7 +216,8 @@ async fn a_month_of_shows_lists_the_seasons_that_start_in_it() {
         })
         .collect();
     // On one day the more popular show comes first, new or not. Show 6 is new,
-    // so it is listed although its details could not be read.
+    // so it is listed although its details could not be read. Show 7 is unknown
+    // elsewhere, so it is not, however popular.
     let expected =
         [(1, "2026-10-05", 1), (2, "2026-10-20", 4), (5, "2026-10-20", 1), (6, "2026-10-28", 1)];
     assert_eq!(listed, expected);
