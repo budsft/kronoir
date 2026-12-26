@@ -1,3 +1,4 @@
+import type { Settings } from '../src/api/types'
 import { expect, expectConsole, test } from './test'
 
 test('a review is written, changed and deleted', async ({ page, kronoir }) => {
@@ -94,6 +95,60 @@ test('a title opens in a dialog, or in a panel at the side', async ({ page, kron
   expect(panel.height).toBeGreaterThan(height - 60)
 })
 
+test('the dialog has the look that was chosen, and works in each of them', async ({ page, kronoir }) => {
+  const [title] = await kronoir.titles('tv')
+  const dialog = page.getByRole('dialog', { name: title!.title })
+  const cover = page.locator('article').first().locator('img, .bg-tint').first()
+  for (const [name, look] of [
+    ['Low and wide', 'wide'],
+    ['Side column', 'column'],
+    ['Letterhead', 'letterhead'],
+    ['Overhang', 'overhang'],
+  ] as const) {
+    await page.goto('/settings/views')
+    await page.getByRole('radio', { name }).check()
+    await expect
+      .poll(async () => (await kronoir.get<Settings>('/settings')).layout.dialog, { message: name })
+      .toBe(look)
+    await page.goto('/tv/progress')
+    await page.getByRole('button', { name: title!.title }).first().click()
+    await expect(dialog).toHaveAttribute('data-look', look)
+    await dialog.getByRole('button', { name: 'Stash' }).click()
+    await expect(dialog.locator('.packing-box')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Resume' }).click()
+    await expect(dialog.getByText(/^Watching/).filter({ visible: true })).toHaveCount(1)
+    // Nothing that can be pressed is cut off.
+    const area = (await dialog.boundingBox())!
+    for (const action of ['Close', 'Finish', 'Stash', 'Drop']) {
+      const button = (await dialog.getByRole('button', { name: action }).boundingBox())!
+      expect(button.y + button.height, `${action} in ${name}`).toBeLessThan(area.y + area.height)
+    }
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(cover).toBeVisible()
+  }
+  // A panel has no look.
+  await page.goto('/settings/views')
+  await page.getByRole('group', { name: 'Opening a title' }).getByText('Side panel').click()
+  await expect(page.getByRole('radio', { name: 'Letterhead' })).toBeDisabled()
+})
+
+test('a dialog that turns into a panel in a smaller window can still be closed', async ({
+  page,
+  kronoir,
+}) => {
+  const [title] = await kronoir.titles('movie')
+  await page.goto('/movie/progress')
+  await page.getByRole('button', { name: title!.title }).first().click()
+  const opened = page.getByRole('dialog', { name: title!.title })
+  await expect(opened).toHaveAttribute('data-look', 'letterhead')
+  await page.setViewportSize({ width: 700, height: 800 })
+  await expect(opened).not.toHaveAttribute('data-look')
+  await page.keyboard.press('Escape')
+  await expect(opened).toHaveCount(0)
+  await expect(page.locator('article').first().locator('img, .bg-tint').first()).toBeVisible()
+})
+
 test('a skip is undone from its message, above the dialog that made it', async ({ page, kronoir }) => {
   kronoir.providers.answer('/tmdb/discover/movie', {
     body: {
@@ -123,6 +178,8 @@ test('the dialog keeps the page still and returns the focus', async ({ page, kro
   const panel = page.getByRole('dialog', { name: title!.title })
   await expect(panel).toBeVisible()
   expect(await place()).toBe(before)
+  // Pressing Enter twice must not lead away from the page.
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused()
   for (let step = 0; step < 24; step++) await page.keyboard.press('Tab')
   expect(await panel.evaluate((element) => element.contains(document.activeElement))).toBe(true)
   await page.keyboard.press('Escape')

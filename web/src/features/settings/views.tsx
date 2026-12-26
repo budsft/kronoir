@@ -1,10 +1,10 @@
 import { For, Loading } from 'solid-js'
-import type { CoverSize, Tab } from '~/api/types'
+import type { CoverSize, DialogLook, Tab } from '~/api/types'
 import { layoutOptions } from '~/features/progress/looks'
 import { changeSettings, settings } from '~/lib/session'
 import { BoxFields, GlassFields } from './looks'
 import { Choice, Group, Row, Rows, type ChoiceOption } from './parts'
-import { BoxPreview, GlassPreview, SizePreview } from './previews'
+import { BoxPreview, DialogPreview, GlassPreview, SizePreview } from './previews'
 
 export const tabNames: Record<Tab, string> = {
   current: 'In progress',
@@ -27,11 +27,25 @@ export const sizePlaces = [
   { place: 'progress', label: 'Progress', description: 'In every view, from Compact to TheBox.' },
 ] as const
 
+const dialogLooks: readonly { value: DialogLook; label: string; description: string }[] = [
+  {
+    value: 'wide',
+    label: 'Low and wide',
+    description: 'Saves the most height. The facts have their own column.',
+  },
+  { value: 'column', label: 'Side column', description: 'The buttons are below the cover.' },
+  { value: 'letterhead', label: 'Letterhead', description: 'The name leads, with a small cover beside it.' },
+  { value: 'overhang', label: 'Overhang', description: 'The cover reaches over the edge.' },
+]
+
 export function Views() {
   const layout = () => settings().layout
   return (
     <>
-      <Group title="Opening a title" description="What happens when you press a cover.">
+      <Group
+        title="Opening a title"
+        description="What happens when you press a cover. Where there is little room, it is always a panel."
+      >
         <Choice
           label="Opening a title"
           value={layout().details}
@@ -41,6 +55,7 @@ export function Views() {
           ]}
           onChange={(details) => void changeSettings({ layout: { details } })}
         />
+        <DialogLooks />
       </Group>
       <Group title="Cover size" description="For all shelves. A shelf can choose its own in its settings.">
         <Rows>
@@ -96,5 +111,41 @@ export function Views() {
         <BoxFields value={layout().boxes} onChange={(boxes) => void changeSettings({ layout: { boxes } })} />
       </Group>
     </>
+  )
+}
+
+function DialogLooks() {
+  const layout = () => settings().layout
+  return (
+    <fieldset
+      class="mt-6 grid grid-cols-2 gap-x-5 gap-y-6 transition-opacity xl:grid-cols-4 disabled:opacity-45"
+      disabled={layout().details !== 'dialog'}
+    >
+      <legend class="sr-only">Look of the dialog</legend>
+      <For each={dialogLooks}>
+        {(look) => (
+          <label class="relative cursor-pointer has-disabled:cursor-not-allowed">
+            <input
+              type="radio"
+              name="dialog-look"
+              class="peer unseen-input"
+              value={look.value}
+              checked={layout().dialog === look.value}
+              onChange={() => void changeSettings({ layout: { dialog: look.value } })}
+            />
+            <span
+              class="@container relative block aspect-[76/42] overflow-hidden rounded-lg border bg-wash outline-offset-3 outline-highlight peer-checked:outline-2 peer-focus-visible:outline-4"
+              aria-hidden="true"
+            >
+              <Loading>
+                <DialogPreview look={look.value} />
+              </Loading>
+            </span>
+            <span class="mt-3 block text-sm font-medium">{look.label}</span>
+            <span class="block text-[0.8125rem] text-muted">{look.description}</span>
+          </label>
+        )}
+      </For>
+    </fieldset>
   )
 }

@@ -80,12 +80,20 @@ export function factsOf(page: TitlePage): Fact[] {
   return facts
 }
 
-export function Facts(props: { facts: readonly Fact[]; class?: string }) {
+/** Names and values in two columns, or `dense` for a narrow place. */
+export function Facts(props: { facts: readonly Fact[]; dense?: boolean; class?: string }) {
   return (
     <dl class={['divide-y text-sm', props.class]}>
       <For each={props.facts}>
         {(fact) => (
-          <div class="grid grid-cols-[8rem_1fr] gap-4 py-2.5">
+          <div
+            class={[
+              'grid',
+              props.dense
+                ? 'grid-cols-[5.75rem_minmax(0,1fr)] gap-3 py-2 text-[0.8125rem]'
+                : 'grid-cols-[8rem_1fr] gap-4 py-2.5',
+            ]}
+          >
             <dt class="text-muted">{fact.label}</dt>
             <dd class="[overflow-wrap:anywhere]">{fact.value}</dd>
           </div>
