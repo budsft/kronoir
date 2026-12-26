@@ -33,6 +33,7 @@ pub struct ConfiguredProviders {
     tmdb: bool,
     igdb: bool,
     omdb: bool,
+    tvdb: bool,
 }
 
 /// What the web app needs before it can draw its first screen.
@@ -69,6 +70,7 @@ pub async fn bootstrap(app: &AppState, owner: Option<&Owner>) -> Result<Bootstra
             tmdb: config.tmdb_access_token.is_some(),
             igdb: config.igdb_client_id.is_some() && config.igdb_client_secret.is_some(),
             omdb: config.omdb_api_key.is_some(),
+            tvdb: config.tvdb_api_key.is_some(),
         }),
         events: Some(events),
     })

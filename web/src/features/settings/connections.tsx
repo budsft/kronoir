@@ -182,6 +182,7 @@ function Sources() {
       key: 'OMDB_API_KEY',
       ready: configured()?.omdb,
     },
+    { name: 'TheTVDB', use: 'Corrected season dates', key: 'TVDB_API_KEY', ready: configured()?.tvdb },
     { name: 'Steam', use: 'Review counts and achievement pictures', key: null, ready: true },
   ]
   return (

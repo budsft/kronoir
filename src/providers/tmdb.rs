@@ -358,6 +358,7 @@ struct Credits {
 #[derive(Default, Deserialize)]
 struct ExternalIds {
     imdb_id: Option<String>,
+    tvdb_id: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -577,6 +578,7 @@ impl Item {
             .flatten()
             .find(|id| is_imdb_id(id))
             .cloned();
+        title.meta.tvdb_id = positive(self.external_ids.tvdb_id);
         title.meta.next_on =
             self.next_episode_to_air.as_ref().and_then(|episode| iso_date(episode.air_date.as_deref()?));
         let credits = if media == Media::Movie { self.directors() } else { names(&self.networks) };
@@ -702,7 +704,7 @@ mod tests {
             "genres": [{ "id": 18, "name": "Drama" }], "episode_run_time": [], "number_of_episodes": 62,
             "number_of_seasons": 5, "last_episode_to_air": { "air_date": "2013-09-29", "runtime": 56 },
             "next_episode_to_air": null, "origin_country": ["US"], "networks": [{ "name": "AMC" }],
-            "created_by": [{ "name": "Vince Gilligan" }], "external_ids": { "imdb_id": "tt0903747" },
+            "created_by": [{ "name": "Vince Gilligan" }], "external_ids": { "imdb_id": "tt0903747", "tvdb_id": 81189 },
             "content_ratings": { "results": [{ "iso_3166_1": "DE", "rating": "16" }, { "iso_3166_1": "US", "rating": "TV-MA" }] },
             "seasons": [
                 { "season_number": 0, "air_date": "2009-02-17" }, { "season_number": 2, "air_date": "2009-03-08" },
@@ -718,7 +720,10 @@ mod tests {
         let title = show.title(Media::Tv).unwrap();
         assert_eq!((title.category, title.episodes), (Category::TvSeries, Some(62)));
         assert_eq!(title.ended_on.as_deref(), Some("2013-09-29"));
-        assert_eq!(title.meta.imdb_id.as_deref(), Some("tt0903747"));
+        assert_eq!(
+            (title.meta.imdb_id.as_deref(), title.meta.tvdb_id),
+            (Some("tt0903747"), Some(81189))
+        );
         assert_eq!(title.meta.credits, Some(vec!["AMC".to_owned()]));
         assert_eq!(title.image_url.as_deref(), Some("https://image.tmdb.org/t/p/w500/p.jpg"));
         let detail = show.detail(Media::Tv);

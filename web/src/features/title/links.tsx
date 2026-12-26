@@ -5,10 +5,11 @@ import { providerOf, ratingSources } from '~/components/rating-badge'
 type Link = { name: string; href: string }
 
 /** Where else to read about a title, starting with the source of its facts. */
-function linksOf({ card, imdbId }: TitlePage): Link[] {
+function linksOf({ card, imdbId, tvdbId }: TitlePage): Link[] {
   const links: Link[] = []
   if (card.sourceUrl) links.push({ name: ratingSources[providerOf[card.media]].name, href: card.sourceUrl })
   if (imdbId) links.push({ name: 'IMDb', href: `https://www.imdb.com/title/${imdbId}/` })
+  if (tvdbId) links.push({ name: 'TheTVDB', href: `https://thetvdb.com/dereferrer/series/${tvdbId}` })
   if (card.steam)
     links.push({ name: 'Steam', href: `https://store.steampowered.com/app/${card.steam.appId}/` })
   return links

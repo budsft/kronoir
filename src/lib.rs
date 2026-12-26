@@ -17,6 +17,7 @@ pub mod jobs;
 pub mod journey;
 pub mod library;
 pub mod overview;
+mod premieres;
 pub mod progress;
 pub mod providers;
 pub mod search;

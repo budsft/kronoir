@@ -50,7 +50,7 @@ export type Category = "series" | "anime-movie" | "tv-series" | "tv-documentary"
 /**
  * Which metadata providers have credentials.
  */
-export type ConfiguredProviders = { tmdb: boolean, igdb: boolean, omdb: boolean, };
+export type ConfiguredProviders = { tmdb: boolean, igdb: boolean, omdb: boolean, tvdb: boolean, };
 
 export type Counts = { planned: number, watching: number, stashed: number, finished: number, skipped: number, dropped: number, total: number, };
 
@@ -427,7 +427,11 @@ export type TitlePage = { card: TitleCard, detail: Detail | null, detailAt: numb
 /**
  * Newer details are being fetched; an event follows when they arrive.
  */
-refreshing: boolean, entry: LibraryEntry | null, externalRatings: Array<ExternalRating>, steamExact: SteamExact | null, imdbId: string | null, };
+refreshing: boolean, entry: LibraryEntry | null, externalRatings: Array<ExternalRating>, steamExact: SteamExact | null, imdbId: string | null, 
+/**
+ * The show at TheTVDB, if that is where dates of its seasons come from.
+ */
+tvdbId: number | null, };
 
 export type Trailer = { title: string, youtubeId: string, kind: string | null, };
 

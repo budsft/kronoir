@@ -47,6 +47,8 @@ pub struct Meta {
     pub steam_app_ids: Vec<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub imdb_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tvdb_id: Option<i64>,
     /// When a show's next episode airs, if that is known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_on: Option<String>,

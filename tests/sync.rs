@@ -14,6 +14,10 @@ use wiremock::{
 };
 
 async fn client(server: &MockServer) -> Client {
+    client_with(server, None).await
+}
+
+async fn client_with(server: &MockServer, tvdb_api_key: Option<&str>) -> Client {
     let uri = server.uri();
     let mut client = Client::start_with(|config| kronoir::config::Config {
         endpoints: Endpoints::local(&uri),
@@ -21,6 +25,7 @@ async fn client(server: &MockServer) -> Client {
         igdb_client_id: Some("igdb-id".into()),
         igdb_client_secret: Some("igdb-secret".into()),
         omdb_api_key: Some("omdb-key".into()),
+        tvdb_api_key: tvdb_api_key.map(Into::into),
         ..config
     })
     .await;
@@ -127,7 +132,7 @@ async fn a_season_is_read_page_by_page_and_unchanged_pages_are_reused() {
 fn show(id: i64, first: &str, seasons: Value) -> Value {
     json!({ "id": id, "name": format!("Show {id}"), "first_air_date": first, "type": "Scripted",
             "status": "Returning Series", "original_language": "en", "genres": [], "networks": [{ "name": "Channel" }],
-            "last_air_date": "2026-12-20", "external_ids": { "imdb_id": format!("tt000000{id}") }, "seasons": seasons })
+            "last_air_date": "2026-12-20", "external_ids": { "imdb_id": format!("tt000000{id}"), "tvdb_id": id * 10 }, "seasons": seasons })
 }
 
 /// Answers the two questions for the shows of a month: which are new, and
@@ -208,6 +213,73 @@ async fn a_month_of_shows_lists_the_seasons_that_start_in_it() {
         [(1, "2026-10-05", 1), (2, "2026-10-20", 4), (5, "2026-10-20", 1), (6, "2026-10-28", 1)];
     assert_eq!(listed, expected);
     assert_eq!(items[0]["credits"], json!(["Channel"]));
+}
+
+fn premieres(page: &Value) -> Vec<(i64, &str)> {
+    let items = page["items"].as_array().unwrap().iter();
+    items.map(|item| (item["id"].as_i64().unwrap(), item["releasedOn"].as_str().unwrap())).collect()
+}
+
+#[tokio::test]
+async fn season_dates_are_corrected_when_both_sources_mean_the_same_premiere() {
+    let server = MockServer::start().await;
+    serve_shows(&server).await;
+    let last_day = show(6, "2026-10-31", json!([{ "season_number": 1, "air_date": "2026-10-31" }]));
+    Mock::given(path("/tmdb/tv/6"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(last_day))
+        .mount(&server)
+        .await;
+    Mock::given(path("/tvdb/login"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({ "data": { "token": "tvdb-token" } })),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    // Nothing is known about show 5, and each season is asked for once.
+    for (id, season, aired) in [(1, "1", "2026-10-06"), (2, "4", "2026-09-13"), (6, "1", "2026-11-01")] {
+        Mock::given(path(format!("/tvdb/series/{}/episodes/official", id * 10)))
+            .and(query_param("season", season))
+            .and(header("authorization", "Bearer tvdb-token"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({ "data": { "episodes": [{ "aired": aired }] } })),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    let mut client = client_with(&server, Some("tvdb-key")).await;
+    let timeline = "/api/timeline/tv/2026/10";
+    client.get(timeline).await;
+    let page =
+        eventually(&mut client, timeline, |page| page["syncedAt"].is_i64() && settled(page)).await.json;
+    // Show 1 moves by a day. Show 2 is too far off to be the same premiere, and
+    // show 6 would disappear between two months.
+    let expected = [(1, "2026-10-06"), (2, "2026-10-20"), (5, "2026-10-20"), (6, "2026-10-31")];
+    assert_eq!(premieres(&page), expected);
+
+    // The page of the show says the same.
+    let page =
+        eventually(&mut client, "/api/titles/tv/1", |page| page["refreshing"] == false).await.json;
+    assert_eq!(page["card"]["releasedOn"], "2026-10-06");
+    assert_eq!(page["detail"]["seasons"][0]["releasedOn"], "2026-10-06");
+    assert_eq!(page["tvdbId"], 10);
+}
+
+#[tokio::test]
+async fn a_month_does_without_corrections_when_they_fail() {
+    let server = MockServer::start().await;
+    serve_shows(&server).await;
+    Mock::given(path("/tvdb/login")).respond_with(ResponseTemplate::new(401)).mount(&server).await;
+    let mut client = client_with(&server, Some("wrong-key")).await;
+    let timeline = "/api/timeline/tv/2026/10";
+    client.get(timeline).await;
+    let page =
+        eventually(&mut client, timeline, |page| page["syncedAt"].is_i64() && settled(page)).await.json;
+    let expected = [(1, "2026-10-05"), (2, "2026-10-20"), (5, "2026-10-20"), (6, "2026-10-28")];
+    assert_eq!(premieres(&page), expected);
+    assert_eq!(page["error"], Value::Null);
 }
 
 #[tokio::test]

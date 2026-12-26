@@ -6,9 +6,10 @@ use crate::{
     activity,
     clock::now_ms,
     db::Db,
-    domain::media::{Media, Status},
+    domain::media::{Media, Status, premiere_date},
     error::{Error, Result},
     library::{Library, LibraryEntry},
+    premieres,
     steam_reviews::{self, SteamExact},
     titles::{self, TitleCard},
 };
@@ -111,6 +112,8 @@ pub struct TitlePage {
     pub external_ratings: Vec<ExternalRating>,
     pub steam_exact: Option<SteamExact>,
     pub imdb_id: Option<String>,
+    /// The show at TheTVDB, if that is where dates of its seasons come from.
+    pub tvdb_id: Option<i64>,
 }
 
 /// Reads a title page from what is stored. `None` if the title is unknown.
@@ -124,8 +127,27 @@ pub async fn stored(db: &Db, library: &Library, media: Media, id: i64) -> Result
             .await?;
     let entry = library.entry(media, id).await?;
     let candidates = row.steam_candidates();
-    let imdb_id = row.meta().imdb_id;
+    let meta = row.meta();
+    let imdb_id = meta.imdb_id;
+    // A document from an older version is refetched instead of failing.
+    let mut detail: Option<Detail> = detail.and_then(|stored| serde_json::from_str(&stored).ok());
+    let mut tvdb_id = None;
     let mut card = TitleCard::new(row, entry.as_ref().map_or(Status::Planned, |entry| entry.status));
+    if media == Media::Tv
+        && let Some(detail) = &mut detail
+    {
+        let premieres = premieres::stored(db, &[id]).await?;
+        tvdb_id = meta.tvdb_id.filter(|_| !premieres.is_empty());
+        for season in &mut detail.seasons {
+            let exact = premieres.get(&(id, season.number)).map(String::as_str);
+            let released_on = premiere_date(&season.released_on, exact);
+            // A show starts with its first season.
+            if season.number == 1 && card.released_on.as_ref() == Some(&season.released_on) {
+                card.released_on = Some(released_on.clone());
+            }
+            season.released_on = released_on;
+        }
+    }
     let mut steam_exact = None;
     if media == Media::Game {
         if let Some(app_id) = candidates.first() {
@@ -136,8 +158,7 @@ pub async fn stored(db: &Db, library: &Library, media: Media, id: i64) -> Result
     }
     Ok(Some(TitlePage {
         card,
-        // A document from an older version is refetched instead of failing.
-        detail: detail.and_then(|stored| serde_json::from_str(&stored).ok()),
+        detail,
         detail_at,
         refreshing: false,
         entry,
@@ -147,6 +168,7 @@ pub async fn stored(db: &Db, library: &Library, media: Media, id: i64) -> Result
         },
         steam_exact,
         imdb_id,
+        tvdb_id,
     }))
 }
 

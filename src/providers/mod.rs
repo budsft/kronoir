@@ -9,6 +9,7 @@ pub mod steamhunters;
 pub mod tenrai;
 pub mod tmdb;
 mod transport;
+pub mod tvdb;
 
 use std::time::Duration;
 
@@ -27,6 +28,7 @@ pub struct Providers {
     pub tenrai: tenrai::Tenrai,
     pub tmdb: tmdb::Tmdb,
     pub omdb: omdb::Omdb,
+    pub tvdb: tvdb::Tvdb,
     pub igdb: igdb::Igdb,
     pub steam: steam::Steam,
     pub steam_hunters: steamhunters::SteamHunters,
@@ -42,6 +44,7 @@ impl Providers {
             tenrai: tenrai::Tenrai::new(http.clone(), endpoints.tenrai),
             tmdb: tmdb::Tmdb::new(http.clone(), endpoints.tmdb, config.tmdb_access_token.clone()),
             omdb: omdb::Omdb::new(http.clone(), endpoints.omdb, config.omdb_api_key.clone()),
+            tvdb: tvdb::Tvdb::new(http.clone(), endpoints.tvdb, config.tvdb_api_key.clone()),
             igdb: igdb::Igdb::new(http.clone(), endpoints.igdb, endpoints.twitch_token, igdb),
             steam_hunters: steamhunters::SteamHunters::new(http.clone(), endpoints.steam_hunters),
             steam: steam::Steam::new(http, endpoints.steam_api, endpoints.steam_store),

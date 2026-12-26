@@ -5,14 +5,15 @@ use std::{collections::HashMap, sync::Arc};
 use futures_util::{StreamExt, stream};
 use jiff::tz::TimeZone;
 
-use super::{Sync, Target};
+use super::{Sync, Target, premieres::Wanted};
 use crate::{
     catalog::{Entry, Page, Part, Window, lifetime},
     clock::{DAY, HOUR, now_ms, today},
     details::Detail,
-    domain::media::{Category, Media, Period},
+    domain::media::{Category, Media, Period, premiere_date},
     error::Result,
     events::Event,
+    premieres,
     providers::{Lane, tmdb::Locale},
     titles::{self, Title},
 };
@@ -200,6 +201,7 @@ impl Sync {
         let since = (now_ms() - DAY).min(over);
 
         let mut listed = Listed::default();
+        let mut correct = true;
         for (step, shows) in shows.chunks(STEP).enumerate() {
             let ids: Vec<i64> = shows.iter().map(|show| show.external_id).collect();
             let stale = self.without_detail(Media::Tv, &ids, since).await?;
@@ -209,7 +211,7 @@ impl Sync {
                 .into_iter()
                 .map(|found| (found.0.external_id, found))
                 .collect();
-            let entries: Vec<Entry> = shows
+            let mut entries: Vec<Entry> = shows
                 .iter()
                 .enumerate()
                 .filter_map(|(index, show)| {
@@ -218,6 +220,20 @@ impl Sync {
                 })
                 .take(SHOWS - listed.kept.len())
                 .collect();
+            if correct && let Err(error) = self.read_premieres(lane, &wanted(&entries), since).await {
+                // The dates of TMDB have to do until TheTVDB answers again.
+                tracing::warn!(%error, "season dates could not be corrected");
+                (correct, listed.incomplete) = (false, true);
+            }
+            let exact = premieres::stored(&self.db, &ids).await?;
+            for entry in &mut entries {
+                let key = (entry.title.external_id, entry.season_number.unwrap_or(1));
+                let date = premiere_date(&entry.released_on, exact.get(&key).map(String::as_str));
+                // The next month does not list a show that TMDB has in this one.
+                if period.contains(&date) {
+                    entry.released_on = date;
+                }
+            }
             if !entries.is_empty() {
                 listed.kept.extend(entries.iter().map(|entry| entry.title.external_id));
                 self.catalog.add_entries(window.id, &entries).await?;
@@ -322,6 +338,17 @@ fn premiere(
         season_number: Some(number),
         position,
     })
+}
+
+/// The listed seasons whose show is known at TheTVDB.
+fn wanted(entries: &[Entry]) -> Vec<Wanted> {
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let season = (entry.title.external_id, entry.season_number?);
+            Some(Wanted { season, series_id: entry.title.meta.tvdb_id? })
+        })
+        .collect()
 }
 
 fn locale((countries, languages): &(Vec<String>, Vec<String>)) -> Locale<'_> {

@@ -8,6 +8,7 @@ pub struct Endpoints {
     pub tenrai: String,
     pub tmdb: String,
     pub omdb: String,
+    pub tvdb: String,
     pub igdb: String,
     pub twitch_token: String,
     pub steam_api: String,
@@ -23,6 +24,7 @@ impl Default for Endpoints {
             tenrai: "https://api.tenrai.org/v1".into(),
             tmdb: "https://api.themoviedb.org/3".into(),
             omdb: "https://www.omdbapi.com".into(),
+            tvdb: "https://api4.thetvdb.com/v4".into(),
             igdb: "https://api.igdb.com/v4".into(),
             twitch_token: "https://id.twitch.tv/oauth2/token".into(),
             steam_api: "https://api.steampowered.com".into(),
@@ -40,6 +42,7 @@ impl Endpoints {
             tenrai: format!("{origin}/tenrai"),
             tmdb: format!("{origin}/tmdb"),
             omdb: format!("{origin}/omdb"),
+            tvdb: format!("{origin}/tvdb"),
             igdb: format!("{origin}/igdb"),
             twitch_token: format!("{origin}/twitch/token"),
             steam_api: format!("{origin}/steam-api"),
@@ -60,6 +63,7 @@ pub struct Config {
     pub igdb_client_id: Option<String>,
     pub igdb_client_secret: Option<String>,
     pub omdb_api_key: Option<String>,
+    pub tvdb_api_key: Option<String>,
     pub endpoints: Endpoints,
     /// Runs the job scheduler. Off in tests that drive jobs directly.
     pub run_jobs: bool,
@@ -75,6 +79,7 @@ impl Default for Config {
             igdb_client_id: None,
             igdb_client_secret: None,
             omdb_api_key: None,
+            tvdb_api_key: None,
             endpoints: Endpoints::default(),
             run_jobs: true,
         }
@@ -102,6 +107,7 @@ impl Config {
             igdb_client_id: var("IGDB_CLIENT_ID"),
             igdb_client_secret: var("IGDB_CLIENT_SECRET"),
             omdb_api_key: var("OMDB_API_KEY"),
+            tvdb_api_key: var("TVDB_API_KEY"),
             endpoints: var("KRONOIR_FAKE_PROVIDERS")
                 .map_or(defaults.endpoints, |origin| Endpoints::local(&origin)),
             run_jobs: var("KRONOIR_JOBS").as_deref() != Some("off"),
