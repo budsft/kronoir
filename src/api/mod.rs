@@ -79,6 +79,7 @@ pub fn router(app: AppState) -> Router {
         .route("/healthz", get(health))
         .fallback(get(web::serve))
         .with_state(app)
+        // Only for what is made on request; the files of the web app come compressed.
         .layer(CompressionLayer::new())
         .layer(middleware::from_fn(guard::security_headers))
         .layer(middleware::from_fn(guard::log_request))
