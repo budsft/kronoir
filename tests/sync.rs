@@ -130,31 +130,53 @@ fn show(id: i64, first: &str, seasons: Value) -> Value {
             "last_air_date": "2026-12-20", "external_ids": { "imdb_id": format!("tt000000{id}") }, "seasons": seasons })
 }
 
+/// Answers the two questions for the shows of a month: which are new, and
+/// which have any episode in it.
 async fn serve_shows(server: &MockServer) {
-    let listed = json!({ "total_pages": 1, "results": [
-        { "id": 1, "name": "Show 1", "first_air_date": "2026-10-05", "genre_ids": [18], "original_language": "en" },
-        { "id": 2, "name": "Show 2", "first_air_date": "2020-01-01", "genre_ids": [18], "original_language": "en" },
-        { "id": 3, "name": "Show 3", "first_air_date": "2020-01-01", "genre_ids": [18], "original_language": "en" },
-        { "id": 4, "name": "Dubbed", "first_air_date": "2026-10-01", "genre_ids": [16], "original_language": "fr" },
-    ] });
-    Mock::given(path("/tmdb/discover/tv"))
-        .and(query_param("with_type", "2|4"))
-        .and(query_param("air_date.gte", "2026-10-01"))
-        .and(query_param("air_date.lte", "2026-10-31"))
-        .and(header("authorization", "Bearer tmdb-token"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(listed))
+    let listed = |id: i64, first: &str, popularity: f64| {
+        json!({ "id": id, "name": format!("Show {id}"), "first_air_date": first, "genre_ids": [18],
+                "original_language": "en", "popularity": popularity })
+    };
+    let dubbed = json!({ "id": 4, "name": "Dubbed", "first_air_date": "2026-10-01", "genre_ids": [16],
+                         "original_language": "fr", "popularity": 99.0 });
+    let answer = |results: Value| {
+        ResponseTemplate::new(200).set_body_json(json!({ "total_pages": 1, "results": results }))
+    };
+    let question = |dates: &str, without: &str| {
+        Mock::given(path("/tmdb/discover/tv"))
+            .and(query_param("with_type", "2|4"))
+            .and(query_param("without_genres", without))
+            .and(query_param(format!("{dates}.gte"), "2026-10-01"))
+            .and(query_param(format!("{dates}.lte"), "2026-10-31"))
+            .and(header("authorization", "Bearer tmdb-token"))
+    };
+    question("first_air_date", "99")
+        .respond_with(answer(json!([
+            dubbed,
+            listed(1, "2026-10-05", 8.0),
+            listed(5, "2026-10-20", 1.0),
+            listed(6, "2026-10-28", 0.5),
+        ])))
         .mount(server)
         .await;
-    let empty = json!({ "total_pages": 1, "results": [] });
+    question("air_date", "99,10763,10764,10766,10767")
+        .respond_with(answer(json!([
+            listed(3, "2020-01-01", 50.0),
+            listed(1, "2026-10-05", 8.0),
+            listed(2, "2020-01-01", 7.0),
+        ])))
+        .mount(server)
+        .await;
     Mock::given(path("/tmdb/discover/tv"))
         .and(query_param("with_genres", "99"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(empty))
+        .respond_with(answer(json!([])))
         .mount(server)
         .await;
     for (id, first, seasons) in [
         (1, "2026-10-05", json!([{ "season_number": 1, "air_date": "2026-10-05" }])),
         (2, "2020-01-01", json!([{ "season_number": 4, "air_date": "2026-10-20" }])),
         (3, "2020-01-01", json!([{ "season_number": 4, "air_date": "2026-09-01" }])),
+        (5, "2026-10-20", json!([{ "season_number": 1, "air_date": "2026-10-20" }])),
     ] {
         Mock::given(path(format!("/tmdb/tv/{id}")))
             .respond_with(ResponseTemplate::new(200).set_body_json(show(id, first, seasons)))
@@ -175,9 +197,16 @@ async fn a_month_of_shows_lists_the_seasons_that_start_in_it() {
     let items = page["items"].as_array().unwrap();
     let listed: Vec<_> = items
         .iter()
-        .map(|item| (item["id"].as_i64(), item["releasedOn"].as_str(), item["seasonNumber"].as_i64()))
+        .map(|item| {
+            let number = |field: &str| item[field].as_i64().unwrap();
+            (number("id"), item["releasedOn"].as_str().unwrap(), number("seasonNumber"))
+        })
         .collect();
-    assert_eq!(listed, [(Some(1), Some("2026-10-05"), Some(1)), (Some(2), Some("2026-10-20"), Some(4))]);
+    // On one day the more popular show comes first, new or not. Show 6 is new,
+    // so it is listed although its details could not be read.
+    let expected =
+        [(1, "2026-10-05", 1), (2, "2026-10-20", 4), (5, "2026-10-20", 1), (6, "2026-10-28", 1)];
+    assert_eq!(listed, expected);
     assert_eq!(items[0]["credits"], json!(["Channel"]));
 }
 

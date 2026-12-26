@@ -1,6 +1,6 @@
 //! Fills timeline seasons and months from the providers.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use futures_util::{StreamExt, stream};
 use jiff::tz::TimeZone;
@@ -19,6 +19,11 @@ use crate::{
 
 /// How many titles are looked up at the same time.
 const PARALLEL: usize = 8;
+/// Most shows listed for one month and category. With 60, as for movies, four in
+/// ten of the well-known ones would be missing.
+const SHOWS: usize = 150;
+/// How many shows are checked before the timeline is told about them.
+const STEP: usize = 40;
 
 /// What a finished sync still wants to look up, none of it essential.
 #[derive(Default)]
@@ -171,75 +176,58 @@ impl Sync {
     }
 
     async fn list_movies(&self, lane: Lane, part: &Part, window: &Window) -> Result<Listed> {
-        let movies = self
-            .providers
-            .tmdb
-            .discover(lane, part.period, Category::Movie, locale(&part.locale()))
-            .await?;
+        let movies = self.providers.tmdb.movies(lane, part.period, locale(&part.locale())).await?;
         let kept: Vec<i64> = movies.iter().map(|movie| movie.external_id).collect();
         self.catalog.add_entries(window.id, &entries(movies, 0)).await?;
         self.announce(part.period);
         // Lists have no directors. A stored page has them for good.
         let missing = self.without_detail(Media::Movie, &kept, 0).await?;
-        self.fetch_details(lane, Media::Movie, &missing, |_, _| async { Ok(()) }).await?;
+        self.fetch_details(lane, Media::Movie, &missing).await?;
         Ok(Listed { kept, ..Listed::default() })
     }
 
-    /// TMDB lists shows by the dates of any episode, so every candidate is
-    /// looked up to find out whether a season starts in this month.
+    /// TMDB does not list seasons, so every show that may start one in this
+    /// month is looked up. The most popular come first, and what is found is
+    /// shown right away: nothing that comes later can take its place.
     async fn list_shows(&self, lane: Lane, part: &Part, window: &Window) -> Result<Listed> {
         let period = part.period;
         let category: Category = part.category.parse()?;
-        let shows = self.providers.tmdb.discover(lane, period, category, locale(&part.locale())).await?;
-        let position =
-            |id: i64| shows.iter().position(|show| show.external_id == id).unwrap_or(0) as i64;
-
-        // New shows are certain, so they appear at once.
-        let premieres: Vec<Entry> = shows
-            .iter()
-            .filter_map(|show| {
-                let released_on = show.released_on.clone().filter(|date| period.contains(date))?;
-                Some(Entry {
-                    position: position(show.external_id),
-                    title: show.clone(),
-                    released_on,
-                    season_number: Some(1),
-                })
-            })
-            .collect();
-        let mut kept: Vec<i64> = premieres.iter().map(|entry| entry.title.external_id).collect();
-        self.catalog.add_entries(window.id, &premieres).await?;
-        self.announce(period);
-
-        let ids: Vec<i64> = shows.iter().map(|show| show.external_id).collect();
+        let shows = self.providers.tmdb.shows(lane, period, category, locale(&part.locale())).await?;
         // Seasons of a past month no longer change once they were read after it.
         let (_, end) = period.bounds();
         let over =
             end.to_zoned_datetime(TimeZone::UTC).map_or(0, |end| end.timestamp().as_millisecond());
-        let stale = self.without_detail(Media::Tv, &ids, (now_ms() - DAY).min(over)).await?;
-        let known: Vec<i64> = ids.iter().copied().filter(|id| !stale.contains(id)).collect();
-        for (title, detail) in titles::details(&self.db, Media::Tv, &known).await? {
-            if let Some(entry) = season_entry(period, category, title, &detail, &position) {
-                kept.push(entry.title.external_id);
-                self.catalog.add_entries(window.id, &[entry]).await?;
+        let since = (now_ms() - DAY).min(over);
+
+        let mut listed = Listed::default();
+        for (step, shows) in shows.chunks(STEP).enumerate() {
+            let ids: Vec<i64> = shows.iter().map(|show| show.external_id).collect();
+            let stale = self.without_detail(Media::Tv, &ids, since).await?;
+            listed.incomplete |= self.fetch_details(lane, Media::Tv, &stale).await? > 0;
+            let mut stored: HashMap<i64, (Title, Detail)> = titles::details(&self.db, Media::Tv, &ids)
+                .await?
+                .into_iter()
+                .map(|found| (found.0.external_id, found))
+                .collect();
+            let entries: Vec<Entry> = shows
+                .iter()
+                .enumerate()
+                .filter_map(|(index, show)| {
+                    let position = (step * STEP + index) as i64;
+                    premiere(period, show, stored.remove(&show.external_id), position)
+                })
+                .take(SHOWS - listed.kept.len())
+                .collect();
+            if !entries.is_empty() {
+                listed.kept.extend(entries.iter().map(|entry| entry.title.external_id));
+                self.catalog.add_entries(window.id, &entries).await?;
+                self.announce(period);
+            }
+            if listed.kept.len() == SHOWS {
+                break;
             }
         }
-        let found = std::sync::Mutex::new(Vec::new());
-        let failed = self
-            .fetch_details(lane, Media::Tv, &stale, |title, detail| {
-                let entry = season_entry(period, category, title.clone(), detail, &position);
-                let found = &found;
-                async move {
-                    if let Some(entry) = entry {
-                        self.catalog.add_entries(window.id, std::slice::from_ref(&entry)).await?;
-                        found.lock().expect("no panics").push(entry.title.external_id);
-                    }
-                    Ok(())
-                }
-            })
-            .await?;
-        kept.extend(found.into_inner().expect("no panics"));
-        Ok(Listed { kept, pages: 0, incomplete: failed > 0 })
+        Ok(listed)
     }
 
     async fn list_games(&self, lane: Lane, part: &Part, window: &Window) -> Result<Listed> {
@@ -275,21 +263,14 @@ impl Sync {
     }
 
     /// Fetches and stores details, a few at a time. Returns how many failed.
-    async fn fetch_details<F, W>(&self, lane: Lane, media: Media, ids: &[i64], then: F) -> Result<usize>
-    where
-        F: Fn(&Title, &Detail) -> W,
-        W: Future<Output = Result<()>>,
-    {
+    async fn fetch_details(&self, lane: Lane, media: Media, ids: &[i64]) -> Result<usize> {
         let mut results = stream::iter(ids.iter().copied())
             .map(|id| async move { self.providers.tmdb.detail(lane, media, id).await })
             .buffer_unordered(PARALLEL);
         let mut failed = 0;
         while let Some(result) = results.next().await {
             match result {
-                Ok((title, detail)) => {
-                    self.store_details(vec![(title.clone(), detail.clone())]).await?;
-                    then(&title, &detail).await?;
-                }
+                Ok(found) => self.store_details(vec![found]).await?,
                 Err(error @ crate::providers::ProviderError::NotConfigured(_)) => {
                     return Err(error.into());
                 }
@@ -318,22 +299,28 @@ fn entries(titles: Vec<Title>, first: usize) -> Vec<Entry> {
         .collect()
 }
 
-/// The first season that starts in the period, as a timeline entry.
-fn season_entry(
+/// The first season of a listed show that starts in the period, as a timeline
+/// entry. A new show is certain also without its details.
+fn premiere(
     period: Period,
-    category: Category,
-    title: Title,
-    detail: &Detail,
-    position: &impl Fn(i64) -> i64,
+    show: &Title,
+    stored: Option<(Title, Detail)>,
+    position: i64,
 ) -> Option<Entry> {
-    let season = detail.seasons.iter().filter(|season| period.contains(&season.released_on)).min_by(
-        |left, right| left.released_on.cmp(&right.released_on).then(left.number.cmp(&right.number)),
-    )?;
+    let (title, seasons) =
+        stored.map_or_else(|| (show.clone(), Vec::new()), |(title, detail)| (title, detail.seasons));
+    let first = seasons
+        .into_iter()
+        .filter(|season| period.contains(&season.released_on))
+        .min_by(|left, right| (&left.released_on, left.number).cmp(&(&right.released_on, right.number)))
+        .map(|season| (season.released_on, season.number));
+    let new = || show.released_on.clone().filter(|date| period.contains(date)).map(|date| (date, 1));
+    let (released_on, number) = first.or_else(new)?;
     Some(Entry {
-        position: position(title.external_id),
-        title: Title { category, ..title },
-        released_on: season.released_on.clone(),
-        season_number: Some(season.number),
+        title: Title { category: show.category, ..title },
+        released_on,
+        season_number: Some(number),
+        position,
     })
 }
 

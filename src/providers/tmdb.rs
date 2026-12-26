@@ -1,7 +1,8 @@
 //! TV and movies from TMDB.
 
-use std::time::Duration;
+use std::{collections::HashSet, pin::pin, time::Duration};
 
+use futures_util::{StreamExt, stream};
 use reqwest::RequestBuilder;
 use serde::{Deserialize, Serialize};
 
@@ -17,14 +18,23 @@ use crate::{
 };
 
 const MISSING_TOKEN: &str = "TV and movies need a TMDB_ACCESS_TOKEN on the server";
-/// Most titles kept for one month and category.
-const MONTH_LIMIT: usize = 60;
-const MAX_PAGES: u32 = 10;
+/// Most movies kept for one month.
+const MOVIES: usize = 60;
+/// Most shows of one month and category that are checked for a premiere. Of
+/// those that return, only about one in four starts a season.
+const NEW_SHOWS: usize = 200;
+const RETURNING_SHOWS: usize = 300;
+const MAX_PAGES: u32 = 20;
+/// How many pages of a list are read at the same time.
+const PARALLEL: usize = 5;
 const SEARCH_LIMIT: usize = 20;
 const MAX_TRAILERS: usize = 8;
 
 const ANIMATION: i64 = 16;
 const DOCUMENTARY: i64 = 99;
+/// News, reality, soaps and talk. They have episodes all year, so they would
+/// crowd out the series that return with a season.
+const ALWAYS_ON: [i64; 4] = [10763, 10764, 10766, 10767];
 
 pub struct Tmdb {
     transport: Transport,
@@ -55,7 +65,8 @@ pub struct LocaleOptions {
 
 impl Tmdb {
     pub fn new(http: reqwest::Client, base: String, token: Option<String>) -> Self {
-        let limits = Limits { spacing: Duration::from_millis(50), per_minute: None, open: 10 };
+        // TMDB stops clients at about 40 requests a second.
+        let limits = Limits { spacing: Duration::from_millis(33), per_minute: None, open: 10 };
         Self { transport: Transport::new("TMDB", http, limits, Duration::from_secs(10)), base, token }
     }
 
@@ -79,69 +90,109 @@ impl Tmdb {
         self.transport.json(lane, || request.try_clone().expect("the request has no body")).await
     }
 
-    /// The month's most popular movies, or shows of one category with an
-    /// episode in that month.
-    pub async fn discover(
+    /// The month's most popular movies.
+    pub async fn movies(
+        &self,
+        lane: Lane,
+        period: Period,
+        locale: Locale<'_>,
+    ) -> Result<Vec<Title>, ProviderError> {
+        let query = vec![
+            ("primary_release_date.gte", first_day(period)),
+            ("primary_release_date.lte", last_day(period)),
+        ];
+        let movies = self.discover(lane, Media::Movie, query, locale, MOVIES).await?;
+        Ok(movies.into_iter().map(|movie| movie.title).collect())
+    }
+
+    /// Shows of one category that may start a season in the month, most
+    /// popular first.
+    ///
+    /// TMDB finds shows by the date of their first episode or of any episode,
+    /// not by the start of a season. New shows are asked for separately, because
+    /// few of them are as popular as those that have been running for years.
+    pub async fn shows(
         &self,
         lane: Lane,
         period: Period,
         category: Category,
         locale: Locale<'_>,
     ) -> Result<Vec<Title>, ProviderError> {
-        let (start, end) = period.bounds();
-        let last = end.yesterday().unwrap_or(end);
-        let mut query = vec![
-            ("sort_by", "popularity.desc".to_owned()),
-            ("include_adult", "false".to_owned()),
-            ("language", "en-US".to_owned()),
-        ];
-        let dates = if period.media == Media::Movie {
-            ["primary_release_date.gte", "primary_release_date.lte"]
-        } else {
-            ["air_date.gte", "air_date.lte"]
+        // Miniseries and scripted; news, reality, talk shows and videos.
+        let kind = match category {
+            Category::TvDocumentary => ("with_genres", DOCUMENTARY.to_string()),
+            Category::TvSeries => ("with_type", "2|4".to_owned()),
+            _ => ("with_type", "1|3|5|6".to_owned()),
         };
-        query.push((dates[0], start.to_string()));
-        query.push((dates[1], last.to_string()));
-        match category {
-            Category::TvDocumentary => query.push(("with_genres", DOCUMENTARY.to_string())),
-            Category::TvSeries | Category::TvOther => {
-                // Miniseries and scripted; news, reality, talk shows and videos.
-                let types = if category == Category::TvSeries { "2|4" } else { "1|3|5|6" };
-                query.push(("with_type", types.to_owned()));
-                query.push(("without_genres", DOCUMENTARY.to_string()));
-            }
-            _ => {}
+        let mut hidden =
+            if category == Category::TvDocumentary { Vec::new() } else { vec![DOCUMENTARY] };
+        let new = vec![
+            kind.clone(),
+            ("without_genres", genre_list(&hidden)),
+            ("first_air_date.gte", first_day(period)),
+            ("first_air_date.lte", last_day(period)),
+        ];
+        if category == Category::TvSeries {
+            hidden.extend(ALWAYS_ON);
         }
+        let returning = vec![
+            kind,
+            ("without_genres", genre_list(&hidden)),
+            ("air_date.gte", first_day(period)),
+            ("air_date.lte", last_day(period)),
+        ];
+        let (mut shows, returning) = tokio::try_join!(
+            self.discover(lane, Media::Tv, new, locale, NEW_SHOWS),
+            self.discover(lane, Media::Tv, returning, locale, RETURNING_SHOWS),
+        )?;
+        let new: HashSet<i64> = shows.iter().map(|show| show.title.external_id).collect();
+        shows.extend(returning.into_iter().filter(|show| !new.contains(&show.title.external_id)));
+        shows.sort_by(|left, right| right.popularity.total_cmp(&left.popularity));
+        Ok(shows.into_iter().map(|show| Title { category, ..show.title }).collect())
+    }
+
+    /// The most popular titles that match a query, up to a limit.
+    async fn discover(
+        &self,
+        lane: Lane,
+        media: Media,
+        mut query: Vec<(&'static str, String)>,
+        locale: Locale<'_>,
+        limit: usize,
+    ) -> Result<Vec<Listed>, ProviderError> {
+        query.retain(|(_, value)| !value.is_empty());
+        query.push(("sort_by", "popularity.desc".to_owned()));
+        query.push(("include_adult", "false".to_owned()));
+        query.push(("language", "en-US".to_owned()));
         if !locale.countries.is_empty() {
             query.push(("with_origin_country", locale.countries.join("|")));
         }
         if !locale.languages.is_empty() {
             query.push(("with_original_language", locale.languages.join("|")));
         }
-
-        let path = if period.media == Media::Movie { "/discover/movie" } else { "/discover/tv" };
-        let mut titles: Vec<Title> = Vec::new();
-        for page in 1..=MAX_PAGES {
+        let path = if media == Media::Movie { "/discover/movie" } else { "/discover/tv" };
+        let page = |number: u32| {
             let mut query = query.clone();
-            query.push(("page", page.to_string()));
-            let results: Results = self.json(lane, path, &query).await?;
-            for item in &results.results {
-                let Some(mut title) = item.title(period.media) else { continue };
-                if item.is_excluded(period.media)
-                    || titles.iter().any(|known| known.external_id == item.id)
-                {
+            query.push(("page", number.to_string()));
+            async move { self.json::<Results>(lane, path, &query).await }
+        };
+
+        let first = page(1).await?;
+        let pages = first.total_pages.unwrap_or(1).min(MAX_PAGES);
+        let others = stream::iter(2..=pages).map(page).buffered(PARALLEL);
+        let mut results = pin!(stream::once(async { Ok(first) }).chain(others));
+        let mut seen = HashSet::new();
+        let mut titles = Vec::new();
+        while let Some(results) = results.next().await {
+            for item in results?.results {
+                let Some(title) = item.title(media) else { continue };
+                if item.is_excluded(media) || !seen.insert(item.id) {
                     continue;
                 }
-                if period.media == Media::Tv {
-                    title.category = category;
-                }
-                titles.push(title);
-                if titles.len() == MONTH_LIMIT {
+                titles.push(Listed { title, popularity: item.popularity.unwrap_or(0.0) });
+                if titles.len() == limit {
                     return Ok(titles);
                 }
-            }
-            if results.results.is_empty() || page >= results.total_pages.unwrap_or(page) {
-                break;
             }
         }
         Ok(titles)
@@ -229,6 +280,25 @@ impl Tmdb {
         }
         Ok(options)
     }
+}
+
+/// A title from a list.
+struct Listed {
+    title: Title,
+    popularity: f64,
+}
+
+fn first_day(period: Period) -> String {
+    period.bounds().0.to_string()
+}
+
+fn last_day(period: Period) -> String {
+    let (_, end) = period.bounds();
+    end.yesterday().unwrap_or(end).to_string()
+}
+
+fn genre_list(ids: &[i64]) -> String {
+    ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
 }
 
 #[derive(Deserialize)]
@@ -348,6 +418,7 @@ struct Item {
     original_language: Option<String>,
     vote_average: Option<f64>,
     vote_count: Option<i64>,
+    popularity: Option<f64>,
     #[serde(default, deserialize_with = "or_default")]
     genre_ids: Vec<i64>,
 
