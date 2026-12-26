@@ -41,7 +41,8 @@ pub struct Accounts {
 
 impl Accounts {
     pub fn new(db: Db, setup_code: Option<String>) -> Self {
-        let code = setup_code.unwrap_or_else(random_setup_code);
+        // Capitals throughout, as the page shows what is typed.
+        let code = setup_code.map_or_else(random_setup_code, |code| code.to_ascii_uppercase());
         Self { db, setup_code: Mutex::new(Some(code)), passwords: PasswordHasher::default() }
     }
 
@@ -182,6 +183,15 @@ mod tests {
             accounts.create_owner("ABCD-2345", "eve", "correct horse").await,
             Err(Error::Conflict { .. })
         ));
+    }
+
+    #[tokio::test]
+    async fn a_configured_code_works_in_any_case() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("test.db")).await.unwrap();
+        let accounts = Accounts::new(db, Some("Open-sesame-7".into()));
+        assert!(accounts.create_owner("Open-sesame-8", "vera", "correct horse").await.is_err());
+        accounts.create_owner("Open-sesame-7", "vera", "correct horse").await.unwrap();
     }
 
     #[tokio::test]
