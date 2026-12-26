@@ -97,6 +97,11 @@ export type Details = "dialog" | "panel";
  */
 export type Device = { id: number, userAgent: string, createdAt: number, lastSeenAt: number, current: boolean, };
 
+/**
+ * How a title's dialog is laid out around its cover.
+ */
+export type DialogLook = "wide" | "column" | "letterhead" | "overhang";
+
 export type Direction = "asc" | "desc";
 
 /**
@@ -176,7 +181,7 @@ export type Layout = "compact" | "poster" | "glass" | "boxes";
  */
 export type LayoutChoice = "default" | "compact" | "poster" | "glass" | "boxes";
 
-export type LayoutSettings = { details: Details, sizes: CoverSizes<CoverSize>, views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
+export type LayoutSettings = { details: Details, dialog: DialogLook, sizes: CoverSizes<CoverSize>, views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
 
 export type LibraryEntry = { status: Status, addedAt: number, startedAt: number | null, finishedAt: number | null, droppedAt: number | null, review: Review | null, };
 

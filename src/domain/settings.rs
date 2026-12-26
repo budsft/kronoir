@@ -22,6 +22,10 @@ text_enum! {
     /// How a title opens from wherever its cover is.
     Details { Dialog = "dialog", Panel = "panel" }
 }
+text_enum! {
+    /// How a title's dialog is laid out around its cover.
+    DialogLook { Wide = "wide", Column = "column", Letterhead = "letterhead", Overhang = "overhang" }
+}
 text_enum! { CoverSize { Small = "s", Medium = "m", Large = "l", ExtraLarge = "xl" } }
 text_enum! {
     /// A shelf's own size, or the default for all shelves.
@@ -143,6 +147,7 @@ pub struct BoxSettings {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LayoutSettings {
     pub details: Details,
+    pub dialog: DialogLook,
     pub sizes: CoverSizes<CoverSize>,
     pub views: PerTab<Layout>,
     pub glass: GlassSettings,
@@ -317,6 +322,7 @@ impl Default for LayoutSettings {
     fn default() -> Self {
         Self {
             details: Details::Dialog,
+            dialog: DialogLook::Letterhead,
             sizes: CoverSizes { timeline: CoverSize::Medium, progress: CoverSize::Medium },
             views: PerTab {
                 current: Layout::Compact,
@@ -653,10 +659,10 @@ mod tests {
         assert_eq!(Settings::from_stored(&stored), settings);
         assert_eq!(Settings::from_stored("{}"), settings);
         assert_eq!(Settings::from_stored("not json"), settings);
-        // A document from before there were sizes keeps everything it has.
+        // A document from before there were sizes and looks keeps everything it has.
         let mut older: Value = serde_json::from_str(&stored).unwrap();
         older["theme"] = json!("black");
-        older["layout"].as_object_mut().unwrap().remove("sizes");
+        older["layout"].as_object_mut().unwrap().retain(|key, _| key != "sizes" && key != "dialog");
         older["shelves"]["tv"].as_object_mut().unwrap().remove("sizes");
         let read = Settings::from_stored(&older.to_string());
         assert_eq!((read.theme, &read.layout), (Theme::Black, &settings.layout));

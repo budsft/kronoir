@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For } from 'solid-js'
 import { overviewQuery } from '~/api/queries'
-import type { BoxSettings, GlassSettings, Media, ProgressItem } from '~/api/types'
+import type { BoxSettings, DialogLook, GlassSettings, Media, ProgressItem } from '~/api/types'
 import { BoxShelves } from '~/features/progress/box-shelves'
 import { GlassCard } from '~/features/progress/glass-card'
 import { Cover } from '~/components/cover'
@@ -74,6 +74,97 @@ export function SizePreview() {
         )}
       </For>
     </div>
+  )
+}
+
+/** Left, top, width and height of a part, in rem of the real dialog. */
+type Place = readonly [left: number, top: number, width: number, height: number]
+
+const dialogs: Record<DialogLook, { sheet: Place; cover: Place; name: Place; text: Place[]; main: Place }> = {
+  wide: {
+    sheet: [0, 0, 68.5, 26],
+    cover: [0, 0, 17.3, 26],
+    name: [19, 3, 18, 2.6],
+    text: [
+      [19, 9, 29, 6],
+      [54.5, 4, 12, 13.5],
+    ],
+    main: [19, 20.5, 8, 3],
+  },
+  column: {
+    sheet: [0, 0, 54, 33],
+    cover: [1.75, 1.75, 14, 21],
+    name: [18, 3.5, 20, 3],
+    text: [[18, 10, 34, 18.5]],
+    main: [1.75, 25.5, 14, 3],
+  },
+  letterhead: {
+    sheet: [0, 0, 52, 36],
+    cover: [2, 2, 10, 15],
+    name: [14, 3.5, 24, 3.6],
+    text: [
+      [2, 20, 28, 8.5],
+      [33, 20, 17, 13.5],
+    ],
+    main: [14, 14, 8, 3],
+  },
+  overhang: {
+    sheet: [5, 0, 52, 33],
+    cover: [0, 5.6, 14.5, 21.75],
+    name: [17, 3.5, 20, 3],
+    text: [[17, 10, 37, 13.5]],
+    main: [17, 28, 8, 3],
+  },
+}
+
+const placed = ([left, top, width, height]: Place) => ({
+  left: `${left}em`,
+  top: `${top}em`,
+  width: `${width}em`,
+  height: `${height}em`,
+})
+
+/** The dialog in small, with one em for each rem it really has. */
+export function DialogPreview(props: { look: DialogLook }) {
+  const items = usePreviewItems(() => undefined)
+  const parts = () => dialogs[props.look]
+  const width = () => parts().sheet[0] + parts().sheet[2]
+  return (
+    <span class="absolute inset-0 flex items-center justify-center text-[calc(100cqw/76)]">
+      <span
+        class="relative block shrink-0"
+        style={{
+          width: `${width()}em`,
+          height: `${parts().sheet[3]}em`,
+          '--tint': items()[0]?.tint ?? 'oklch(0.6 0 0)',
+        }}
+      >
+        <span
+          class="absolute overflow-hidden rounded-[1.75em] bg-raised shadow-float"
+          style={placed(parts().sheet)}
+        >
+          <span class="block h-[20em] bg-tint-fade [--tint-end:var(--raised)]" />
+        </span>
+        <span class="absolute" style={placed(parts().cover)}>
+          <Cover
+            src={items()[0]?.imageUrl ?? null}
+            title=""
+            tint={items()[0]?.tint}
+            class={props.look === 'wide' ? 'rounded-none rounded-l-[1.75em]' : 'rounded-[1em]'}
+          />
+        </span>
+        <span class="absolute rounded-full bg-foreground/80" style={placed(parts().name)} />
+        <For each={parts().text}>
+          {(place) => (
+            <span
+              class="absolute bg-[repeating-linear-gradient(var(--line-strong)_0_1em,transparent_1em_2.5em)]"
+              style={placed(place)}
+            />
+          )}
+        </For>
+        <span class="absolute rounded-full bg-finished" style={placed(parts().main)} />
+      </span>
+    </span>
   )
 }
 

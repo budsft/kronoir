@@ -1,17 +1,15 @@
-/* A title opened as a spread: its cover on the left, a page about it on the
-   right. It starts as the cover it was opened from, folded shut, and goes back
-   there. `aim` in peek-state.ts measures the way. */
+/* A title opened as a dialog. It starts as the cover it was opened from, folded
+   shut, and goes back there. `aim` in peek-state.ts measures the way. What each
+   look puts where is in spread.tsx. */
 
 @layer components {
   .spread {
-    --height: min(41rem, calc(100dvh - 3rem));
+    --height: min(var(--tall), calc(100dvh - 3rem));
     position: fixed;
     inset: 0;
-    width: min(61rem, calc(100vw - 3rem));
+    width: min(var(--wide), calc(100vw - 3rem));
     height: var(--height);
     margin: auto;
-    overflow: hidden;
-    border-radius: var(--radius-xl);
     transform-origin: 0 0;
     clip-path: inset(-6rem round var(--radius-xl));
     transition:
@@ -20,10 +18,30 @@
       opacity 220ms ease;
   }
 
+  .spread[data-look='wide'] {
+    --wide: 68.5rem;
+    --tall: 26rem;
+  }
+
+  .spread[data-look='column'] {
+    --wide: 54rem;
+    --tall: 33rem;
+  }
+
+  .spread[data-look='letterhead'] {
+    --wide: 52rem;
+    --tall: 36rem;
+  }
+
+  .spread[data-look='overhang'] {
+    --wide: 57rem;
+    --tall: 33rem;
+  }
+
   .spread[data-starting-style],
   .spread[data-ending-style] {
     transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(var(--from-scale, 0.96));
-    clip-path: inset(0 var(--fold, 0px) 0 0 round var(--from-radius, var(--radius-xl)));
+    clip-path: inset(var(--fold, 0px) round var(--from-radius, var(--radius-xl)));
     opacity: var(--from-opacity, 0);
   }
 
@@ -48,5 +66,11 @@
     [data-ending-style] > * > & {
       transition: opacity 120ms ease;
     }
+  }
+
+  /* What went wrong is told beside the cover, below the buttons in the corner. */
+  .spread > * > [role='alert'] {
+    align-self: center;
+    margin: 3.5rem 2rem 2rem;
   }
 }
