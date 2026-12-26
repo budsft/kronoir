@@ -218,6 +218,33 @@ test('covers are as large as chosen, for every shelf or for one', async ({ page,
   expect(await width('/anime/timeline')).toBeGreaterThan(timeline)
 })
 
+test('glass fills its card at every size and never runs into the next', async ({ page, kronoir }) => {
+  const shares: number[] = []
+  for (const size of ['s', 'xl']) {
+    await kronoir.settings({ ...views('glass'), layout: { sizes: { progress: size } } })
+    await page.goto('/anime/progress')
+    const card = page.locator('.glass').first()
+    await expect(card).toBeVisible()
+    const { outer, layers } = await card.evaluate((element) => {
+      const box = (of: Element) => {
+        const { left, right, top, bottom } = of.getBoundingClientRect()
+        return { left, right, top, bottom }
+      }
+      return { outer: box(element), layers: [...element.querySelectorAll('.glass-edge')].map(box) }
+    })
+    // The rounded corners of a layer are inside its box, so a little is left over.
+    const spare = (outer.right - outer.left) * 0.03
+    const left = Math.min(...layers.map((layer) => layer.left))
+    const right = Math.max(...layers.map((layer) => layer.right))
+    expect(left).toBeGreaterThan(outer.left - spare)
+    expect(right).toBeLessThan(outer.right + spare)
+    expect(Math.min(...layers.map((layer) => layer.top))).toBeGreaterThan(outer.top - spare)
+    expect(Math.max(...layers.map((layer) => layer.bottom))).toBeLessThan(outer.bottom + spare)
+    shares.push((right - left) / (outer.right - outer.left))
+  }
+  expect(shares[1]).toBeCloseTo(shares[0]!, 2)
+})
+
 test('a list says how many titles its limit leaves out', async ({ page, kronoir }) => {
   await kronoir.settings({ shelves: { game: { progress: { limits: { completed: 2 } } } } })
   await page.goto('/game/progress?tab=completed')

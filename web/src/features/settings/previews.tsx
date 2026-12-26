@@ -80,7 +80,7 @@ export function SizePreview() {
 export function GlassPreview(props: { look: GlassSettings; media?: Media }) {
   const items = usePreviewItems(() => props.media)
   return (
-    <div class="mb-9 grid max-w-3xl grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3 pt-4 [&>:nth-child(n+3)]:max-sm:hidden">
+    <div class="mb-9 grid max-w-3xl grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3 pt-1 [&>:nth-child(n+3)]:max-sm:hidden">
       <For each={items()} keyed={(item) => `${item.media}-${item.id}`}>
         {(item) => <GlassCard item={item()} look={props.look} />}
       </For>

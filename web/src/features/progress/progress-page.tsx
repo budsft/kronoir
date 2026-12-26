@@ -155,7 +155,7 @@ function Lists(props: { page: ProgressData; media: Media; tab: Tab; layout: Layo
 const grids: Record<Exclude<Layout, 'boxes'>, string> = {
   compact: 'wide-covers gap-5',
   poster: 'covers',
-  glass: 'wide-covers gap-x-3 gap-y-10 pt-6',
+  glass: 'wide-covers gap-3 pt-3',
 }
 
 function Titles(props: { items: readonly ProgressItem[]; media: Media; layout: Layout }) {

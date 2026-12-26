@@ -78,7 +78,7 @@ export function GlassCard(props: {
           <div ref={(element) => (front = element)} class="glass-front">
             <span class="glass-reflection" aria-hidden="true" />
             <div class="glass-text">
-              <p class="flex items-center gap-2 text-[0.8125rem] text-white/85">
+              <p class="flex items-center gap-2 text-[clamp(0.8125rem,4.2cqi,1.25rem)] text-white/85">
                 <OnAir item={props.item} class="shrink-0" />
                 <span class="truncate">{cardLabel(props.item)}</span>
                 <Show when={props.item.activity}>
@@ -87,19 +87,19 @@ export function GlassCard(props: {
                   )}
                 </Show>
               </p>
-              <h3 class="display mt-1 line-clamp-2 pr-9 text-[1.375rem] leading-[1.08]">
+              <h3 class="display mt-1 line-clamp-2 pr-9 text-[clamp(1.25rem,7cqi,2.5rem)] leading-[1.08]">
                 {props.item.title}
               </h3>
             </div>
             <Show when={props.item.completedAt !== null}>
-              <span class="absolute right-[6cqi] top-[6cqi] size-11">
+              <span class="absolute right-[5.5cqi] top-[5.5cqi] size-11">
                 <StatusMark status={props.item.status} media={props.item.media} />
               </span>
             </Show>
             <span class="glass-sheen" aria-hidden="true" />
             <TimelineLink
               item={props.item}
-              class="pointer-events-auto absolute bottom-[5cqi] right-[5cqi] text-white opacity-0 transition-opacity hover:bg-white/20 hover:text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
+              class="pointer-events-auto absolute bottom-[4.6cqi] right-[4.6cqi] text-white opacity-0 transition-opacity hover:bg-white/20 hover:text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
             />
           </div>
         </div>

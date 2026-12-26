@@ -2,8 +2,9 @@ import type { CoverSize, Media } from '~/api/types'
 import { settings } from './session'
 
 /**
- * The least width of a cover at each size, for each way to show one. A row
- * takes as many as fit.
+ * The least width of a cover at each size, for each way to show one. For
+ * Glass3D it is the width of the glass, not of the cover inside. A row takes as
+ * many as fit.
  */
 const widths = {
   timeline: { s: '7.25rem', m: '9.5rem', l: '12.5rem', xl: '16rem' },
