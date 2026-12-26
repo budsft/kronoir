@@ -1,0 +1,240 @@
+/* A poster on the progress page. At rest a shade in the colour of the cover
+   carries the name; looked at, both make way, and a light follows the pointer
+   over the cover. `lit` in app.css does the edge and the glow. As there, what
+   comes is quicker than what goes. */
+
+@layer components {
+  .poster {
+    --shade: oklch(from var(--tint) 0.14 min(c, 0.035) h);
+    position: relative;
+    min-width: 0;
+    container-type: inline-size;
+    /* Room for the half of the date that hangs below the cover. */
+    padding-bottom: 0.875rem;
+  }
+
+  .poster-body {
+    position: relative;
+    border-radius: var(--radius-md);
+    pointer-events: none;
+  }
+
+  .poster-art {
+    position: relative;
+    overflow: hidden;
+    border-radius: inherit;
+
+    & img {
+      filter: brightness(0.92) saturate(0.94);
+    }
+  }
+
+  .poster-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to top,
+      var(--shade),
+      color-mix(in oklab, var(--shade) 91%, transparent) 21%,
+      color-mix(in oklab, var(--shade) 52%, transparent) 42%,
+      color-mix(in oklab, var(--shade) 13%, transparent) 64%,
+      transparent 82%
+    );
+    transition: opacity 760ms ease 60ms;
+  }
+
+  .poster-name {
+    position: absolute;
+    inset: auto 0.875rem 1.625rem;
+    color: oklch(0.97 0.012 88);
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 10.5cqi, 1.875rem);
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+    text-shadow: 0 0.125rem 0.75rem var(--shade);
+    transition:
+      opacity 640ms ease 160ms,
+      translate 760ms var(--ease-glide) 100ms;
+
+    & > span {
+      display: -webkit-box;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      hyphens: auto;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+    }
+
+    /* The way to the timeline is always there for touch. */
+    @media (pointer: coarse) {
+      padding-right: 2.25rem;
+    }
+  }
+
+  /* Without a cover to look at, the name stays. */
+  .poster-art:has(img) > :is(.poster-shade, .poster-name) {
+    @variant pointed {
+      opacity: 0;
+      transition-delay: 0s;
+      transition-duration: 420ms;
+    }
+  }
+
+  .poster-art:has(img) > .poster-name {
+    @variant pointed {
+      translate: 0 0.5rem;
+      transition-duration: 280ms, 420ms;
+    }
+  }
+
+  .poster-light {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    mix-blend-mode: soft-light;
+    opacity: 0;
+    transition: opacity 760ms ease;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 170cqi;
+      aspect-ratio: 1;
+      /* Mostly white, or the dark highlight of a light theme would be a shadow. */
+      --beam: color-mix(in oklab, var(--highlight) 35%, white);
+      background: radial-gradient(
+        closest-side,
+        var(--beam),
+        color-mix(in oklab, var(--beam) 35%, transparent) 45%,
+        transparent
+      );
+      translate: calc(-50% + var(--x, 0) * 50cqi) calc(-50% + var(--y, 0) * 75cqi);
+      transition: translate 220ms ease-out;
+    }
+
+    @variant pointed {
+      opacity: 0.8;
+      transition-duration: 480ms;
+    }
+  }
+
+  /* The dialog brings back the bare cover, and its marks return to it. */
+  .poster-marks {
+    transition: opacity 640ms ease 160ms;
+
+    [data-away] & {
+      opacity: 0;
+    }
+  }
+
+  .poster-chin {
+    --mark: var(--muted-foreground);
+    --rim: color-mix(in oklab, var(--foreground) 20%, var(--raised));
+    position: absolute;
+    /* Above the glow that `lit` lays over the cover. */
+    z-index: 1;
+    inset: auto 0.375rem 0;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    width: fit-content;
+    margin-inline: auto;
+    padding: 0.3125rem 0.6875rem 0.3125rem 0.5625rem;
+    border: 1px solid var(--rim);
+    border-radius: 99px;
+    background: var(--raised);
+    box-shadow:
+      0 0 0 0 var(--highlight),
+      0 0.375rem 1rem -0.25rem var(--shadow);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.125rem;
+    white-space: nowrap;
+    translate: 0 50%;
+    transition:
+      border-color 680ms ease,
+      box-shadow 680ms ease;
+
+    & > i {
+      color: var(--mark);
+    }
+
+    &[data-today] {
+      --mark: var(--now);
+      --rim: color-mix(in oklab, var(--now) 50%, var(--raised));
+      background: color-mix(in oklab, var(--now) 11%, var(--raised));
+    }
+
+    /* Its edge is one with the edge of the cover. */
+    @variant pointed {
+      border-color: var(--highlight);
+      box-shadow:
+        0 0 0 1px var(--highlight),
+        0 0.375rem 1rem -0.25rem var(--shadow);
+      transition-duration: 420ms;
+    }
+  }
+
+  /* Both ways to tell the date are there, but only one has a width. They roll
+     past each other while the pill becomes as wide as the other. Browsers that
+     cannot animate that yet change it at once. */
+  .poster-date {
+    display: flex;
+    min-width: 0;
+    interpolate-size: allow-keywords;
+  }
+
+  .poster-when,
+  .poster-also {
+    width: max-content;
+    min-width: 0;
+    overflow: hidden;
+    transition:
+      width 620ms var(--ease-glide),
+      opacity 480ms ease,
+      translate 620ms var(--ease-glide);
+
+    /* A date that has lost its verb still starts like a sentence. */
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+
+  .poster-also {
+    width: 0;
+    opacity: 0;
+    translate: 0 0.75rem;
+
+    @variant pointed {
+      width: max-content;
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 420ms, 360ms, 420ms;
+    }
+  }
+
+  .poster-when:has(+ .poster-also) {
+    @variant pointed {
+      width: 0;
+      opacity: 0;
+      translate: 0 -0.75rem;
+      transition-duration: 420ms, 240ms, 420ms;
+    }
+  }
+
+  @container (width < 11rem) {
+    .poster-verb {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .poster-light::before {
+      translate: -50% -50%;
+    }
+  }
+}

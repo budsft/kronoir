@@ -4,11 +4,14 @@ import { cn } from '~/lib/cn'
 import { statusColor, statusIcon, statusLabel } from '~/lib/media'
 
 /** The status of a title as a badge on its cover. Not started shows nothing. */
-export function StatusMark(props: { status: Status; media: Media }) {
+export function StatusMark(props: { status: Status; media: Media; class?: string }) {
   return (
     <Show when={props.status !== 'planned'}>
       <span
-        class="absolute bottom-2 left-2 flex size-7 items-center justify-center rounded-full status-solid shadow-float"
+        class={cn(
+          'absolute bottom-2 left-2 flex size-7 items-center justify-center rounded-full status-solid shadow-float',
+          props.class,
+        )}
         style={{ '--status': statusColor(props.status) }}
         title={statusLabel(props.status, props.media)}
       >

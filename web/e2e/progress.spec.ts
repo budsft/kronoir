@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import type { ProgressPage } from '../src/api/types'
 import { expect, expectConsole, test } from './test'
 
 const views = (layout: string, media = 'anime') => ({
@@ -210,6 +211,65 @@ test('anime on the air stand apart, but every box is on the same shelves', async
   await page.goto('/anime/progress')
   await expect(page.locator('.box')).toHaveCount((await kronoir.titles('anime')).length)
   await expect(page.locator('.boxes')).toHaveCount(1)
+})
+
+test('a poster makes way for its cover, and settles once its title is closed', async ({ page, kronoir }) => {
+  await kronoir.settings(views('poster'))
+  const [title] = await kronoir.titles('anime')
+  await page.goto('/anime/progress')
+  const poster = page.locator('.poster').first()
+  const name = poster.getByRole('heading')
+  const open = poster.getByRole('button', { name: title!.title, exact: true })
+  const dialog = page.getByRole('dialog', { name: title!.title })
+  const lit = (is: boolean) => expect(name).toHaveCSS('opacity', is ? '0' : '1')
+  await lit(false)
+  await expect(poster.locator('.poster-chin')).toBeVisible()
+  await poster.hover()
+  await lit(true)
+
+  // The pointer and the focus are still there, but the title was just closed.
+  await open.click()
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await lit(false)
+  await poster.hover({ position: { x: 40, y: 60 } })
+  await lit(true)
+  await page.mouse.move(0, 0)
+  await lit(false)
+
+  // With the keyboard, the light keeps showing where the focus is.
+  await page.keyboard.press('Shift')
+  await open.focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(open).toBeFocused()
+  await lit(true)
+})
+
+test('a title on the air today has a light in every view', async ({ page, kronoir }) => {
+  const [title] = await kronoir.titles('anime')
+  await page.route('**/api/progress/anime?**', async (route) => {
+    const response = await route.fetch()
+    const list = (await response.json()) as ProgressPage
+    for (const item of list.airing.items) item.airsToday = item.id === title!.id
+    await route.fulfill({ response, json: list })
+  })
+  for (const [layout, card] of [
+    ['compact', 'article'],
+    ['poster', '.poster'],
+    ['glass', '.glass'],
+    ['boxes', '.box'],
+  ] as const) {
+    await kronoir.settings(views(layout))
+    await page.goto('/anime/progress')
+    const lights = page.locator(card).filter({ has: page.locator('.on-air') })
+    await expect(lights).toHaveCount(1)
+    await expect(lights).toContainText(title!.title)
+    await expect(lights.locator('.on-air').last()).toBeVisible()
+  }
 })
 
 test('covers are as large as chosen, for every shelf or for one', async ({ page, kronoir }) => {

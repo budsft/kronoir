@@ -53,7 +53,7 @@ bun run e2e                                  # browser, about 40 seconds
 
 - Solid 2 is not Solid 1. `web/node_modules/solid-js/CHEATSHEET.md` lists the differences. Read signals and props in JSX, in memos or in the first function of an effect. A `Show` or `For` child that returns plain text is not tracked.
 - `aria-*` attributes take `'true'`, `'false'` or `undefined`, not booleans.
-- Style with Tailwind and the tokens in `styles/app.css`. What moves in many steps has a CSS file of its own beside its component, such as the menu, the title dialog, Glass3D and TheBox. They are imported in `app.css` so that the layers stay in order.
+- Style with Tailwind and the tokens in `styles/app.css`. What moves in many steps has a CSS file of its own beside its component, such as the menu, the title dialog, posters, Glass3D and TheBox. They are imported in `app.css` so that the layers stay in order.
 - Take colours only from the tokens, or a theme will miss them. `now` is for today and what is on the air, `highlight` for what the pointer or the keyboard is at, and each status has its own colour, through `status-solid`, `status-soft` and `status-text`.
 - Height is precious. A page has one row above its content, `TopRow`, and nothing is fixed but the tab of the menu. A tool that is not always needed comes when the pointer is near, and is always there for touch and the keyboard.
 - Everything works by keyboard and by touch, in every theme, at 360 pixels, and with reduced motion.

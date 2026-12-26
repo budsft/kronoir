@@ -65,6 +65,15 @@ export function ahead(days: number) {
   return `in ${plural(Math.round(days / 30), 'month')}`
 }
 
+/** How long until an instant on the same day: "in 3 h 10 min", "in 25 min", "now". */
+export function until(instant: number, now: number) {
+  const minutes = Math.ceil((instant - now) / 60_000)
+  if (minutes <= 0) return 'now'
+  const hours = Math.floor(minutes / 60)
+  const parts = [hours > 0 && `${hours} h`, minutes % 60 > 0 && `${minutes % 60} min`]
+  return `in ${parts.filter(Boolean).join(' ')}`
+}
+
 /** How long ago an instant was: "just now", "5 minutes ago", "yesterday". */
 export function since(instant: number, now: number) {
   const minutes = Math.max(0, Math.floor((now - instant) / 60_000))

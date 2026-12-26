@@ -3,6 +3,8 @@
 @import '@fontsource-variable/instrument-sans/wght.css';
 @import '@fontsource-variable/bodoni-moda/opsz.css';
 @import '@fontsource-variable/bodoni-moda/opsz-italic.css';
+@import '../components/on-air.css';
+@import '../features/progress/poster.css';
 @import '../features/progress/glass.css';
 @import '../features/progress/boxes.css';
 @import '../features/title/packing.css';
@@ -260,20 +262,28 @@
   --shadow-float: 0 1px 1px var(--shadow), 0 12px 32px -8px var(--shadow);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-glide: cubic-bezier(0.3, 0.15, 0.2, 1);
 }
 
 /* Where everything fits into the top row, but only with short labels. */
 @custom-variant snug (@media (80rem <= width < 94rem));
 
 /* Looked at with the pointer or the keyboard: the `group` an element is in, or
-   the element itself. A tap does not count, it would never end. */
+   the element itself. A tap does not count, it would never end. A card whose
+   title is open counts until its cover is back, and then rests, although the
+   pointer or the focus may still be there. peek-state.ts says which it is. */
 @custom-variant pointed {
   @media (hover: hover) {
-    &:where(.group:hover, .group:hover *) {
+    &:where(.group:not([data-resting='all']):hover, .group:not([data-resting='all']):hover *) {
       @slot;
     }
   }
-  &:where(.group:has(:focus-visible), .group:has(:focus-visible) *) {
+  &:where(
+    .group:not([data-resting]):has(:focus-visible),
+    .group:not([data-resting]):has(:focus-visible) *,
+    .group[data-away],
+    .group[data-away] *
+  ) {
     @slot;
   }
 }
@@ -327,13 +337,13 @@
   color: color-mix(in oklab, var(--status) 68%, var(--foreground));
 }
 
-/* A cover that answers the pointer: it rises, its edge lights up and glows.
-   It listens to the `group` it is in, or to itself, and does the same for the
-   keyboard. */
+/* A cover that answers the pointer: it rises, its edge lights up and glows. The
+   light comes quickly and takes its time to go. It listens to the `group` it is
+   in, or to itself, and does the same for the keyboard. */
 @utility lit {
   transition:
-    translate 380ms var(--ease-out),
-    box-shadow 380ms var(--ease-out);
+    translate 680ms var(--ease-glide),
+    box-shadow 680ms var(--ease-glide);
 
   &::after {
     content: '';
@@ -342,15 +352,15 @@
     border-radius: inherit;
     box-shadow: inset 0 0 1.5rem color-mix(in oklab, var(--highlight) 26%, transparent);
     opacity: 0;
-    transition: opacity 450ms ease;
+    transition: opacity 760ms ease;
     pointer-events: none;
   }
 
   & img {
     transition:
-      scale 500ms var(--ease-out),
-      filter 500ms ease,
-      opacity 500ms ease;
+      scale 800ms var(--ease-glide),
+      filter 680ms ease,
+      opacity 680ms ease;
   }
 
   @variant pointed {
@@ -359,16 +369,25 @@
       0 0 0 2px var(--highlight),
       0 0 1.75rem -0.125rem color-mix(in oklab, var(--highlight) 46%, transparent),
       0 1.125rem 2.5rem -0.5rem var(--shadow);
+    transition-duration: 420ms;
 
     &::after {
       opacity: 1;
+      transition-duration: 480ms;
     }
 
     & img {
       scale: 1.035;
       filter: brightness(1.05);
       opacity: 1;
+      transition-duration: 560ms;
     }
+  }
+
+  /* The cover that comes back from the dialog is as large and bright as this. */
+  &:where(.group[data-away], .group[data-away] *) img {
+    scale: 1;
+    filter: none;
   }
 
   @media (prefers-reduced-motion: reduce) {

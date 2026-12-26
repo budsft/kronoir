@@ -1,11 +1,12 @@
 import { createEffect, createSignal, createUniqueId, onCleanup, Show, untrack } from 'solid-js'
 import type { BoxSettings, ProgressItem } from '~/api/types'
 import { Cover } from '~/components/cover'
+import { OnAir, OnAirBadge } from '~/components/on-air'
 import { StatusMark } from '~/components/status-mark'
 import { isAway, openPeek } from '~/features/title/peek-state'
 import { now } from '~/lib/clock'
 import { settings } from '~/lib/session'
-import { OnAir, TimelineLink } from './cards'
+import { TimelineLink } from './cards'
 import { playtime, progressLabel } from './labels'
 import { followPointer, lean, straighten } from './pointer'
 
@@ -355,6 +356,7 @@ export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
                 <Show when={props.item.completedAt !== null}>
                   <StatusMark status={props.item.status} media={props.item.media} />
                 </Show>
+                <OnAirBadge item={props.item} />
                 <Show when={props.item.activity}>
                   {(activity) => (
                     <span class="figures absolute left-2 top-2 rounded-full bg-background/85 px-2.5 py-1 text-xs font-medium">
@@ -393,7 +395,7 @@ export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
           <div class="box-label">
             <h3 class="box-title">{props.item.title}</h3>
             <p class="box-date">
-              <OnAir item={props.item} class="mr-1 size-1.5 align-middle" />
+              <OnAir item={props.item} class="ml-1 mr-2 size-1.5 align-middle" />
               {label()}
             </p>
           </div>

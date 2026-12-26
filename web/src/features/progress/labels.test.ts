@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { DateField, ProgressItem } from '~/api/types'
 import { DAY } from '~/lib/dates'
-import { playtime, progressLabel } from './labels'
+import { dateParts, playtime, progressLabel } from './labels'
 
 const now = new Date(2026, 9, 10, 12).getTime()
 
@@ -35,7 +35,7 @@ describe('progressLabel', () => {
     expect(label('released')).toBe('Released 9 days ago')
     expect(label('upcoming', { releasedOn: '2026-10-12' })).toBe('Releases in 2 days')
     expect(label('upcoming', { releasedOn: '2026-10-10' })).toBe('Released today')
-    expect(label('released', { releasedOn: null })).toBe('No release date yet')
+    expect(label('released', { releasedOn: null })).toBe('No release date')
     expect(label('released', {}, 'exact')).toMatch(/^Released .*2026$/)
   })
 
@@ -62,6 +62,47 @@ describe('progressLabel', () => {
       unlocked: 0,
     }
     expect(label('last-played', { media: 'game', activity })).toBe('Played 2 days ago')
+  })
+})
+
+describe('dateParts', () => {
+  const parts = (
+    field: DateField,
+    extra?: Partial<ProgressItem>,
+    format: 'relative' | 'exact' = 'relative',
+  ) => dateParts(item(extra), { field, format }, now)
+
+  test('a date is also told the other way', () => {
+    const exact = parts('released', {}, 'exact')
+    expect(parts('released')).toMatchObject({ verb: 'Released', when: '9 days ago', also: exact.when })
+    expect(exact.also).toBe('9 days ago')
+    expect(parts('released', { releasedOn: null }).also).toBeNull()
+  })
+
+  test('an episode today counts down, and then names the next one', () => {
+    const tonight = new Date(2026, 9, 10, 15, 25).getTime()
+    expect(parts('airing', { airsToday: true, nextAiringAt: tonight })).toMatchObject({
+      also: 'in 3 h 25 min',
+      today: true,
+    })
+    expect(parts('airing', { airsToday: true, nextAiringAt: tonight + 7 * DAY }).also).toMatch(/^Next .*17/)
+    expect(parts('airing', { nextAiringAt: tonight + DAY })).toMatchObject({
+      also: expect.stringMatching(/11.*(15|3):25/),
+      today: false,
+    })
+  })
+
+  test('only what comes out or airs today is about today', () => {
+    expect(parts('released', { releasedOn: '2026-10-10' }).today).toBe(true)
+    expect(parts('last-aired', { media: 'tv', airsToday: true })).toMatchObject({
+      when: 'today',
+      today: true,
+    })
+    expect(parts('completed', { status: 'finished', completedAt: now }).today).toBe(false)
+  })
+
+  test('a game that was never played says so by its field', () => {
+    expect(parts('last-played', { media: 'game' }).field).toBe('released')
   })
 })
 

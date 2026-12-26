@@ -26,11 +26,17 @@ export const isAway = (title: Pick<Peeked, 'media' | 'id'>) =>
 /** The cover it was opened from, and the dialog that unfolds from it. */
 let origin: HTMLElement | null = null
 let spread: { dialog: HTMLElement; cover: HTMLElement } | null = null
+/** The card around that cover, which stays lit until the cover is back. */
+let card: { element: HTMLElement; byKeyboard: boolean } | null = null
 
 /** The invented titles of the settings previews have nothing to show. */
 export function openPeek(title: Peeked, cover: HTMLElement | null = null) {
   if (title.id <= 0) return
+  putBack()
   origin = cover
+  const element = cover?.closest<HTMLElement>('.group')
+  card = element ? { element, byKeyboard: element.querySelector(':focus-visible') !== null } : null
+  element?.setAttribute('data-away', '')
   setPeeked(title)
   setAway(title)
 }
@@ -43,9 +49,37 @@ export function closePeek() {
 /** The dialog or panel is gone. */
 export function peekClosed() {
   spread = null
+  putBack()
+  setAway(null)
+}
+
+/** The cover is on the page again, and its card settles. */
+function putBack() {
   if (origin) origin.style.visibility = ''
   origin = null
-  setAway(null)
+  if (!card) return
+  card.element.removeAttribute('data-away')
+  // With the keyboard, the light shows where the focus is.
+  if (!card.byKeyboard) rest(card.element)
+  card = null
+}
+
+/**
+ * Lets a card go back to normal while the pointer may still be over it, and
+ * although the focus returns to it. Moving the pointer lights it up again, and
+ * the next key shows the focus.
+ */
+function rest(element: HTMLElement) {
+  element.dataset.resting = 'all'
+  const waking = new AbortController()
+  const { signal } = waking
+  const wake = () => {
+    delete element.dataset.resting
+    waking.abort()
+  }
+  element.addEventListener('pointermove', () => (element.dataset.resting = 'focus'), { signal, once: true })
+  element.addEventListener('focusout', wake, { signal })
+  document.addEventListener('keydown', wake, { signal })
 }
 
 /** Registers the dialog once it stands where it will be. */
