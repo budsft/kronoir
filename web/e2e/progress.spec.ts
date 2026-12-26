@@ -44,6 +44,18 @@ test('every list keeps its own view, on every device', async ({ page, browser, k
   await phone.close()
 })
 
+test('a list that is opened again shows its own titles', async ({ page, kronoir }) => {
+  const names = {
+    Watching: (await kronoir.titles('anime')).map((item) => item.title),
+    Completed: (await kronoir.titles('anime', 'completed')).map((item) => item.title),
+  }
+  await page.goto('/anime/progress')
+  for (const tab of ['Watching', 'Completed', 'Watching', 'Completed'] as const) {
+    await page.getByRole('link', { name: new RegExp(`^${tab}`) }).click()
+    await expect(page.locator('article h3')).toHaveText(names[tab])
+  }
+})
+
 test('a view that cannot be saved is taken back', async ({ page }) => {
   expectConsole('500')
   await page.goto('/tv/progress')

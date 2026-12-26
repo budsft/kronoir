@@ -37,6 +37,11 @@ export const queryClient = new QueryClient({
       gcTime: 30 * MINUTE,
       retry: (failures, error) =>
         failures < 2 && error instanceof ApiError && (error.status === 0 || error.status >= 500),
+      // Solid merges each answer into the one on the page. If it gets an answer
+      // a second time, it only looks for changes on the outermost level, takes
+      // it for what is there already, and leaves the wrong titles in place. A
+      // copy is new every time.
+      select: (answer) => structuredClone(answer),
     },
   },
 })

@@ -32,6 +32,18 @@ test('shelves answer while typing, the provider follows', async ({ page, kronoir
   await expect(page.getByRole('button', { name: found.title })).toBeVisible()
 })
 
+test('a search that is repeated shows its own results', async ({ page, kronoir }) => {
+  kronoir.providers.answer('/tenrai/anime?', { body: { data: [], pagination: { has_next_page: false } } })
+  const [first, second] = await kronoir.titles('anime')
+  await page.goto('/anime/progress')
+  await page.keyboard.press('Control+k')
+  const known = page.getByRole('region', { name: 'On your shelves' })
+  for (const { title } of [first!, second!, first!, second!]) {
+    await page.getByRole('searchbox').fill(title)
+    await expect(known.getByRole('button', { name: title }).first()).toBeVisible()
+  }
+})
+
 test('saved titles are found while the provider is down', async ({ page, kronoir }) => {
   expectConsole('502')
   const [game] = await kronoir.titles('game')
