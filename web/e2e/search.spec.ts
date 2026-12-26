@@ -49,6 +49,8 @@ test('saved titles are found while the provider is down', async ({ page, kronoir
 
 test('a finished title is shown in the journey', async ({ page, kronoir }) => {
   const [title] = (await kronoir.titles('movie', 'completed')).toReversed()
+  // A slow machine still gets as far as asking the provider.
+  kronoir.providers.answer('/tmdb/search/movie', { body: { results: [] } })
   await page.goto('/')
   await page.keyboard.press('Control+k')
   await page.getByRole('button', { name: 'Movies' }).click()

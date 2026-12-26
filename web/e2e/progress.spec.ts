@@ -131,6 +131,8 @@ test('a case that is turned by dragging does not open the title', async ({ page,
 })
 
 test('boxes stay inside the page on every shelf', async ({ page, kronoir }) => {
+  // Four boxes open one after the other, drawn without a graphics card.
+  test.slow()
   for (const shelfVersion of ['a', 'b']) {
     await kronoir.settings({
       ...views('boxes'),
