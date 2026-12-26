@@ -1,8 +1,8 @@
-//! The days on which seasons start, from TheTVDB.
+//! Genres of shows and the days on which their seasons start, from TheTVDB.
 
 use std::time::Duration;
 
-use serde::Deserialize;
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::json;
 use tokio::sync::Mutex;
 
@@ -12,7 +12,7 @@ use super::{
 };
 use crate::clock::iso_date;
 
-const MISSING_KEY: &str = "Corrected season dates need a TVDB_API_KEY on the server";
+const MISSING_KEY: &str = "Genres and season dates of TheTVDB need a TVDB_API_KEY on the server";
 
 pub struct Tvdb {
     transport: Transport,
@@ -33,6 +33,17 @@ struct Granted {
 }
 
 #[derive(Deserialize)]
+struct Series {
+    #[serde(default, deserialize_with = "lenient_list")]
+    genres: Vec<Genre>,
+}
+
+#[derive(Deserialize)]
+struct Genre {
+    name: String,
+}
+
+#[derive(Deserialize)]
 struct Episodes {
     #[serde(default, deserialize_with = "lenient_list")]
     episodes: Vec<Episode>,
@@ -46,7 +57,7 @@ struct Episode {
 impl Tvdb {
     pub fn new(http: reqwest::Client, base: String, key: Option<String>) -> Self {
         // TheTVDB names no limit. This rate was fine when it was tried.
-        let limits = Limits { spacing: Duration::from_millis(50), per_minute: None, open: 8 };
+        let limits = Limits { spacing: Duration::from_millis(30), per_minute: None, open: 8 };
         Self {
             transport: Transport::new("TheTVDB", http, limits, Duration::from_secs(10)),
             base,
@@ -76,6 +87,15 @@ impl Tvdb {
         Ok(granted.data.token)
     }
 
+    /// The names of a show's genres.
+    pub async fn genres(&self, lane: Lane, series_id: i64) -> Result<Vec<String>, ProviderError> {
+        // "Short" leaves out the cast and the pictures.
+        let series: Series = self
+            .read(lane, &format!("/series/{series_id}/extended"), &[("short", "true".into())])
+            .await?;
+        Ok(series.genres.into_iter().map(|genre| genre.name).collect())
+    }
+
     /// The day of a season's first episode, in the order in which it aired.
     /// `None` if TheTVDB has no date for it.
     pub async fn premiere(
@@ -84,14 +104,25 @@ impl Tvdb {
         series_id: i64,
         season: i64,
     ) -> Result<Option<String>, ProviderError> {
-        let url = format!("{}/series/{series_id}/episodes/official", self.base);
-        let query = [("page", 0), ("season", season)];
+        let path = format!("/series/{series_id}/episodes/official");
+        let query = [("page", "0".into()), ("season", season.to_string())];
+        let season: Episodes = self.read(lane, &path, &query).await?;
+        Ok(season.episodes.iter().filter_map(|episode| iso_date(episode.aired.as_deref()?)).min())
+    }
+
+    async fn read<T: DeserializeOwned>(
+        &self,
+        lane: Lane,
+        path: &str,
+        query: &[(&str, String)],
+    ) -> Result<T, ProviderError> {
+        let url = format!("{}{path}", self.base);
         let mut renewed = false;
         loop {
             let token = self.token(lane).await?;
-            let answer: Result<Answer<Episodes>, _> = self
+            let answer: Result<Answer<T>, _> = self
                 .transport
-                .json(lane, || self.transport.http.get(&url).query(&query).bearer_auth(&token))
+                .json(lane, || self.transport.http.get(&url).query(query).bearer_auth(&token))
                 .await;
             match answer {
                 Err(ProviderError::Refused { status: 401, .. }) if !renewed => {
@@ -102,13 +133,7 @@ impl Tvdb {
                         *current = None;
                     }
                 }
-                answer => {
-                    let episodes = answer?.data.episodes;
-                    return Ok(episodes
-                        .iter()
-                        .filter_map(|episode| iso_date(episode.aired.as_deref()?))
-                        .min());
-                }
+                answer => return Ok(answer?.data),
             }
         }
     }
@@ -155,6 +180,14 @@ mod tests {
         let tvdb = Tvdb::new(reqwest::Client::new(), server.uri(), Some("key".into()));
         assert_eq!(tvdb.premiere(Lane::Page, 7, 2).await.unwrap().as_deref(), Some("2026-10-07"));
         assert_eq!(tvdb.premiere(Lane::Page, 7, 3).await.unwrap(), None);
+        Mock::given(path("/series/7/extended"))
+            .and(query_param("short", "true"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                json!({ "data": { "genres": [{ "id": 12, "name": "Drama" }, { "id": 11, "name": "Sport" }] } }),
+            ))
+            .mount(&server)
+            .await;
+        assert_eq!(tvdb.genres(Lane::Page, 7).await.unwrap(), ["Drama", "Sport"]);
         let unknown = tvdb.premiere(Lane::Page, 8, 1).await;
         assert_eq!(unknown, Err(ProviderError::NotFound("TheTVDB")));
     }

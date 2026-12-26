@@ -318,6 +318,7 @@ impl Demo {
                     title.airing_status = Some("Returning Series".into());
                     title.ended_on = Some(self.today.min(date.saturating_add(20.days())).to_string());
                     title.meta.imdb_id = Some(format!("tt{:07}", 1_000_000 + id));
+                    title.meta.tvdb_id = Some(id);
                 }
                 Media::Movie => {
                     title.format = Some("Movie".into());
@@ -378,6 +379,16 @@ impl Demo {
                 .bind(format!("oklch(0.62 0.13 {})", hue(title.external_id)))
                 .execute(&mut *tx)
                 .await?;
+            if title.media == Media::Tv {
+                // Now and then a reality show is among the series.
+                let genre = if title.external_id % 9 == 0 { "Reality" } else { "Drama" };
+                sqlx::query("INSERT INTO show_genres VALUES (?1, json_array(?2), ?3)")
+                    .bind(title.external_id)
+                    .bind(genre)
+                    .bind(now)
+                    .execute(&mut *tx)
+                    .await?;
+            }
             if let Some(app_id) = title.steam_app_id {
                 add_steam_reviews(&mut tx, app_id, now).await?;
             }

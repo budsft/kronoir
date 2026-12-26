@@ -1,8 +1,23 @@
-import type { Category, Settings, TimelinePage, TitleCard } from '~/api/types'
+import type { Category, Settings, ShelfSettings, TimelinePage, TitleCard } from '~/api/types'
 import { isSettled } from '~/lib/media'
 import { steamShare } from '~/lib/steam'
 
 export type CategoryFilter = Category | 'all'
+
+/** What a timeline can be narrowed to. A single category needs no choice. */
+export function categoryTabs(shelf: Pick<ShelfSettings, 'categories' | 'showAll'>): CategoryFilter[] {
+  if (shelf.categories.length < 2) return []
+  return shelf.showAll ? ['all', ...shelf.categories] : shelf.categories
+}
+
+/** The category chosen last, or the first one if that is no longer offered. */
+export function shownCategory(
+  chosen: CategoryFilter,
+  shelf: Pick<ShelfSettings, 'categories' | 'showAll'>,
+): CategoryFilter {
+  const tabs = categoryTabs(shelf)
+  return tabs.includes(chosen) ? chosen : (tabs[0] ?? 'all')
+}
 
 export type Day = {
   date: string

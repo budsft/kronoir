@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 use futures_util::{StreamExt, stream};
 use jiff::tz::TimeZone;
 
-use super::{Sync, Target, premieres::Wanted};
+use super::{Sync, Target, tvdb::Wanted};
 use crate::{
     catalog::{Entry, Page, Part, Window, lifetime},
     clock::{DAY, HOUR, now_ms, today},
@@ -20,8 +20,8 @@ use crate::{
 
 /// How many titles are looked up at the same time.
 const PARALLEL: usize = 8;
-/// Most shows listed for one month and category. With 60, as for movies, four in
-/// ten of the well-known ones would be missing.
+/// Once this many shows are listed for a month and category, no others are looked
+/// up. With 60, as for movies, four in ten well-known ones would be missing.
 const SHOWS: usize = 150;
 /// How many shows are checked before the timeline is told about them.
 const STEP: usize = 40;
@@ -202,6 +202,10 @@ impl Sync {
 
         let mut listed = Listed::default();
         let mut correct = true;
+        // Among the series there are others, which must not take their places.
+        let counts =
+            |entry: &&Entry| category != Category::TvSeries || entry.title.meta.is_established();
+        let mut found = 0;
         for (step, shows) in shows.chunks(STEP).enumerate() {
             let ids: Vec<i64> = shows.iter().map(|show| show.external_id).collect();
             let stale = self.without_detail(Media::Tv, &ids, since).await?;
@@ -218,11 +222,11 @@ impl Sync {
                     let position = (step * STEP + index) as i64;
                     premiere(period, show, stored.remove(&show.external_id), position)
                 })
-                .take(SHOWS - listed.kept.len())
                 .collect();
-            if correct && let Err(error) = self.read_premieres(lane, &wanted(&entries), since).await {
-                // The dates of TMDB have to do until TheTVDB answers again.
-                tracing::warn!(%error, "season dates could not be corrected");
+            found += entries.iter().filter(counts).count();
+            if correct && let Err(error) = self.read_tvdb(lane, category, &entries, since).await {
+                // What TMDB says has to do until TheTVDB answers again.
+                tracing::warn!(%error, "shows could not be looked up at TheTVDB");
                 (correct, listed.incomplete) = (false, true);
             }
             let exact = premieres::stored(&self.db, &ids).await?;
@@ -239,11 +243,27 @@ impl Sync {
                 self.catalog.add_entries(window.id, &entries).await?;
                 self.announce(period);
             }
-            if listed.kept.len() == SHOWS {
+            if found >= SHOWS {
                 break;
             }
         }
         Ok(listed)
+    }
+
+    /// The genres of those that may be series, and the days on which seasons
+    /// start.
+    async fn read_tvdb(
+        &self,
+        lane: Lane,
+        category: Category,
+        entries: &[Entry],
+        since: i64,
+    ) -> Result<()> {
+        if category == Category::TvSeries {
+            let maybe = entries.iter().filter(|entry| entry.title.meta.is_established());
+            self.read_genres(lane, &wanted(maybe)).await?;
+        }
+        self.read_premieres(lane, &wanted(entries), since).await
     }
 
     async fn list_games(&self, lane: Lane, part: &Part, window: &Window) -> Result<Listed> {
@@ -323,7 +343,7 @@ fn premiere(
     stored: Option<(Title, Detail)>,
     position: i64,
 ) -> Option<Entry> {
-    let (title, detail) = stored.filter(|(title, _)| belongs(show.category, title))?;
+    let (title, detail) = stored.filter(|(title, _)| is_known_elsewhere(title))?;
     let first = detail
         .seasons
         .into_iter()
@@ -340,29 +360,16 @@ fn premiere(
     })
 }
 
-/// Whether a show is what its category promises. An empty month is better than
-/// one filled with something else.
-///
-/// TMDB calls nearly everything "Scripted", from drama to award shows, clips and
-/// private projects. A TV series is on a channel, tells a story, and both IMDb
-/// and TheTVDB have it. For the other categories one of the two is enough. Votes
-/// are of no use here, because a series that has yet to start has none.
-fn belongs(category: Category, show: &Title) -> bool {
-    let meta = &show.meta;
-    let (imdb, tvdb) = (meta.imdb_id.is_some(), meta.tvdb_id.is_some());
-    if category != Category::TvSeries {
-        return imdb || tvdb;
-    }
-    let on_a_channel = meta.credits.as_ref().is_some_and(|channels| !channels.is_empty());
-    let tells_a_story = !meta.genres.is_empty()
-        && !meta.genres.iter().any(|genre| matches!(genre.as_str(), "News" | "Reality" | "Talk"));
-    imdb && tvdb && on_a_channel && tells_a_story
+/// Whether anybody else knows the show. Which of them are series is decided when
+/// a page is put together, because the owner can change what counts as one.
+fn is_known_elsewhere(show: &Title) -> bool {
+    show.meta.imdb_id.is_some() || show.meta.tvdb_id.is_some()
 }
 
 /// The listed seasons whose show is known at TheTVDB.
-fn wanted(entries: &[Entry]) -> Vec<Wanted> {
+fn wanted<'a>(entries: impl IntoIterator<Item = &'a Entry>) -> Vec<Wanted> {
     entries
-        .iter()
+        .into_iter()
         .filter_map(|entry| {
             let season = (entry.title.external_id, entry.season_number?);
             Some(Wanted { season, series_id: entry.title.meta.tvdb_id? })

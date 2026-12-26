@@ -5,7 +5,10 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::media::{Category, Media, text_enum};
+use super::{
+    media::{Category, Media, text_enum},
+    series::Genre,
+};
 use crate::error::{Error, Result};
 
 text_enum! {
@@ -198,6 +201,8 @@ pub struct TimelineSettings {
     pub show_adult: bool,
     pub show_korean: bool,
     pub show_chinese: bool,
+    /// Genres of TheTVDB that make a show a series. Without one it is "other".
+    pub series_genres: Vec<Genre>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -239,6 +244,8 @@ pub struct ShelfSettings {
     pub enabled: bool,
     /// Unselected categories are hidden and do not count toward completion.
     pub categories: Vec<Category>,
+    /// Offers all selected categories together, beside each of them.
+    pub show_all: bool,
     /// ISO 3166-1 origin countries. Empty means any. TV and movies only.
     pub countries: Vec<String>,
     /// ISO 639-1 original languages. Empty means any. TV and movies only.
@@ -347,6 +354,7 @@ impl Default for TimelineSettings {
             show_adult: false,
             show_korean: false,
             show_chinese: false,
+            series_genres: Genre::defaults(),
         }
     }
 }
@@ -408,6 +416,7 @@ impl ShelfSettings {
         Self {
             enabled: false,
             categories: media.default_categories().to_vec(),
+            show_all: false,
             countries: Vec::new(),
             languages: Vec::new(),
             sizes: CoverSizes { timeline: SizeChoice::Default, progress: SizeChoice::Default },
@@ -591,6 +600,12 @@ impl Settings {
         if self.timeline.steam_minimum > 99_999 {
             return Err(invalid("the review minimum is at most 99,999"));
         }
+        let genres = &mut self.timeline.series_genres;
+        genres.sort();
+        genres.dedup();
+        if genres.is_empty() {
+            return Err(invalid("choose at least one genre for series"));
+        }
         for badge in self.ratings.badges.values_mut() {
             badge.validate()?;
         }
@@ -709,6 +724,8 @@ mod tests {
             json!({ "shelves": { "movie": { "progress": { "limits": { "current": 0 } } } } }),
             json!({ "shelves": { "movie": { "progress": { "order": { "current": { "field": "last-played" } } } } } }),
             json!({ "timeline": { "steamMinimum": 100_000 } }),
+            json!({ "timeline": { "seriesGenres": [] } }),
+            json!({ "timeline": { "seriesGenres": ["Scripted"] } }),
             json!({ "ratings": { "badges": { "imdb": { "kind": "image", "url": "javascript:alert(1)", "framed": true } }, "artworkAcknowledged": true } }),
             // Custom marks need the acknowledgement.
             json!({ "ratings": { "badges": { "imdb": { "kind": "simple-icon", "slug": "imdb", "color": "", "darkColor": "", "framed": true } } } }),

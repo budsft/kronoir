@@ -124,6 +124,11 @@ export type GameActivity = { summary: ActivitySummary, sessions: number,
 days: Array<PlayDay>, };
 
 /**
+ * The genres of TheTVDB, by the names it gives them.
+ */
+export type Genre = "Drama" | "Comedy" | "Crime" | "Mystery" | "Thriller" | "Suspense" | "Romance" | "Fantasy" | "Science Fiction" | "Horror" | "Adventure" | "Animation" | "Anime" | "History" | "War" | "Western" | "Soap" | "Mini-Series" | "Action" | "Family" | "Children" | "Musical" | "Sport" | "Martial Arts" | "Food" | "Travel" | "Home and Garden" | "Indie" | "Documentary" | "Reality" | "News" | "Talk Show" | "Game Show" | "Awards Show" | "Podcast";
+
+/**
  * Where the light behind a block of glass takes its colour from.
  */
 export type GlassHighlight = "cover" | "theme" | "warm" | "cool";
@@ -339,6 +344,10 @@ export type ShelfSettings = { enabled: boolean,
  */
 categories: Array<Category>, 
 /**
+ * Offers all selected categories together, beside each of them.
+ */
+showAll: boolean, 
+/**
  * ISO 3166-1 origin countries. Empty means any. TV and movies only.
  */
 countries: Array<string>, 
@@ -410,7 +419,11 @@ export type TimelineSettings = { showSkipped: boolean, showDropped: boolean,
 /**
  * Hide untracked Steam games with fewer reviews than the minimum.
  */
-steamMinimumEnabled: boolean, steamMinimum: number, showKids: boolean, showAdult: boolean, showKorean: boolean, showChinese: boolean, };
+steamMinimumEnabled: boolean, steamMinimum: number, showKids: boolean, showAdult: boolean, showKorean: boolean, showChinese: boolean, 
+/**
+ * Genres of TheTVDB that make a show a series. Without one it is "other".
+ */
+seriesGenres: Array<Genre>, };
 
 export type TimelineYear = { year: number, periods: Array<PeriodState>, complete: boolean, };
 

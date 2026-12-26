@@ -5,9 +5,9 @@
 //! done. The jobs use the same functions, in the slower lane.
 
 mod followed;
-mod premieres;
 mod tints;
 mod titles;
+mod tvdb;
 mod windows;
 
 use std::{

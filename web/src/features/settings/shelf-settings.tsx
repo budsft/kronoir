@@ -22,6 +22,7 @@ import { LocalePicker } from './locale-picker'
 import { BoxFields, GlassFields, layoutChoices, sizeChoices } from './looks'
 import { Choice, fieldWidth, Group, Row, Rows } from './parts'
 import { BoxPreview, GlassPreview } from './previews'
+import { SeriesGenres } from './series-genres'
 import { sizeOptions, sizePlaces, tabNames, tabs } from './views'
 
 export function ShelfSettings(props: { media: Media }) {
@@ -39,7 +40,14 @@ export function ShelfSettings(props: { media: Media }) {
           <Categories
             media={props.media}
             value={shelf().categories}
-            onChange={(categories) => change({ categories })}
+            showAll={shelf().showAll}
+            onChange={change}
+          />
+        </Show>
+        <Show when={props.media === 'tv'}>
+          <SeriesGenres
+            value={settings().timeline.seriesGenres}
+            onChange={(seriesGenres) => void changeSettings({ timeline: { seriesGenres } })}
           />
         </Show>
         <Show when={props.media === 'anime'}>
@@ -97,13 +105,11 @@ export function ShelfSettings(props: { media: Media }) {
 
 type Change = (patch: Patch<Shelf>) => void
 
-function Categories(props: {
-  media: Media
-  value: readonly Category[]
-  onChange: (value: Category[]) => void
-}) {
+function Categories(props: { media: Media; value: readonly Category[]; showAll: boolean; onChange: Change }) {
   const toggle = (category: Category, on: boolean) =>
-    props.onChange(on ? [...props.value, category] : props.value.filter((known) => known !== category))
+    props.onChange({
+      categories: on ? [...props.value, category] : props.value.filter((known) => known !== category),
+    })
   return (
     <Group
       title="Categories"
@@ -114,6 +120,11 @@ function Categories(props: {
           {(category) => (
             <SwitchRow
               label={categoryLabel[category]}
+              description={
+                category === 'tv-other'
+                  ? 'Reality, talk shows, sport and anything else that is no series.'
+                  : undefined
+              }
               checked={props.value.includes(category)}
               // One has to stay, or the shelf would be empty.
               disabled={props.value.length === 1 && props.value.includes(category)}
@@ -121,6 +132,13 @@ function Categories(props: {
             />
           )}
         </For>
+        <SwitchRow
+          label="All"
+          description="A choice on the timeline that shows them together."
+          checked={props.showAll}
+          disabled={props.value.length === 1}
+          onChange={(showAll) => props.onChange({ showAll })}
+        />
       </Rows>
     </Group>
   )

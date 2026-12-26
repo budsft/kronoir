@@ -11,7 +11,7 @@ use crate::{
     clock::now_ms,
     db::Db,
     domain::{
-        media::{Media, Period},
+        media::{Category, Media, Period},
         settings::Settings,
     },
     error::Result,
@@ -36,9 +36,15 @@ impl Part {
         match period.media {
             Media::Anime | Media::Game => vec![part("", String::new())],
             Media::Movie => vec![part("", shelf.filter_key())],
-            Media::Tv => shelf
-                .categories
+            // What turns out to be no series was listed among them, so whoever
+            // wants to see the rest needs that list as well.
+            Media::Tv => Category::ALL
                 .iter()
+                .filter(|category| {
+                    shelf.categories.contains(category)
+                        || **category == Category::TvSeries
+                            && shelf.categories.contains(&Category::TvOther)
+                })
                 .map(|category| part(category.as_str(), shelf.filter_key()))
                 .collect(),
         }

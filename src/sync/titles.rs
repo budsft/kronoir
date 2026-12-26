@@ -5,7 +5,7 @@ use std::sync::Arc;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
-use super::{Sync, Target, premieres::Wanted};
+use super::{Sync, Target, tvdb::Wanted};
 use crate::{
     cache,
     clock::{DAY, HOUR, now_ms, today},

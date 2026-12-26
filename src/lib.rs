@@ -12,6 +12,7 @@ pub mod details;
 pub mod domain;
 pub mod error;
 pub mod events;
+mod genres;
 pub mod import;
 pub mod jobs;
 pub mod journey;

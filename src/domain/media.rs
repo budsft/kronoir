@@ -126,7 +126,7 @@ impl Media {
 
     pub const fn default_categories(self) -> &'static [Category] {
         match self {
-            // News, reality and talk shows stay out until asked for.
+            // Everything that is no series stays out until asked for.
             Self::Tv => &[Category::TvSeries, Category::TvDocumentary],
             _ => self.categories(),
         }

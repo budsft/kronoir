@@ -23,7 +23,7 @@ const sources = [
   {
     name: 'TheTVDB',
     href: 'https://thetvdb.com/',
-    text: 'The days on which seasons start. Metadata provided by TheTVDB. Please consider adding missing information or subscribing.',
+    text: 'Genres of shows and the days on which seasons start. Metadata provided by TheTVDB. Please consider adding missing information or subscribing.',
   },
   {
     name: 'Steam',
