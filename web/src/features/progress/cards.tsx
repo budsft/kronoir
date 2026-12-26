@@ -2,6 +2,7 @@ import { Link } from '@tanstack/solid-router'
 import { createMemo, Show } from 'solid-js'
 import type { ProgressItem } from '~/api/types'
 import { Cover } from '~/components/cover'
+import { OnAirBadge } from '~/components/on-air'
 import { StatusMark } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
 import { now } from '~/lib/clock'
@@ -12,17 +13,6 @@ import { playtime, progressLabel } from './labels'
 
 export const cardLabel = (item: ProgressItem) =>
   progressLabel(item, settings().shelves[item.media].progress.cardDates[item.group], now())
-
-/** Shows that a title is on the air today. */
-export function OnAir(props: { item: ProgressItem; class?: string }) {
-  return (
-    <Show when={props.item.airsToday}>
-      <span class={['inline-flex size-2 rounded-full bg-now', props.class]} title="Airs today">
-        <span class="sr-only">Airs today</span>
-      </span>
-    </Show>
-  )
-}
 
 /** Goes to the title's day on the timeline. */
 export function TimelineLink(props: { item: ProgressItem; class?: string }) {
@@ -54,9 +44,6 @@ export function TimelineLink(props: { item: ProgressItem; class?: string }) {
   )
 }
 
-/** The button of a card covers all of it, and the card itself shows its focus. */
-const cover = 'after:absolute after:inset-0 focus-visible:outline-none'
-
 /** Cover and text side by side at 4:3, on a ground taken from the cover. */
 export function CompactCard(props: { item: ProgressItem }) {
   let art!: HTMLDivElement
@@ -75,16 +62,14 @@ export function CompactCard(props: { item: ProgressItem }) {
         <Show when={props.item.completedAt !== null}>
           <StatusMark status={props.item.status} media={props.item.media} />
         </Show>
+        <OnAirBadge item={props.item} />
       </div>
       <div class="flex min-w-0 flex-col p-4">
-        <p class="flex items-start gap-2 text-[0.8125rem] leading-snug text-muted">
-          <OnAir item={props.item} class="mt-1.5 shrink-0" />
-          {cardLabel(props.item)}
-        </p>
+        <p class="text-[0.8125rem] leading-snug text-muted">{cardLabel(props.item)}</p>
         <h3 class="display mt-3 text-[clamp(1.25rem,6.6cqi,1.75rem)] leading-[1.08]">
           <button
             type="button"
-            class={['line-clamp-4 text-left [overflow-wrap:anywhere]', cover]}
+            class="line-clamp-4 text-left [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none"
             onClick={() => openPeek(props.item, art)}
           >
             {props.item.title}
@@ -96,46 +81,6 @@ export function CompactCard(props: { item: ProgressItem }) {
           </span>
           <TimelineLink item={props.item} class="-mb-2 -mr-2" />
         </div>
-      </div>
-    </article>
-  )
-}
-
-/** The whole cover, with its name and date below. */
-export function PosterCard(props: { item: ProgressItem }) {
-  let art!: HTMLDivElement
-  return (
-    <article class="group relative min-w-0">
-      <div ref={(element) => (art = element)} class="relative rounded-md lit">
-        <Cover src={props.item.imageUrl} title={props.item.title} tint={props.item.tint} />
-        <Show when={props.item.completedAt !== null}>
-          <StatusMark status={props.item.status} media={props.item.media} />
-        </Show>
-        <Show when={props.item.activity}>
-          {(activity) => (
-            <span class="figures absolute bottom-2 right-2 rounded-full bg-background/85 px-2.5 py-1 text-xs font-medium backdrop-blur-sm">
-              {playtime(activity().playtimeSeconds)}
-            </span>
-          )}
-        </Show>
-      </div>
-      <div class="mt-3 flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <h3 class="text-[0.9375rem] font-medium leading-snug">
-            <button
-              type="button"
-              class={['line-clamp-2 text-left', cover]}
-              onClick={() => openPeek(props.item, art)}
-            >
-              {props.item.title}
-            </button>
-          </h3>
-          <p class="mt-0.5 flex items-center gap-2 text-[0.8125rem] text-muted">
-            <OnAir item={props.item} class="shrink-0" />
-            {cardLabel(props.item)}
-          </p>
-        </div>
-        <TimelineLink item={props.item} class="-mr-2 -mt-1.5 shrink-0" />
       </div>
     </article>
   )

@@ -1,0 +1,102 @@
+/* The light of a title that is on the air today: a red core that breathes, and
+   two waves that run out from it, the second in amber. Only `transform` and
+   `opacity` move, because a page can have many of them. */
+
+@layer components {
+  .on-air {
+    --beat: 0s;
+    --core: var(--now);
+    --wave: color-mix(in oklab, var(--now) 30%, var(--watching));
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+
+    & .on-air-core,
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      animation: 2.6s var(--beat) infinite;
+    }
+
+    & .on-air-core {
+      background: var(--core);
+      box-shadow: 0 0 0.5625rem color-mix(in oklab, var(--core) 85%, transparent);
+      animation-name: on-air-breath;
+      animation-timing-function: ease-in-out;
+    }
+
+    /* Where the waves stand still, they are a halo. */
+    &::before,
+    &::after {
+      opacity: 0.3;
+      transform: scale(1.9);
+      animation-name: on-air-wave;
+      animation-timing-function: cubic-bezier(0.1, 0.5, 0.4, 1);
+    }
+
+    &::before {
+      background: var(--core);
+    }
+
+    &::after {
+      background: var(--wave);
+      animation-delay: calc(var(--beat) + 0.45s);
+    }
+  }
+
+  /* On a cover it sits in a dark lens, so that it shows on every artwork. */
+  .on-air-badge {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    border: 1px solid color-mix(in oklab, var(--now) 45%, rgb(255 255 255 / 0.2));
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--now) 14%, rgb(14 13 20 / 0.82));
+    box-shadow:
+      0 0.25rem 0.875rem rgb(0 0 0 / 0.45),
+      0 0 1.125rem -0.125rem color-mix(in oklab, var(--now) 55%, transparent);
+    pointer-events: none;
+
+    /* The lens is dark in every theme, so the light has to be bright in it. */
+    & .on-air {
+      --core: oklch(from var(--now) max(l, 0.65) c h);
+      --wave: oklch(from color-mix(in oklab, var(--now) 30%, var(--watching)) max(l, 0.76) c h);
+    }
+  }
+
+  @keyframes on-air-breath {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    12% {
+      transform: scale(1.18);
+    }
+    55% {
+      transform: scale(0.88);
+    }
+  }
+
+  @keyframes on-air-wave {
+    0% {
+      opacity: 0.7;
+      transform: scale(1);
+    }
+    70%,
+    100% {
+      opacity: 0;
+      transform: scale(3.4);
+    }
+  }
+}

@@ -5,10 +5,11 @@ import { createMemo, For, Show } from 'solid-js'
 import { overviewQuery } from '~/api/queries'
 import type { Media, Overview, ProgressItem, ShelfCounts, Status } from '~/api/types'
 import { Cover } from '~/components/cover'
+import { OnAirBadge } from '~/components/on-air'
 import { Async, Page, Skeleton } from '~/components/shell/page'
 import { TopRow } from '~/components/shell/top-row'
 import { buttonVariants } from '~/components/ui/button'
-import { cardLabel, OnAir } from '~/features/progress/cards'
+import { cardLabel } from '~/features/progress/cards'
 import { openPeek } from '~/features/title/peek-state'
 import { today } from '~/lib/clock'
 import { coverWidth } from '~/lib/covers'
@@ -114,8 +115,9 @@ function Arrival(props: { item: ProgressItem; label: string }) {
   let art!: HTMLDivElement
   return (
     <article class="group relative min-w-0">
-      <div ref={(element) => (art = element)} class="rounded-md lit">
+      <div ref={(element) => (art = element)} class="relative rounded-md lit">
         <Cover src={props.item.imageUrl} title={props.item.title} tint={props.item.tint} eager />
+        <OnAirBadge item={props.item} />
       </div>
       <h3 class="mt-3 text-sm font-medium leading-snug">
         <button
@@ -126,10 +128,7 @@ function Arrival(props: { item: ProgressItem; label: string }) {
           {props.item.title}
         </button>
       </h3>
-      <p class="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-muted">
-        <OnAir item={props.item} class="shrink-0" />
-        <span class="truncate">{props.label}</span>
-      </p>
+      <p class="mt-0.5 truncate text-[0.8125rem] text-muted">{props.label}</p>
     </article>
   )
 }

@@ -1,8 +1,9 @@
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import type { GlassSettings, ProgressItem } from '~/api/types'
+import { OnAirBadge } from '~/components/on-air'
 import { StatusMark } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
-import { cardLabel, OnAir, TimelineLink } from './cards'
+import { cardLabel, TimelineLink } from './cards'
 import { playtime } from './labels'
 import { glassOf } from './looks'
 import { followPointer, straighten } from './pointer'
@@ -79,7 +80,6 @@ export function GlassCard(props: {
             <span class="glass-reflection" aria-hidden="true" />
             <div class="glass-text">
               <p class="flex items-center gap-2 text-[clamp(0.8125rem,4.2cqi,1.25rem)] text-white/85">
-                <OnAir item={props.item} class="shrink-0" />
                 <span class="truncate">{cardLabel(props.item)}</span>
                 <Show when={props.item.activity}>
                   {(activity) => (
@@ -96,6 +96,7 @@ export function GlassCard(props: {
                 <StatusMark status={props.item.status} media={props.item.media} />
               </span>
             </Show>
+            <OnAirBadge item={props.item} class="right-[7cqi] top-[7cqi]" />
             <span class="glass-sheen" aria-hidden="true" />
             <TimelineLink
               item={props.item}

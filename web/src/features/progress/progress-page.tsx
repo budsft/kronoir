@@ -12,9 +12,10 @@ import { coverWidth } from '~/lib/covers'
 import { mediaLabel } from '~/lib/media'
 import { changeSettings, settings } from '~/lib/session'
 import { BoxShelves } from './box-shelves'
-import { CompactCard, PosterCard } from './cards'
+import { CompactCard } from './cards'
 import { GlassCard } from './glass-card'
 import { boxesOf, layoutOptions } from './looks'
+import { PosterCard } from './poster-card'
 
 const tabs: readonly Tab[] = ['current', 'stash', 'upcoming', 'completed']
 
@@ -56,7 +57,10 @@ export function ProgressPage(props: { media: Media; tab: Tab }) {
           </For>
         </RowTabs>
       </TopRow>
-      <Async problem="This list could not be loaded" fallback={<ProgressSkeleton />}>
+      <Async
+        problem="This list could not be loaded"
+        fallback={<ProgressSkeleton media={props.media} layout={layout()} />}
+      >
         <LoadedProgress media={props.media} tab={props.tab} layout={layout()} />
       </Async>
     </Page>
@@ -202,15 +206,23 @@ function NothingHere(props: { media: Media; tab: Tab }) {
   )
 }
 
-function ProgressSkeleton() {
+/** Boxes come with their shelves, so until then their places look like compact cards. */
+function ProgressSkeleton(props: { media: Media; layout: Layout }) {
+  const layout = () => (props.layout === 'boxes' ? 'compact' : props.layout)
   return (
     <div
       role="status"
       aria-label="Loading"
-      class={grids.compact}
-      style={{ '--cover': coverWidth('compact') }}
+      class={grids[layout()]}
+      style={{ '--cover': coverWidth(layout(), props.media) }}
     >
-      <For each={[0, 1, 2, 3, 4, 5, 6, 7]}>{() => <Skeleton class="aspect-[4/3] rounded-lg" />}</For>
+      <For each={[0, 1, 2, 3, 4, 5, 6, 7]}>
+        {() => (
+          <Skeleton
+            class={layout() === 'poster' ? 'mb-3.5 aspect-[2/3] rounded-md' : 'aspect-[4/3] rounded-lg'}
+          />
+        )}
+      </For>
     </div>
   )
 }

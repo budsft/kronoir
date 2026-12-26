@@ -89,9 +89,10 @@
     --light: #a5cdf7;
   }
 
-  .glass:hover,
-  .glass:has(:focus-visible) {
-    z-index: 5;
+  .glass {
+    @variant pointed {
+      z-index: 5;
+    }
   }
 
   /* Where the middle of the block is in the card. What is left around it is for
@@ -143,8 +144,10 @@
     }
   }
 
-  .glass[data-light]:is(:hover, :has(:focus-visible)) .glass-light {
-    opacity: 1;
+  .glass[data-light] .glass-light {
+    @variant pointed {
+      opacity: 1;
+    }
   }
 
   /* At rest the block shows its side; looked at, it turns to face you. */
@@ -154,10 +157,10 @@
     transform: var(--view) rotateX(-20deg) rotateY(-20deg);
     transition: transform 650ms cubic-bezier(0.22, 0.65, 0.25, 1);
     pointer-events: none;
-  }
 
-  .glass:is(:hover, :has(:focus-visible)) .glass-pose {
-    transform: var(--view) translateY(-3.2cqi) scale(1.14);
+    @variant pointed {
+      transform: var(--view) translateY(-3.2cqi) scale(1.14);
+    }
   }
 
   .glass-block {
@@ -345,9 +348,12 @@
 
   /* Without movement the block faces you all the time. */
   @media (prefers-reduced-motion: reduce) {
-    .glass-pose,
-    .glass:is(:hover, :has(:focus-visible)) .glass-pose {
+    .glass-pose {
       transform: var(--view);
+
+      @variant pointed {
+        transform: var(--view);
+      }
     }
 
     .glass-block {
