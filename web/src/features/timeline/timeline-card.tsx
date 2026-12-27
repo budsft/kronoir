@@ -2,6 +2,7 @@ import { Show } from 'solid-js'
 import type { Status, TitleCard } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { StatusDot } from '~/components/status-mark'
+import { SteamScore } from '~/components/steam-score'
 import { openPeek } from '~/features/title/peek-state'
 import { changeStatus } from '~/lib/library'
 import { isSettled, statusColor } from '~/lib/media'
@@ -56,8 +57,15 @@ export function TimelineCard(props: { item: TitleCard; eager?: boolean; highligh
         </h3>
         <StatusDot status={props.item.status} media={props.item.media} class="mr-1 mt-1.5" />
       </div>
-      <Show when={cardCredit(props.item)}>
-        <p class="mt-0.5 truncate text-[0.8125rem] text-muted">{cardCredit(props.item)}</p>
+      <Show
+        when={props.item.steam?.total ? props.item.steam : null}
+        fallback={
+          <Show when={cardCredit(props.item)}>
+            <p class="mt-0.5 truncate text-[0.8125rem] text-muted">{cardCredit(props.item)}</p>
+          </Show>
+        }
+      >
+        {(steam) => <SteamScore steam={steam()} class="mt-1" />}
       </Show>
     </article>
   )

@@ -1,6 +1,5 @@
 import type { Category, Settings, ShelfSettings, TimelinePage, TitleCard } from '~/api/types'
 import { isSettled } from '~/lib/media'
-import { steamShare } from '~/lib/steam'
 
 export type CategoryFilter = Category | 'all'
 
@@ -82,10 +81,7 @@ export function completeCategories(page: TimelinePage): ReadonlySet<Category> {
 
 /** What identifies the makers of a title on its card. */
 export function cardCredit(item: TitleCard) {
-  if (item.media === 'game') {
-    const { steam } = item
-    return steam?.total ? steamShare(steam) : (item.credits[0] ?? null)
-  }
+  if (item.media === 'game') return item.credits[0] ?? null
   if (item.media === 'anime') {
     const episodes = item.episodes && item.episodes > 1 ? `${item.episodes} episodes` : null
     // A series on TV is what everybody expects; anything else is worth saying.

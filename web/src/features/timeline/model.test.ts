@@ -104,9 +104,7 @@ test('nearestDay glides forward, then back', () => {
 })
 
 test('cardCredit names the makers', () => {
-  expect(cardCredit(card(1, '2026-10-02', 'planned', { steam: steam(5_200) }))).toBe('80% positive · 5.2K')
-  const few = { ...steam(1), score: 0, label: '1 user reviews' }
-  expect(cardCredit(card(1, '2026-10-02', 'planned', { steam: few }))).toBe('1 review')
+  expect(cardCredit(card(1, '2026-10-02', 'planned', { credits: ['Halfmoon', 'Tidal'] }))).toBe('Halfmoon')
   const show = { media: 'tv', credits: ['Northlight'], seasonNumber: 3 } as const
   expect(cardCredit(card(1, '2026-10-02', 'planned', { ...show, credits: ['Northlight'] }))).toBe(
     'Season 3 · Northlight',
