@@ -12,7 +12,7 @@ use std::{
 use super::{
     assets::{Asset, Assets, MAX_ASSET, sniff},
     read::{self, ImageSource},
-    upload::{GameRef, STEAM_IMAGE_HOSTS, identifier_in, is_steam_image},
+    upload::{GameRef, identifier_in, is_steam_image},
 };
 use crate::{
     clock::{DAY, MINUTE, now_ms},
@@ -22,6 +22,15 @@ use crate::{
     sync::Sync,
 };
 
+/// Steam has the pictures of every game in `community_assets`. The older
+/// folder lacks many of newer games, so it is only for when the first does not
+/// answer. Each host has just one of the two.
+const FOLDERS: [&str; 4] = [
+    "https://shared.steamstatic.com/community_assets/images/apps",
+    "https://shared.akamai.steamstatic.com/community_assets/images/apps",
+    "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps",
+    "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps",
+];
 /// Addresses are looked up again after this time, while the picture still works.
 const LOOKUP_AGE: i64 = 30 * DAY;
 /// A lookup this recent is not repeated, even if the picture does not load.
@@ -77,9 +86,7 @@ impl ImageSource {
 }
 
 fn addresses(app_id: &str, name: &str) -> impl Iterator<Item = String> {
-    STEAM_IMAGE_HOSTS
-        .iter()
-        .map(move |host| format!("https://{host}/steamcommunity/public/images/apps/{app_id}/{name}"))
+    FOLDERS.iter().map(move |folder| format!("{folder}/{app_id}/{name}"))
 }
 
 impl Images {
@@ -309,7 +316,7 @@ mod tests {
             ..ImageSource::default()
         };
         let urls = source.urls("480");
-        assert_eq!(urls.len(), 6);
+        assert_eq!(urls.len(), 8);
         assert!(urls[0].starts_with("https://steamcdn-a") && urls[0].ends_with("/old.jpg"));
         source.found_at = Some(20);
         assert!(source.urls("480")[0].ends_with("/480/new.jpg"));

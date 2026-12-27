@@ -412,8 +412,14 @@ pub fn is_identifier(name: &str) -> bool {
     })
 }
 
-pub const STEAM_IMAGE_HOSTS: [&str; 3] =
-    ["cdn.cloudflare.steamstatic.com", "steamcdn-a.akamaihd.net", "shared.akamai.steamstatic.com"];
+const STEAM_IMAGE_HOSTS: [&str; 6] = [
+    "shared.steamstatic.com",
+    "shared.akamai.steamstatic.com",
+    "shared.cloudflare.steamstatic.com",
+    "shared.fastly.steamstatic.com",
+    "cdn.cloudflare.steamstatic.com",
+    "steamcdn-a.akamaihd.net",
+];
 
 /// Only achievement images of the right app on Steam's own hosts, so an
 /// upload can never make this server fetch anything else.
@@ -427,7 +433,8 @@ pub fn is_steam_image(url: &str, app_id: &str) -> bool {
         && url.fragment().is_none()
         && url.port().is_none()
         && url.host_str().is_some_and(|host| STEAM_IMAGE_HOSTS.contains(&host))
-        && matches!(path[..], ["steamcommunity", "public", "images", "apps", app, name]
+        && matches!(path[..], ["community_assets", "images", "apps", app, name]
+            | ["steamcommunity", "public", "images", "apps", app, name]
             if app == app_id && is_identifier(name))
 }
 
@@ -462,9 +469,11 @@ mod tests {
 
     #[test]
     fn only_steams_own_achievement_images_are_accepted() {
-        let path = "steamcommunity/public/images/apps/480/winner.jpg";
+        let path = "community_assets/images/apps/480/winner.jpg";
         for host in STEAM_IMAGE_HOSTS {
-            assert!(is_steam_image(&format!("https://{host}/{path}"), "480"));
+            for path in [path, "steamcommunity/public/images/apps/480/winner.jpg"] {
+                assert!(is_steam_image(&format!("https://{host}/{path}"), "480"));
+            }
         }
         let host = STEAM_IMAGE_HOSTS[0];
         for url in [
@@ -473,9 +482,11 @@ mod tests {
             format!("https://{host}:8443/{path}"),
             format!("https://user@{host}/{path}"),
             format!("https://evil.example/{path}"),
+            format!("https://{host}/community_assets/images/apps/481/winner.jpg"),
+            format!("https://{host}/community_assets/images/apps/480/..%2fwinner.jpg"),
+            format!("https://{host}/community_assets/images/apps/480/winner.svg"),
+            format!("https://{host}/other_assets/images/apps/480/winner.jpg"),
             format!("https://{host}/steamcommunity/public/images/apps/481/winner.jpg"),
-            format!("https://{host}/steamcommunity/public/images/apps/480/..%2fwinner.jpg"),
-            format!("https://{host}/steamcommunity/public/images/apps/480/winner.svg"),
         ] {
             assert!(!is_steam_image(&url, "480"), "{url}");
         }
