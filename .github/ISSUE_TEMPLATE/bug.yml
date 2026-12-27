@@ -1,0 +1,45 @@
+name: Something is broken
+description: Kronoir does something wrong, or nothing at all
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect instead? A picture helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be seen again?
+      placeholder: |
+        1. Open the timeline of games
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From Settings, About
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      multiple: true
+      options: [Anime, TV, Movies, Games, Settings, Krotrek, Installing or updating, Somewhere else]
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Firefox on Android
+  - type: textarea
+    id: log
+    attributes:
+      label: Messages
+      description: If something is out of date or missing, what Settings, Jobs says about it, and the last lines of `docker compose logs kronoir`. Please take out the setup code and anything private.
+      render: text

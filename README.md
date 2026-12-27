@@ -4,6 +4,11 @@ A timeline for anime, TV, movies and games that you host yourself.
 
 Kronoir shows what comes out, day by day. Watch or play what interests you, skip the rest, and see at a glance which seasons and months you are done with. Everything you finish finds its place in your journey.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset=".github/pictures/timeline-light.webp">
+  <img src=".github/pictures/timeline-dark.webp" alt="The timeline of games in December 2026: a large date for each day, the covers of what comes out beside it, and what players on Steam say below each">
+</picture>
+
 - **Timeline** of every season or month, with a strip of days to move through it and a time map that turns a whole season into a dial.
 - **Progress** as compact cards, posters, blocks of glass or boxes on a shelf, for what you are watching, have stashed, look forward to and completed.
 - **Title pages** in the colours of the cover, with scores from MyAnimeList, TMDB, IMDb, Rotten Tomatoes, Metacritic, IGDB and Steam next to your own review.
@@ -12,6 +17,20 @@ Kronoir shows what comes out, day by day. Watch or play what interests you, skip
 - **Jobs** that keep dates, scores and timelines current. You can reschedule, run or switch off each of them.
 
 It is one program with one SQLite file, for one person.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset=".github/pictures/boxes.webp">
+  <img src=".github/pictures/motion.webp" alt="Posters light up under the pointer, then a box is pulled from its shelf and opens to show the game in it">
+</picture>
+
+| | |
+| --- | --- |
+| ![A dial with the days of a season, whose hand points at 28 December](.github/pictures/map.webp) | ![Finished anime along a line through November and December](.github/pictures/journey.webp) |
+| The **time map**: drag the hand to a day | Your **journey** through what you finished |
+| ![Covers of shows cast in blocks of glass](.github/pictures/glass.webp) | ![A dialog with the cover, story and facts of a game, in the colour of its cover](.github/pictures/dialog.webp) |
+| Progress in **blocks of glass** | A **title**, opened from its cover |
+
+The titles and covers in these pictures are invented. You can look around with the same ones, see [Development](#development).
 
 ## Start
 
@@ -41,7 +60,7 @@ Kronoir only listens on your own machine until you change that. `.env.example` h
 
 ## Keep it running
 
-- **Update:** `docker compose pull && docker compose up -d`. An older version cannot read the database afterwards, so have a backup.
+- **Update:** `docker compose pull && docker compose up -d`. An older version cannot read the database afterwards, so have a backup. [Releases](https://github.com/budsft/kronoir/releases) say what is new.
 - **Backups** are made every night and the last seven are kept, in `backups/` beside the database. Copy them to another disk as well.
 - **Go back to one:** `docker compose stop kronoir`, then `docker compose run --rm kronoir restore kronoir-2026-12-24.db`, then `docker compose start kronoir`.
 - **Forgot your password:** `docker compose run --rm kronoir reset-password`
@@ -61,7 +80,7 @@ The old databases are only read, and nothing that is in the new one already chan
 
 ## Development
 
-You need [Rust](https://rustup.rs) 1.100 or later and [Bun](https://bun.sh) 1.4.
+You need [Rust](https://rustup.rs) 1.100 or later and [Bun](https://bun.sh) 1.5.
 
 ```bash
 cargo run --example demo -- data/demo                          # invented titles, no keys needed
@@ -70,6 +89,8 @@ KRONOIR_DATA_DIR=data/demo cargo run                           # http://localhos
 ```
 
 For work on the web app, keep the server running and use `bun run dev` in `web/`. [AGENTS.md](AGENTS.md) says how the parts fit together and what to check, for people and for coding agents.
+
+Something is broken or missing? [Open an issue](https://github.com/budsft/kronoir/issues/new/choose). Please report a weakness in its security [in private](SECURITY.md) instead.
 
 ## Sources and licence
 
