@@ -1,9 +1,10 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource-variable/instrument-sans/standard.css';
 @import '@fontsource-variable/bodoni-moda/opsz.css';
 @import '@fontsource-variable/bodoni-moda/opsz-italic.css';
 @import '../components/on-air.css';
+@import '../components/steam-score.css';
 @import '../features/progress/poster.css';
 @import '../features/progress/glass.css';
 @import '../features/progress/boxes.css';
@@ -80,6 +81,12 @@
     --skipped: #1a64ab;
     --stashed: #69356f;
     --dropped: #b01c2a;
+    /* How players on Steam like a game, from the blue of its store to red. */
+    --steam-great: #0a6c9f;
+    --steam-good: #4b6c8d;
+    --steam-mixed: #8a5c00;
+    --steam-poor: #a9483a;
+    --steam-awful: #b8163c;
     /* The lightest a filled status may be to carry text. */
     --solid-l: 0.52;
     --on-status: oklch(1 0 0);
@@ -109,6 +116,11 @@
       --skipped: #3893d8;
       --stashed: #c0aef2;
       --dropped: #de5757;
+      --steam-great: #66c0f4;
+      --steam-good: #9fc4e8;
+      --steam-mixed: #d6a54a;
+      --steam-poor: #e07a68;
+      --steam-awful: #f05d6f;
       --solid-l: 1;
       --on-status: oklch(0.17 0.01 264);
     }

@@ -1,5 +1,6 @@
 import { For } from 'solid-js'
 import type { SteamExact, SteamPeriod } from '~/api/types'
+import { steamColor } from '~/lib/steam'
 
 const number = new Intl.NumberFormat()
 
@@ -28,7 +29,10 @@ export function SteamReviews(props: { exact: SteamExact }) {
                 </p>
                 <div class="mt-2.5 flex items-center gap-3">
                   <span class="h-1.5 flex-1 rounded-full bg-wash-strong" aria-hidden="true">
-                    <span class="block h-full rounded-full bg-finished" style={{ width: `${share()}%` }} />
+                    <span
+                      class="block h-full rounded-full"
+                      style={{ width: `${share()}%`, background: steamColor(period.score) }}
+                    />
                   </span>
                   <span class="figures w-10 text-right text-sm">{Math.floor(share())}%</span>
                 </div>

@@ -1,0 +1,53 @@
+/* The verdict of the players on Steam, in the capitals of a label. They are set
+   narrow, so that "Overwhelmingly Positive" and its count fit below a cover of
+   the usual size. Below a smaller one they take a second line. */
+
+@layer components {
+  .steam-score {
+    container-type: inline-size;
+    font-size: 0.6875rem;
+    font-stretch: 75%;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .steam-verdict {
+    margin-right: 0.1875rem;
+    color: var(--steam);
+
+    /* Only the longest two are short of room. */
+    &.steam-shine {
+      @container (width < 10.5rem) {
+        margin-right: 0.0625rem;
+        letter-spacing: 0;
+        word-spacing: 0.14em;
+      }
+    }
+  }
+
+  /* A light stands in the words, and travels through them when the title is
+     looked at. */
+  .steam-shine {
+    --gleam: color-mix(in oklab, var(--steam) 45%, var(--foreground));
+    --far: color-mix(in oklab, var(--steam) 60%, oklch(from var(--steam) l c 300));
+    background: linear-gradient(
+        100deg,
+        var(--steam),
+        var(--gleam) 25%,
+        var(--far) 50%,
+        var(--gleam) 75%,
+        var(--steam)
+      )
+      0 0 / 200% 100%;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 0.4375rem color-mix(in oklab, var(--steam) 38%, transparent));
+    transition: background-position 1400ms var(--ease-glide);
+
+    @variant pointed {
+      background-position: 100% 0;
+    }
+  }
+}
