@@ -641,6 +641,37 @@ async fn a_moved_picture_is_found_again() {
 }
 
 #[tokio::test]
+async fn pictures_that_only_the_newer_folder_has_are_found() {
+    let steam = MockServer::start().await;
+    let image = b"\x89PNG\r\n\x1a\npicture";
+    Mock::given(path("/steam-cdn/community_assets/images/apps/480/winner.jpg"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(image.as_slice()))
+        .mount(&steam)
+        .await;
+    let server = Server::with(Endpoints::local(&steam.uri())).await;
+    let newer = "https://shared.steamstatic.com/community_assets/images/apps/480/winner.jpg";
+    let older =
+        "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/480/winner.jpg";
+    let catalog = json!({
+        "provider": "krotrek", "fetchedAt": "2026-09-19T00:00:00Z", "completeness": "complete",
+        "achievements": [
+            { "apiName": "A", "unlockedAssetIdentifier": "winner.jpg" },
+            { "apiName": "B", "unlockedAssetSourceUrl": newer },
+            { "apiName": "C", "unlockedAssetSourceUrl": older },
+        ],
+    });
+    assert_eq!(server.catalog(&catalog).await.status, StatusCode::OK);
+    for key in ["=A", "=B", "=C"] {
+        let answer = server.read(&PICTURE.replace("=A", key)).await;
+        assert_eq!(
+            (answer.status, answer.bytes.as_slice()),
+            (StatusCode::OK, image.as_slice()),
+            "{key}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn an_uploaded_picture_stands_in_when_steam_has_none() {
     let steam = MockServer::start().await;
     Mock::given(path("/steam-api/IPlayerService/GetGameAchievements/v1/"))
