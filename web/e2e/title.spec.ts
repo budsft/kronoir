@@ -96,6 +96,8 @@ test('a title opens in a dialog, or in a panel at the side', async ({ page, kron
 })
 
 test('the dialog has the look that was chosen, and works in each of them', async ({ page, kronoir }) => {
+  // Four looks one after the other, each opened, packed, resumed and closed.
+  test.slow()
   const [title] = await kronoir.titles('tv')
   const dialog = page.getByRole('dialog', { name: title!.title })
   const cover = page.locator('article').first().locator('img, .bg-tint').first()
