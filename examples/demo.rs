@@ -82,7 +82,8 @@ fn hue(id: i64) -> i64 {
     (id * 137) % 360
 }
 
-/// An abstract cover, so the demo needs no artwork from anyone.
+/// An abstract cover, so the demo needs no artwork from anyone. Its name is not
+/// on it, because a poster in Kronoir tells it at the same place.
 fn cover(id: i64) -> String {
     let hue = hue(id);
     let other = (hue + 40 + (id % 5) * 25) % 360;
@@ -148,12 +149,8 @@ fn cover(id: i64) -> String {
             })
             .collect(),
     };
-    let title = name(id);
-    let (first, second) = title.split_once(' ').unwrap_or((&title, ""));
-    let family =
-        ["Georgia, serif", "Helvetica, Arial, sans-serif", "Didot, Georgia, serif"][(id % 3) as usize];
     let svg = format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 450'><rect width='300' height='450' fill='hsl({hue} 42% 24%)'/>{shape}<g fill='hsl({other} 80% 93%)' font-family='{family}' font-size='40' font-weight='600'><text x='22' y='386'>{first}</text><text x='22' y='426'>{second}</text></g></svg>"
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 450'><rect width='300' height='450' fill='hsl({hue} 42% 24%)'/>{shape}</svg>"
     );
     let encoded: String = svg
         .chars()

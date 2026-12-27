@@ -36,7 +36,7 @@ bun run e2e                                  # browser, about 40 seconds
 
 - Fix the cause, not the place where it shows. Leave no code, option or comment behind that nothing uses.
 - Comments say why, in full sentences. What the code does should be clear from the code.
-- The README has what people need to run Kronoir, this file what one needs to change it. There is no other documentation in the repository; limits, lifetimes and reasons stand beside the code.
+- The README has what people need to run Kronoir, this file what one needs to change it, `SECURITY.md` how to report a weakness. There is no other documentation in the repository; limits, lifetimes and reasons stand beside the code.
 - Text for people is short, plain and specific: what happened, and what they can do.
 - An error of a provider is normal. Store what arrived, say what is missing, try again later.
 - Read from providers through `Lane::Page` when somebody is waiting, and `Lane::Job` otherwise.
@@ -64,4 +64,6 @@ Test behaviour that would hurt if it broke: data, dates, limits, permissions, an
 
 ## Releases
 
-The version is in `Cargo.toml`. A tag `v1.2.3` on `main` publishes the image for amd64 and arm64.
+The version is in `Cargo.toml`. A tag `v1.2.3` on `main` publishes the image for amd64 and arm64, and a release that lists the pull requests since the last one. So a pull request has a title that tells people what is new.
+
+Pictures in `.github/pictures/` only ever show the demo.

@@ -1,0 +1,15 @@
+name: An idea
+description: Something Kronoir could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: What you want to get done says more than how it should look.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now?
