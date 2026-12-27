@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kronoir activity API",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "description": "Play sessions and achievements, uploaded by Krotrek. Compatible with Krollect 0.1. Instants are sent as RFC 3339 text or Unix milliseconds and returned as Unix milliseconds."
   },
   "servers": [
