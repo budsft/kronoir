@@ -29,11 +29,15 @@ pub mod sync;
 pub mod titles;
 mod web;
 
-use std::net::SocketAddr;
+use std::{future::IntoFuture, net::SocketAddr, time::Duration};
 
 use config::Config;
 use error::{Error, Result};
 use state::App;
+
+/// How long open requests may hold up a stop. Docker kills a container after
+/// ten seconds, and the database still has to be closed by then.
+const LAST_REQUESTS: Duration = Duration::from_secs(5);
 
 /// Runs the server until it is asked to stop.
 pub async fn serve(config: Config) -> Result<()> {
@@ -55,14 +59,22 @@ pub async fn serve(config: Config) -> Result<()> {
 
     let shutdown = app.shutdown.clone();
     let service = api::router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();
-    axum::serve(listener, service)
-        .with_graceful_shutdown(async move {
-            stop_signal().await;
-            tracing::info!("shutting down");
-            shutdown.cancel();
-        })
-        .await
-        .map_err(|error| Error::internal("the server stopped unexpectedly", error))?;
+    let server = axum::serve(listener, service).with_graceful_shutdown(async move {
+        stop_signal().await;
+        tracing::info!("shutting down");
+        shutdown.cancel();
+    });
+    let too_late = async {
+        app.shutdown.cancelled().await;
+        tokio::time::sleep(LAST_REQUESTS).await;
+    };
+    tokio::select! {
+        ended = server.into_future() => {
+            ended.map_err(|error| Error::internal("the server stopped unexpectedly", error))?;
+        }
+        // A connection that went silent halfway through a request never ends.
+        () = too_late => tracing::warn!("stopping without waiting for requests that are still open"),
+    }
     if let Some(scheduler) = scheduler {
         let _ = scheduler.await;
     }

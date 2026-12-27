@@ -6,6 +6,11 @@ services:
     # Only matters when KRONOIR_DATA is a folder: it has to belong to this user.
     user: "${PUID:-1000}:${PGID:-1000}"
     restart: unless-stopped
+    # Lets Ctrl-C end `docker compose run`, for example at the question for a password.
+    init: true
+    # Docker's usual log grows without end. This one keeps the last 100 MB.
+    logging:
+      driver: local
     environment:
       TZ: ${TZ:-UTC}
       TMDB_ACCESS_TOKEN: ${TMDB_ACCESS_TOKEN:-}
