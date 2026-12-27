@@ -29,6 +29,9 @@ const MINUTE = 60_000
  */
 const STILL_READING = 3000
 
+/** The server has asked a provider again by itself, and a missing key stays missing. */
+const FINAL = ['provider_unavailable', 'not_configured']
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -36,7 +39,10 @@ export const queryClient = new QueryClient({
       staleTime: 5 * MINUTE,
       gcTime: 30 * MINUTE,
       retry: (failures, error) =>
-        failures < 2 && error instanceof ApiError && (error.status === 0 || error.status >= 500),
+        failures < 2 &&
+        error instanceof ApiError &&
+        (error.status === 0 || error.status >= 500) &&
+        !FINAL.includes(error.code),
       // Solid merges each answer into the one on the page. If it gets an answer
       // a second time, it only looks for changes on the outermost level, takes
       // it for what is there already, and leaves the wrong titles in place. A
