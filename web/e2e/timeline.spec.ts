@@ -93,6 +93,46 @@ test('a day is settled at once, and hiding its titles does not change the count'
   expect(await count.innerText()).toBe(before)
 })
 
+test('games hidden for their few reviews can be skipped by the day and by the month', async ({
+  page,
+  kronoir,
+}) => {
+  await kronoir.settings({ timeline: { steamMinimumEnabled: true, steamMinimum: 99_999 } })
+  const items = await open(page, (path) => kronoir.get(path), 'game')
+  await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Steam' }).click()
+  const waiting = items.filter((item) => item.category === 'steam' && item.status === 'planned')
+  const statuses = async () => {
+    const [year, month] = new URL(page.url()).pathname.split('/').slice(-2)
+    const { items } = await kronoir.get<TimelinePage>(`/timeline/game/${year}/${Number(month)}`)
+    return waiting.map(({ id }) => items.find((item) => item.id === id)!.status)
+  }
+
+  // A day of which nothing shows is still there, and gone once it is settled.
+  const date = waiting.find(
+    ({ releasedOn }) =>
+      !items.some(
+        (item) =>
+          item.category === 'steam' &&
+          item.releasedOn === releasedOn &&
+          ['watching', 'stashed', 'finished'].includes(item.status),
+      ),
+  )!.releasedOn
+  const day = page.locator(`[data-day="${date}"]`)
+  await expect(day.getByText('Hidden by your filter')).toBeVisible()
+  await expect(day.locator('[data-title]')).toHaveCount(0)
+  await day.getByRole('button', { name: /not started$/ }).click()
+  await expect(day).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(day).toBeVisible()
+  await expect.poll(statuses).toEqual(waiting.map(() => 'planned'))
+
+  await page.getByRole('button', { name: 'Filter' }).click()
+  await page.getByRole('button', { name: `Skip ${waiting.length}`, exact: true }).click()
+  await expect(page.getByText('Hidden by your filter')).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'Skipped titles' })).toBeVisible()
+  await expect.poll(statuses).toEqual(waiting.map(() => 'skipped'))
+})
+
 test('the chosen category stays, unless a title from elsewhere is in another', async ({ page, kronoir }) => {
   const items = await open(page, (path) => kronoir.get(path), 'game')
   const categories = page.getByRole('group', { name: 'Category' })

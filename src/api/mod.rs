@@ -54,6 +54,7 @@ pub fn router(app: AppState) -> Router {
         .route("/titles/{media}/{id}", get(shelf::get_title))
         .route("/titles/{media}/{id}/refresh", post(shelf::refresh_title))
         .route("/library/{media}/skip", post(shelf::skip_many))
+        .route("/library/{media}/bring-back", post(shelf::bring_back))
         .route("/library/{media}/{id}/status", put(shelf::change_status))
         .route("/library/{media}/{id}/review", put(shelf::save_review).delete(shelf::delete_review))
         .route("/activity/{app_id}", get(activity::activity))

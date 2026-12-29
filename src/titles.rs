@@ -425,11 +425,15 @@ pub async fn untinted(db: &Db, media: Media, ids: &[i64]) -> Result<Vec<(i64, St
     .await?)
 }
 
-/// The Steam apps of the given games.
-pub async fn steam_apps(db: &Db, ids: &[i64]) -> Result<Vec<i64>> {
+/// The Steam apps whose reviews are worth counting for the given games. One
+/// count of a skipped game is enough to tell whether it is little known.
+pub async fn steam_apps_to_count(db: &Db, ids: &[i64]) -> Result<Vec<i64>> {
     Ok(sqlx::query_scalar(
-        "SELECT DISTINCT steam_app_id FROM titles WHERE media = 'game' AND steam_app_id IS NOT NULL
-            AND external_id IN (SELECT value FROM json_each(?1))",
+        "SELECT DISTINCT t.steam_app_id FROM titles t
+           LEFT JOIN library l ON l.media = t.media AND l.external_id = t.external_id
+          WHERE t.media = 'game' AND t.steam_app_id IS NOT NULL
+            AND t.external_id IN (SELECT value FROM json_each(?1))
+            AND (l.status IS NOT 'skipped' OR t.steam_app_id NOT IN (SELECT steam_app_id FROM steam_reviews))",
     )
     .bind(id_list(ids))
     .fetch_all(&db.read)

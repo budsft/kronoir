@@ -140,8 +140,9 @@ pub async fn known(db: &Db, query: &str) -> Result<Vec<TitleCard>> {
             let other = name.original_title.map_or(0, |original| score(&plain(&original), &query));
             let best = own.max(other);
             let status = name.status.unwrap_or(Status::Planned);
-            let followed = if status == Status::Planned { 0 } else { 1_500 };
-            (best > 0).then_some((best + followed, name.media, name.external_id, status))
+            // What was skipped is no more likely to be meant than what is new.
+            let boost = if matches!(status, Status::Planned | Status::Skipped) { 0 } else { 1_500 };
+            (best > 0).then_some((best + boost, name.media, name.external_id, status))
         })
         .collect();
     matches.sort_by_key(|(score, media, id, _)| (Reverse(*score), *media, *id));

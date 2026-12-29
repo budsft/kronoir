@@ -180,6 +180,22 @@ pub async fn skip_many(
     Ok(Json(Skipped { ids: app.library.skip_not_started(media, &input.items).await? }))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BringBack {
+    ids: Vec<i64>,
+}
+
+pub async fn bring_back(
+    State(app): State<AppState>,
+    _owner: Owner,
+    Path(media): Path<Media>,
+    Body(input): Body<BringBack>,
+) -> Result<StatusCode> {
+    app.library.bring_back(media, &input.ids).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn save_review(
     State(app): State<AppState>,
     _owner: Owner,
