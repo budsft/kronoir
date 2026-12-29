@@ -4,7 +4,14 @@ import { layoutOptions } from '~/features/progress/looks'
 import { changeSettings, settings } from '~/lib/session'
 import { BoxFields, GlassFields } from './looks'
 import { Choice, Group, Row, Rows, type ChoiceOption } from './parts'
-import { BoxPreview, CompactPreview, DialogPreview, GlassPreview, SizePreview } from './previews'
+import {
+  BoxPreview,
+  CompactPreview,
+  DialogPreview,
+  GlassPreview,
+  PosterPreview,
+  SizePreview,
+} from './previews'
 
 export const tabNames: Record<Tab, string> = {
   current: 'In progress',
@@ -112,6 +119,28 @@ export function Views() {
                 { value: 'follow', label: 'Soft follow' },
               ]}
               onChange={(compact) => void changeSettings({ layout: { compact } })}
+            />
+          </Row>
+        </Rows>
+      </Group>
+      <Group title="Posters" description="Whole covers, with the date at their lower edge.">
+        <Loading>
+          <PosterPreview />
+        </Loading>
+        <Rows>
+          <Row
+            label="Play time of games"
+            description="In one pill with the date, in a lens on the cover, or under the name. Compact cards and TheBox always use the lens."
+          >
+            <Choice
+              label="Play time of games"
+              value={layout().playtime}
+              options={[
+                { value: 'pill', label: 'One pill' },
+                { value: 'lens', label: 'Lens' },
+                { value: 'name', label: 'Under the name' },
+              ]}
+              onChange={(playtime) => void changeSettings({ layout: { playtime } })}
             />
           </Row>
         </Rows>

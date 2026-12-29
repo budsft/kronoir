@@ -15,7 +15,7 @@ export function StatusMark(props: { status: Status; media: Media; class?: string
         style={{ '--status': statusColor(props.status) }}
         title={statusLabel(props.status, props.media)}
       >
-        <i class={[statusIcon[props.status], 'size-3.5']} aria-hidden="true" />
+        <i class={[statusIcon[props.status], 'size-1/2']} aria-hidden="true" />
         <span class="sr-only">{statusLabel(props.status, props.media)}</span>
       </span>
     </Show>

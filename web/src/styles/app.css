@@ -89,6 +89,8 @@
     --steam-mixed: #8a5c00;
     --steam-poor: #a9483a;
     --steam-awful: #b8163c;
+    /* How long a game was played, in the green that Krotrek has for it. */
+    --playtime: #047857;
     /* The lightest a filled status may be to carry text. */
     --solid-l: 0.52;
     --on-status: oklch(1 0 0);
@@ -123,6 +125,7 @@
       --steam-mixed: #d6a54a;
       --steam-poor: #e07a68;
       --steam-awful: #f05d6f;
+      --playtime: #a7f3d0;
       --solid-l: 1;
       --on-status: oklch(0.17 0.01 264);
     }

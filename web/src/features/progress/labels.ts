@@ -82,12 +82,28 @@ export function progressLabel(item: ProgressItem, label: DateLabel, now: number)
   return verb ? `${verb} ${when}` : when
 }
 
+function playtimeParts(seconds: number): { amount: string; unit: 'm' | 'h' } {
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return { amount: String(minutes), unit: 'm' }
+  const hours = minutes / 60
+  const shown = hours < 10 ? Math.floor(hours * 10) / 10 : Math.floor(hours)
+  return { amount: shown.toLocaleString(), unit: 'h' }
+}
+
 /** Play time to a glance: "45 min", "3.5 h", "120 h". */
 export function playtime(seconds: number) {
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes} min`
-  const hours = minutes / 60
-  return hours < 10
-    ? `${(Math.floor(hours * 10) / 10).toLocaleString()} h`
-    : `${Math.floor(hours).toLocaleString()} h`
+  const { amount, unit } = playtimeParts(seconds)
+  return `${amount} ${unit === 'h' ? 'h' : 'min'}`
+}
+
+/** The same where there is little room: "45m", "3.5h", "120h". */
+export function playtimeShort(seconds: number) {
+  const { amount, unit } = playtimeParts(seconds)
+  return `${amount}${unit}`
+}
+
+/** "45 minutes", "1 hour", "120 hours". */
+export function playtimeInWords(seconds: number) {
+  const { amount, unit } = playtimeParts(seconds)
+  return `${amount} ${unit === 'h' ? 'hour' : 'minute'}${amount === '1' ? '' : 's'}`
 }

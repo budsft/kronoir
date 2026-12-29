@@ -8,6 +8,7 @@
   .compact {
     --shade: oklch(from var(--tint) 0.15 min(c, 0.04) h);
     --reach: 37.5cqi;
+    --share: 7.6cqi;
     position: relative;
     min-width: 0;
     aspect-ratio: 4 / 3;

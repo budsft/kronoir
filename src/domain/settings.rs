@@ -34,6 +34,11 @@ text_enum! {
     /// cover is seen, or stays closed while its cover follows the pointer a little.
     CompactLook { Open = "open", Follow = "follow" }
 }
+text_enum! {
+    /// Where a poster tells how long a game was played: in one pill with the date,
+    /// in a lens on the cover, or under the name.
+    PlaytimeLook { Pill = "pill", Lens = "lens", Name = "name" }
+}
 text_enum! { CoverSize { Small = "s", Medium = "m", Large = "l", ExtraLarge = "xl" } }
 text_enum! {
     /// A shelf's own size, or the default for all shelves.
@@ -157,6 +162,7 @@ pub struct LayoutSettings {
     pub details: Details,
     pub dialog: DialogLook,
     pub compact: CompactLook,
+    pub playtime: PlaytimeLook,
     pub sizes: CoverSizes<CoverSize>,
     pub views: PerTab<Layout>,
     pub glass: GlassSettings,
@@ -337,6 +343,7 @@ impl Default for LayoutSettings {
             details: Details::Dialog,
             dialog: DialogLook::Letterhead,
             compact: CompactLook::Open,
+            playtime: PlaytimeLook::Pill,
             sizes: CoverSizes { timeline: CoverSize::Medium, progress: CoverSize::Medium },
             views: PerTab {
                 current: Layout::Compact,
@@ -687,7 +694,7 @@ mod tests {
         older["layout"]
             .as_object_mut()
             .unwrap()
-            .retain(|key, _| !["sizes", "dialog", "compact"].contains(&key.as_str()));
+            .retain(|key, _| !["sizes", "dialog", "compact", "playtime"].contains(&key.as_str()));
         older["shelves"]["tv"].as_object_mut().unwrap().remove("sizes");
         let read = Settings::from_stored(&older.to_string());
         assert_eq!((read.theme, &read.layout), (Theme::Black, &settings.layout));

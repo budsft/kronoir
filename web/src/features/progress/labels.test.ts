@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { DateField, ProgressItem } from '~/api/types'
 import { DAY } from '~/lib/dates'
-import { dateParts, playtime, progressLabel } from './labels'
+import { dateParts, playtime, playtimeInWords, playtimeShort, progressLabel } from './labels'
 
 const now = new Date(2026, 9, 10, 12).getTime()
 
@@ -114,5 +114,13 @@ test('playtime', () => {
     '3.5 h',
     '10 h',
     '120 h',
+  ])
+  expect([2700, 12_900, 432_000].map(playtimeShort)).toEqual(['45m', '3.5h', '120h'])
+  expect([60, 2700, 3600, 3960, 432_000].map(playtimeInWords)).toEqual([
+    '1 minute',
+    '45 minutes',
+    '1 hour',
+    '1.1 hours',
+    '120 hours',
   ])
 })

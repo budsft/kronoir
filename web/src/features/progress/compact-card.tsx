@@ -5,9 +5,8 @@ import { OnAirBadge } from '~/components/on-air'
 import { StatusMark } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
 import { settings } from '~/lib/session'
-import { CardDate, cardDate, TimelineLink } from './cards'
+import { CardDate, cardDate, PlaytimeLens, TimelineLink } from './cards'
 import { createOpening } from './compact-opening'
-import { playtime } from './labels'
 import { followPointer, straighten } from './pointer'
 
 /** Names from here on are set smaller, or their end would be cut off. */
@@ -76,20 +75,16 @@ export function CompactCard(props: { item: ProgressItem }) {
               </h3>
             </div>
             <div class="compact-marks">
-              <Show when={props.item.activity}>
-                {(activity) => (
-                  <span class="figures absolute left-2 top-2 rounded-full bg-background/85 px-2 py-0.5 text-xs font-medium backdrop-blur-sm">
-                    {playtime(activity().playtimeSeconds)}
-                  </span>
-                )}
-              </Show>
-              <Show when={props.item.completedAt !== null}>
-                <StatusMark
-                  status={props.item.status}
-                  media={props.item.media}
-                  class="bottom-auto left-auto right-2 top-2"
-                />
-              </Show>
+              <div class="card-corner">
+                <PlaytimeLens item={props.item} />
+                <Show when={props.item.completedAt !== null}>
+                  <StatusMark
+                    status={props.item.status}
+                    media={props.item.media}
+                    class="static size-[calc(var(--size)*7/6)]"
+                  />
+                </Show>
+              </div>
               <OnAirBadge item={props.item} class="right-2 top-2" />
             </div>
           </div>

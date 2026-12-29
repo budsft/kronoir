@@ -34,6 +34,7 @@
 
   .box {
     --ink: #54363a;
+    --share: calc(var(--cell) * 0.074);
     --depth: clamp(100px, calc(var(--cell) * 0.86), 260px);
     --slide: calc(var(--depth) * 0.55);
     --wall: 7px;
