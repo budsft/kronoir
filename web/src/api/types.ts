@@ -192,7 +192,7 @@ export type Layout = "compact" | "poster" | "glass" | "boxes";
  */
 export type LayoutChoice = "default" | "compact" | "poster" | "glass" | "boxes";
 
-export type LayoutSettings = { details: Details, dialog: DialogLook, compact: CompactLook, sizes: CoverSizes<CoverSize>, views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
+export type LayoutSettings = { details: Details, dialog: DialogLook, compact: CompactLook, playtime: PlaytimeLook, sizes: CoverSizes<CoverSize>, views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
 
 export type LibraryEntry = { status: Status, addedAt: number, startedAt: number | null, finishedAt: number | null, droppedAt: number | null, review: Review | null, };
 
@@ -262,6 +262,12 @@ export type PlayDay = { date: string, seconds: number,
  * Sessions that touched this day.
  */
 sessions: number, };
+
+/**
+ * Where a poster tells how long a game was played: in one pill with the date,
+ * in a lens on the cover, or under the name.
+ */
+export type PlaytimeLook = "pill" | "lens" | "name";
 
 /**
  * Something a run could not do.

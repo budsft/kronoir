@@ -5,6 +5,7 @@ import type { BoxSettings, DialogLook, GlassSettings, Media, ProgressItem } from
 import { BoxShelves } from '~/features/progress/box-shelves'
 import { CompactCard } from '~/features/progress/compact-card'
 import { GlassCard } from '~/features/progress/glass-card'
+import { PosterCard } from '~/features/progress/poster-card'
 import { Cover } from '~/components/cover'
 import { today } from '~/lib/clock'
 import { coverWidth } from '~/lib/covers'
@@ -34,18 +35,27 @@ const samples = [
   invented(-3, 'A Field in Winter', 'oklch(0.55 0.09 145)'),
 ]
 
+const playedSamples = samples.map((item, index): ProgressItem => ({
+  ...item,
+  media: 'game',
+  activity: {
+    appId: item.id,
+    playtimeSeconds: [151_200, 12_900, 4_464_000][index]!,
+    lastPlayedAt: Date.now(),
+    achievements: 32,
+    unlocked: 20,
+  },
+}))
+
 /** Real titles where there are some, so the preview looks like the shelf. */
-function usePreviewItems(media: () => Media | undefined) {
+function usePreviewItems(fits: (item: ProgressItem) => boolean = () => true, invented = samples) {
   const query = useQuery(() => overviewQuery())
-  return createMemo(() => {
-    const own = query.data.inRotation.filter((item) => !media() || item.media === media())
-    return [...own, ...samples].slice(0, 3)
-  })
+  return createMemo(() => [...query.data.inRotation.filter(fits), ...invented].slice(0, 3))
 }
 
 /** A few covers at the chosen sizes, a little smaller than on their page. */
 export function SizePreview() {
-  const items = usePreviewItems(() => undefined)
+  const items = usePreviewItems()
   return (
     <div class="mt-7 flex flex-wrap items-end gap-x-10 gap-y-6" aria-hidden="true">
       <For
@@ -127,7 +137,7 @@ const placed = ([left, top, width, height]: Place) => ({
 
 /** The dialog in small, with one em for each rem it really has. */
 export function DialogPreview(props: { look: DialogLook }) {
-  const items = usePreviewItems(() => undefined)
+  const items = usePreviewItems()
   const parts = () => dialogs[props.look]
   const width = () => parts().sheet[0] + parts().sheet[2]
   return (
@@ -170,7 +180,7 @@ export function DialogPreview(props: { look: DialogLook }) {
 }
 
 export function CompactPreview() {
-  const items = usePreviewItems(() => undefined)
+  const items = usePreviewItems()
   return (
     <div class="mb-9 grid max-w-3xl grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-4 [&>:nth-child(n+3)]:max-sm:hidden">
       <For each={items()} keyed={(item) => `${item.media}-${item.id}`}>
@@ -180,8 +190,20 @@ export function CompactPreview() {
   )
 }
 
+/** Games that were played, because only they have a play time to show. */
+export function PosterPreview() {
+  const items = usePreviewItems((item) => item.activity !== null, playedSamples)
+  return (
+    <div class="mb-9 grid max-w-2xl grid-cols-[repeat(auto-fit,minmax(9.25rem,1fr))] gap-4 [&>:nth-child(n+3)]:max-sm:hidden">
+      <For each={items()} keyed={(item) => `${item.media}-${item.id}`}>
+        {(item) => <PosterCard item={item()} />}
+      </For>
+    </div>
+  )
+}
+
 export function GlassPreview(props: { look: GlassSettings; media?: Media }) {
-  const items = usePreviewItems(() => props.media)
+  const items = usePreviewItems((item) => !props.media || item.media === props.media)
   return (
     <div class="mb-9 grid max-w-3xl grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3 pt-1 [&>:nth-child(n+3)]:max-sm:hidden">
       <For each={items()} keyed={(item) => `${item.media}-${item.id}`}>
@@ -192,7 +214,7 @@ export function GlassPreview(props: { look: GlassSettings; media?: Media }) {
 }
 
 export function BoxPreview(props: { look: BoxSettings; media?: Media }) {
-  const items = usePreviewItems(() => props.media)
+  const items = usePreviewItems((item) => !props.media || item.media === props.media)
   return (
     <div class="mb-9 max-w-3xl">
       <BoxShelves items={items()} look={props.look} width="13.5rem" />

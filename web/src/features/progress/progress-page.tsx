@@ -217,7 +217,7 @@ function ProgressSkeleton(props: { media: Media; layout: Layout }) {
       style={{ '--cover': coverWidth(layout(), props.media) }}
     >
       <For each={[0, 1, 2, 3, 4, 5, 6, 7]}>
-        {() => <Skeleton class={layout() === 'poster' ? 'mb-3.5 aspect-[2/3]' : 'aspect-[4/3]'} />}
+        {() => <Skeleton class={layout() === 'poster' ? 'mb-3 aspect-[2/3]' : 'aspect-[4/3]'} />}
       </For>
     </div>
   )

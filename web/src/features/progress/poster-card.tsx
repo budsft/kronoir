@@ -5,8 +5,9 @@ import { OnAirBadge } from '~/components/on-air'
 import { StatusMark } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
 import { statusColor, statusIcon } from '~/lib/media'
-import { CardDate, cardDate, TimelineLink } from './cards'
-import { playtime } from './labels'
+import { settings } from '~/lib/session'
+import { CardDate, cardDate, PlaytimeLens, ShortPlaytime, TimelineLink } from './cards'
+import { playtimeInWords, playtimeShort } from './labels'
 import { followPointer, straighten } from './pointer'
 
 /**
@@ -17,6 +18,7 @@ import { followPointer, straighten } from './pointer'
 export function PosterCard(props: { item: ProgressItem }) {
   let body!: HTMLDivElement
   let art!: HTMLDivElement
+  const look = () => settings().layout.playtime
   return (
     <article
       class="poster group"
@@ -38,24 +40,31 @@ export function PosterCard(props: { item: ProgressItem }) {
           <Cover src={props.item.imageUrl} title="" tint={props.item.tint} class="rounded-none" />
           <span class="poster-shade" aria-hidden="true" />
           <span class="card-light" aria-hidden="true" />
-          <h3 class="poster-name">
-            <span>{props.item.title}</span>
-          </h3>
-          <div class="poster-marks">
-            <Show when={props.item.activity}>
+          <div class="poster-words">
+            <h3 class="poster-name">{props.item.title}</h3>
+            <Show when={look() === 'name' && props.item.activity}>
               {(activity) => (
-                <span class="figures absolute left-2 top-2 rounded-full bg-background/85 px-2.5 py-1 text-xs font-medium backdrop-blur-sm">
-                  {playtime(activity().playtimeSeconds)}
-                </span>
+                <p class="poster-playtime mt-1.5 text-sm font-semibold">
+                  <i class="icon-[lucide--clock] size-3.5 shrink-0" aria-hidden="true" />
+                  <span class="sr-only">Played for </span>
+                  {playtimeInWords(activity().playtimeSeconds)}
+                </p>
               )}
             </Show>
-            <Show when={props.item.completedAt !== null}>
-              <StatusMark
-                status={props.item.status}
-                media={props.item.media}
-                class="bottom-auto left-auto right-2 top-2"
-              />
-            </Show>
+          </div>
+          <div class="poster-marks">
+            <div class="card-corner">
+              <Show when={look() === 'lens'}>
+                <PlaytimeLens item={props.item} />
+              </Show>
+              <Show when={props.item.completedAt !== null}>
+                <StatusMark
+                  status={props.item.status}
+                  media={props.item.media}
+                  class="static size-[calc(var(--size)*7/6)]"
+                />
+              </Show>
+            </div>
             <OnAirBadge item={props.item} />
           </div>
           <TimelineLink
@@ -80,12 +89,28 @@ const fieldIcon: Record<Exclude<DateField, 'completed'>, string> = {
   'last-played': 'icon-[lucide--play]',
 }
 
-/** The date in a pill that is tucked under the edge of the cover. Its icon stands for a verb left out. */
+/** From here on, play time and date fill the pill of a small poster. An icon takes the room of four letters. */
+const FULL_PILL = 19
+
+/**
+ * The date in a pill that is tucked under the edge of the cover. Its icon stands
+ * for a verb left out. Where the play time is beside it, the date never has its
+ * verb, and needs the icon only if it is about something else than playing.
+ */
 function Chin(props: { item: ProgressItem }) {
   const date = createMemo(() => cardDate(props.item))
+  const played = () => (settings().layout.playtime === 'pill' ? props.item.activity : null)
   const icon = () => {
     const { field } = date()
+    if (played() && (field === 'last-played' || field === 'completed')) return null
     return field === 'completed' ? statusIcon[props.item.status] : fieldIcon[field]
+  }
+  /** Measured by the longer way to tell the date, or the pill would change when it is looked at. */
+  const full = () => {
+    const activity = played()
+    if (!activity) return false
+    const letters = Math.max(date().when.length, date().also?.length ?? 0) + (icon() ? 4 : 0)
+    return playtimeShort(activity.playtimeSeconds).length + letters >= FULL_PILL
   }
   return (
     <p
@@ -93,8 +118,21 @@ function Chin(props: { item: ProgressItem }) {
       data-today={date().today ? '' : undefined}
       style={{ '--mark': date().field === 'completed' ? statusColor(props.item.status) : undefined }}
     >
-      <i class={[icon(), 'size-3.5 shrink-0']} aria-hidden="true" />
-      <CardDate date={date()} />
+      <Show when={played()}>
+        {(activity) => (
+          <span class="poster-playtime poster-chin-playtime">
+            {/* It goes first where there is little room, because the unit says the same. */}
+            <ShortPlaytime
+              seconds={activity().playtimeSeconds}
+              clock={full() ? '@max-[12.5rem]:hidden' : undefined}
+            />
+          </span>
+        )}
+      </Show>
+      <Show when={icon()}>
+        {(name) => <i class={[name(), 'size-[1.1em] shrink-0']} aria-hidden="true" />}
+      </Show>
+      <CardDate date={date()} terse={played() !== null} />
     </p>
   )
 }

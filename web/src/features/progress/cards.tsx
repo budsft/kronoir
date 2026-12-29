@@ -5,7 +5,7 @@ import { now } from '~/lib/clock'
 import { cn } from '~/lib/cn'
 import { periodOf, periodSlug } from '~/lib/periods'
 import { settings } from '~/lib/session'
-import { dateParts, progressLabel, type DateParts } from './labels'
+import { dateParts, playtimeInWords, playtimeShort, progressLabel, type DateParts } from './labels'
 
 const chosenDate = (item: ProgressItem) => settings().shelves[item.media].progress.cardDates[item.group]
 
@@ -16,12 +16,21 @@ export const cardDate = (item: ProgressItem) => dateParts(item, chosenDate(item)
 const LONG_DATE = 15
 
 /** A date as chosen in the settings, and the other way while its card is looked at. */
-export function CardDate(props: { date: DateParts }) {
+export function CardDate(props: {
+  date: DateParts
+  /** Leaves the verb to screen readers, where something beside the date says it. */
+  terse?: boolean
+}) {
   return (
     <span class="card-date">
       <span class="card-date-when">
         <Show when={props.date.verb}>
-          <span class={{ 'card-date-verb': `${props.date.verb} ${props.date.when}`.length > LONG_DATE }}>
+          <span
+            class={{
+              'sr-only': props.terse ?? false,
+              'card-date-verb': `${props.date.verb} ${props.date.when}`.length > LONG_DATE,
+            }}
+          >
             {props.date.verb}{' '}
           </span>
         </Show>
@@ -31,6 +40,30 @@ export function CardDate(props: { date: DateParts }) {
         <span class="card-date-also">{props.date.also}</span>
       </Show>
     </span>
+  )
+}
+
+/** Play time as short as it can be, beside a clock. Screen readers get it in words. */
+export function ShortPlaytime(props: { seconds: number; clock?: string }) {
+  return (
+    <>
+      <i class={['icon-[lucide--clock] size-[1em] shrink-0', props.clock]} aria-hidden="true" />
+      <span class="sr-only">Played for {playtimeInWords(props.seconds)}</span>
+      <span aria-hidden="true">{playtimeShort(props.seconds)}</span>
+    </>
+  )
+}
+
+/** The play time in a dark lens that can be read on every cover. */
+export function PlaytimeLens(props: { item: ProgressItem }) {
+  return (
+    <Show when={props.item.activity}>
+      {(activity) => (
+        <span class="playtime-lens figures">
+          <ShortPlaytime seconds={activity().playtimeSeconds} />
+        </span>
+      )}
+    </Show>
   )
 }
 

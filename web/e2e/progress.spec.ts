@@ -218,10 +218,10 @@ test('a poster makes way for its cover, and settles once its title is closed', a
   const [title] = await kronoir.titles('anime')
   await page.goto('/anime/progress')
   const poster = page.locator('.poster').first()
-  const name = poster.getByRole('heading')
+  const words = poster.locator('.poster-words')
   const open = poster.getByRole('button', { name: title!.title, exact: true })
   const dialog = page.getByRole('dialog', { name: title!.title })
-  const lit = (is: boolean) => expect(name).toHaveCSS('opacity', is ? '0' : '1')
+  const lit = (is: boolean) => expect(words).toHaveCSS('opacity', is ? '0' : '1')
   await lit(false)
   await expect(poster.locator('.poster-chin')).toBeVisible()
   await poster.hover()
@@ -247,6 +247,37 @@ test('a poster makes way for its cover, and settles once its title is closed', a
   await expect(dialog).toHaveCount(0)
   await expect(open).toBeFocused()
   await lit(true)
+})
+
+test('posters tell the play time where it was chosen to be', async ({ page, kronoir }) => {
+  await kronoir.settings({ layout: { sizes: { progress: 's' } }, ...views('poster', 'game') })
+  const game = (await kronoir.titles('game')).find((title) => title.activity)!
+  const hours = Math.floor(game.activity!.playtimeSeconds / 3600)
+  const poster = page.locator('.poster').filter({ hasText: game.title })
+  const choose = async (look: string) => {
+    await page.goto('/settings/views')
+    const choice = page.getByRole('group', { name: 'Play time of games' })
+    await choice.getByText(look, { exact: true }).click()
+    await expect(choice.getByRole('radio', { name: look })).toBeChecked()
+    await page.goto('/game/progress')
+  }
+
+  // The pill has both facts, and is not wider than a small poster.
+  await page.goto('/game/progress')
+  const pill = poster.locator('.poster-chin')
+  await expect(pill).toContainText(`${hours}h`)
+  await expect(poster.locator('.playtime-lens')).toHaveCount(0)
+  expect((await pill.boundingBox())!.width).toBeLessThanOrEqual((await poster.boundingBox())!.width)
+
+  await choose('Lens')
+  const lens = poster.locator('.playtime-lens')
+  await expect(lens).toContainText(`${hours}h`)
+  await expect(pill).not.toContainText(`${hours}h`)
+
+  await choose('Under the name')
+  await expect(poster.locator('.poster-words')).toContainText(`${hours} hours`)
+  await expect(lens).toHaveCount(0)
+  await expect(pill).not.toContainText(`${hours}h`)
 })
 
 test('a compact card opens to all of its cover, and can be used there', async ({ page, kronoir }) => {

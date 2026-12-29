@@ -6,8 +6,8 @@ import { StatusMark } from '~/components/status-mark'
 import { isAway, openPeek } from '~/features/title/peek-state'
 import { now } from '~/lib/clock'
 import { settings } from '~/lib/session'
-import { TimelineLink } from './cards'
-import { playtime, progressLabel } from './labels'
+import { PlaytimeLens, TimelineLink } from './cards'
+import { progressLabel } from './labels'
 import { followPointer, lean, straighten } from './pointer'
 
 type ButtonEvent = PointerEvent & { currentTarget: HTMLButtonElement }
@@ -357,13 +357,9 @@ export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
                   <StatusMark status={props.item.status} media={props.item.media} />
                 </Show>
                 <OnAirBadge item={props.item} />
-                <Show when={props.item.activity}>
-                  {(activity) => (
-                    <span class="figures absolute left-2 top-2 rounded-full bg-background/85 px-2.5 py-1 text-xs font-medium">
-                      {playtime(activity().playtimeSeconds)}
-                    </span>
-                  )}
-                </Show>
+                <div class="card-corner">
+                  <PlaytimeLens item={props.item} />
+                </div>
               </div>
               <span class="case-gloss" aria-hidden="true" />
               <button
