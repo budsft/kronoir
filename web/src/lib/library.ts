@@ -114,7 +114,7 @@ export async function changeStatus(item: Trackable, to: Status, options: { quiet
   }
 }
 
-/** Skips every listed title that has not been started. */
+/** Skips all of these titles that have not been started. */
 export async function skipAll(media: Media, items: readonly Trackable[]) {
   const open = items.filter((item) => item.status === 'planned')
   if (!open.length) return
@@ -124,15 +124,22 @@ export async function skipAll(media: Media, items: readonly Trackable[]) {
       items: open.map((item) => ({ id: item.id, ...spotOf(item) })),
     })
     refetchLibrary(media)
-    const skipped = new Set(ids)
     notify(`Skipped ${ids.length} ${ids.length === 1 ? 'title' : 'titles'}`, () => {
-      const undone = open.filter((item) => skipped.has(item.id))
-      void Promise.all(
-        undone.map((item) => changeStatus({ ...item, status: 'skipped' }, 'planned', { quiet: true })),
-      )
+      void bringBack(media, ids)
     })
   } catch (error) {
     refetchLibrary(media)
     notifyError(errorMessage(error))
   }
+}
+
+/** Undoes a skip of many titles. */
+async function bringBack(media: Media, ids: number[]) {
+  showStatus(media, new Set(ids), 'planned')
+  try {
+    await post(`/library/${media}/bring-back`, { ids })
+  } catch (error) {
+    notifyError(errorMessage(error))
+  }
+  refetchLibrary(media)
 }

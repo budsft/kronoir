@@ -251,7 +251,7 @@ impl Sync {
     /// Refreshes the review totals of games on Steam that are a day old.
     /// Returns how many were updated.
     pub(crate) async fn refresh_steam_totals(&self, lane: Lane, ids: &[i64]) -> Result<usize> {
-        let apps = titles::steam_apps(&self.db, ids).await?;
+        let apps = titles::steam_apps_to_count(&self.db, ids).await?;
         let stale = steam_reviews::stale(&self.db, &apps, now_ms() - SCORES).await?;
         let mut updated = 0;
         for batch in stale.chunks(steam::BATCH) {

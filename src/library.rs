@@ -169,6 +169,23 @@ impl Library {
         Ok(skipped)
     }
 
+    /// Undoes a skip of many titles. Those that are no longer skipped, for
+    /// example because another device started them, stay as they are.
+    pub async fn bring_back(&self, media: Media, ids: &[i64]) -> Result<()> {
+        let now = now_ms();
+        let mut tx = self.db.write().await?;
+        for id in ids {
+            let status = load(&mut tx, media, *id).await?.map(|entry| entry.status);
+            if status == Some(Status::Skipped) {
+                store_status(&mut tx, media, *id, Status::Planned, &TimelineSpot::default(), now)
+                    .await?;
+            }
+        }
+        tx.commit().await?;
+        self.changed(media).await;
+        Ok(())
+    }
+
     pub async fn save_review(&self, media: Media, id: i64, input: ReviewInput) -> Result<LibraryEntry> {
         let impression = input.impression.trim();
         if !(0.0..=5.0).contains(&input.rating) || (input.rating * 2.0).fract() != 0.0 {
@@ -402,6 +419,13 @@ mod tests {
         // One unknown title rolls back the whole request.
         let mixed = [SkipItem { id: 99, released_on: None, season_number: None }];
         assert!(library.skip_not_started(Media::Anime, &mixed).await.is_err());
+
+        // Undoing it leaves alone what was started since.
+        library.change_status(Media::Anime, 3, change(Status::Skipped, Status::Watching)).await.unwrap();
+        library.bring_back(Media::Anime, &[1, 2, 3, 99]).await.unwrap();
+        for (id, status) in [(1, Status::Planned), (2, Status::Watching), (3, Status::Watching)] {
+            assert_eq!(library.entry(Media::Anime, id).await.unwrap().unwrap().status, status);
+        }
     }
 
     #[tokio::test]

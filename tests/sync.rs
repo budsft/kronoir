@@ -510,6 +510,90 @@ async fn games_come_with_reviews_and_the_right_steam_app() {
 }
 
 #[tokio::test]
+async fn a_skipped_game_is_read_once_and_then_left_alone() {
+    let server = MockServer::start().await;
+    let answer = |body: Value| ResponseTemplate::new(200).set_body_json(body);
+    let released = 1_791_331_200; // 2026-10-07
+    let game = |id: i64| {
+        json!({
+            "id": id, "name": format!("Game {id}"), "first_release_date": released,
+            "game_type": { "type": "Main Game" }, "release_dates": [{ "date": released, "d": 7 }],
+            "platforms": [{ "name": "PC" }],
+            "external_games": [{ "external_game_source": { "name": "Steam" }, "uid": format!("{id}00") }],
+        })
+    };
+    let reviews = |app_id: i64| {
+        json!({ "appid": app_id, "success": 1, "reviews": { "summary_filtered": {
+            "review_count": 20, "percent_positive": 50, "review_score": 5, "review_score_label": "Mixed" } } })
+    };
+    let popularity =
+        json!([{ "id": 5, "name": "Total Reviews", "external_popularity_source": { "name": "Steam" } }]);
+    let signals = json!([{ "name": "0", "result": [
+        { "game_id": 7, "popularity_type": 5, "value": 12.0 },
+        { "game_id": 8, "popularity_type": 5, "value": 11.0 },
+    ] }]);
+    for (at, body) in [
+        ("/twitch/token", json!({ "access_token": "token", "expires_in": 5000 })),
+        ("/igdb/games", json!([game(7), game(8)])),
+        ("/igdb/popularity_types", popularity),
+        ("/igdb/multiquery", signals),
+        (
+            "/steam-api/IStoreBrowseService/GetItems/v1/",
+            json!({ "response": { "store_items": [reviews(700), reviews(800)] } }),
+        ),
+    ] {
+        Mock::given(path(at)).respond_with(answer(body)).mount(&server).await;
+    }
+    let mut client = client(&server).await;
+    let timeline = "/api/timeline/game/2026/10";
+    client.get(timeline).await;
+    eventually(&mut client, timeline, |page| page["items"][1]["steam"].is_object() && settled(page))
+        .await;
+    client.post("/api/library/game/skip", json!({ "items": [{ "id": 8 }] })).await;
+
+    // What was asked about single games since everything stored became old.
+    let asked = async |client: &mut Client, job: &str| {
+        for table in [
+            "titles SET detail_at = 1",
+            "steam_reviews SET fetched_at = 1",
+            "windows SET expires_at = 1",
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE {table}")))
+                .execute(client.app.db.writer())
+                .await
+                .unwrap();
+        }
+        let before = server.received_requests().await.unwrap().len();
+        client.put(timeline, json!({})).await;
+        let runs = format!("/api/jobs/{job}/runs");
+        let earlier = client.get(&runs).await.json.as_array().unwrap().len();
+        client.post(&format!("/api/jobs/{job}/run"), json!({})).await;
+        eventually(client, &runs, |runs| {
+            runs.as_array().unwrap().len() > earlier && runs[0]["finishedAt"].is_i64()
+        })
+        .await;
+        let requests = server.received_requests().await.unwrap().split_off(before);
+        let text = |request: &Request| {
+            let input =
+                request.url.query_pairs().map(|(_, value)| value.into_owned()).collect::<String>();
+            input + &String::from_utf8_lossy(&request.body)
+        };
+        let about =
+            |wanted: &str| requests.iter().map(text).filter(|text| text.contains(wanted)).count();
+        [
+            about("where id = (7)"),
+            about("where id = (7,8)"),
+            about("\"appid\":700"),
+            about("\"appid\":800"),
+        ]
+    };
+    assert_eq!(asked(&mut client, "timelines").await, [1, 0, 1, 0]);
+    assert_eq!(asked(&mut client, "steam-reviews").await, [0, 0, 1, 0]);
+    client.post("/api/library/game/bring-back", json!({ "ids": [8] })).await;
+    assert_eq!(asked(&mut client, "steam-reviews").await, [0, 0, 1, 1]);
+}
+
+#[tokio::test]
 async fn a_missing_key_is_explained_on_the_timeline() {
     let mut client = Client::signed_in().await;
     client.get("/api/timeline/movie/2026/10").await;

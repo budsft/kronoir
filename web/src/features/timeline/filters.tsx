@@ -1,9 +1,10 @@
 import { createMemo, createSignal, For, Show } from 'solid-js'
-import type { Category, Media } from '~/api/types'
+import type { Category, Media, TitleCard } from '~/api/types'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
 import { SwitchRow } from '~/components/ui/switch'
+import { skipAll } from '~/lib/library'
 import { categoryLabel } from '~/lib/media'
 import { changeSettings, settings } from '~/lib/session'
 import { categoryTabs, type CategoryFilter } from './model'
@@ -45,7 +46,13 @@ export function CategoryTabs(props: {
   )
 }
 
-export function FilterMenu(props: { media: Media }) {
+type FilterProps = {
+  media: Media
+  /** Titles of the period that are not started and that a filter hides. */
+  hidden: readonly TitleCard[]
+}
+
+export function FilterMenu(props: FilterProps) {
   const timeline = () => settings().timeline
   const steam = () => props.media === 'game' && settings().shelves.game.categories.includes('steam')
   const active = createMemo(
@@ -93,6 +100,19 @@ export function FilterMenu(props: { media: Media }) {
               disabled={!timeline().steamMinimumEnabled}
               onChange={(steamMinimum) => change({ steamMinimum })}
             />
+            <Show when={props.hidden.length > 0}>
+              <p class="flex items-center justify-between gap-4 pb-3 text-sm text-muted">
+                Not started and hidden this month
+                <Button
+                  variant="link"
+                  size="bare"
+                  class="font-normal"
+                  onClick={() => void skipAll(props.media, props.hidden)}
+                >
+                  Skip {props.hidden.length}
+                </Button>
+              </p>
+            </Show>
           </div>
         </Show>
       </PopoverContent>

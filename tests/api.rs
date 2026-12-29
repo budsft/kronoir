@@ -129,6 +129,21 @@ async fn titles_can_be_tracked_reviewed_and_found_again() {
 }
 
 #[tokio::test]
+async fn a_search_puts_forward_what_is_followed_but_not_what_was_skipped() {
+    let mut client = Client::signed_in().await;
+    for (id, name) in [(1, "Harbour Lights"), (2, "Night Harbour"), (3, "Old Harbour")] {
+        client.add_title("game", id, name, "2026-10-03").await;
+    }
+    // Only what is in the library or on a timeline is known.
+    client.put("/api/library/game/1/status", json!({ "from": "planned", "to": "planned" })).await;
+    client.post("/api/library/game/skip", json!({ "items": [{ "id": 2 }] })).await;
+    client.put("/api/library/game/3/status", json!({ "from": "planned", "to": "watching" })).await;
+    let found = client.get("/api/search?q=harbour").await.json;
+    let ids: Vec<_> = found["items"].as_array().unwrap().iter().map(|item| &item["id"]).collect();
+    assert_eq!(ids, [3, 1, 2]);
+}
+
+#[tokio::test]
 async fn seasons_are_added_to_and_removed_from_a_shelf() {
     let mut client = Client::signed_in().await;
     for path in ["/api/timeline/anime/2026/4", "/api/timeline/anime/2026/3"] {

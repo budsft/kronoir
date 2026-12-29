@@ -30,7 +30,14 @@ import { dayGrid, dayId, DaySection } from './day-section'
 import { DayStrip } from './day-strip'
 import { CategoryTabs, FilterMenu } from './filters'
 import { lastCategory, rememberCategory, rememberPlace } from './memory'
-import { completeCategories, groupDays, nearestDay, shownCategory, type CategoryFilter } from './model'
+import {
+  completeCategories,
+  groupDays,
+  isListed,
+  nearestDay,
+  shownCategory,
+  type CategoryFilter,
+} from './model'
 import { PeriodPicker } from './period-picker'
 import { TimeMap } from './time-map'
 
@@ -141,7 +148,7 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
   // A category can be switched off in settings while it is selected.
   const shown = createMemo(() => shownCategory(category(), settings().shelves[props.page.media]))
   const days = createMemo(() => groupDays(props.page, shown(), settings().timeline))
-  const visible = createMemo(() => days().filter((day) => day.items.length > 0))
+  const listed = createMemo(() => days().filter(isListed))
   const totals = createMemo(() => ({
     total: days().reduce((sum, day) => sum + day.total, 0),
     settled: days().reduce((sum, day) => sum + day.settled, 0),
@@ -159,7 +166,7 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
   }
 
   const moveTo = (date: string, settle: boolean) => {
-    const day = nearestDay(visible(), date)
+    const day = nearestDay(listed(), date)
     if (!day) return
     document.getElementById(dayId(day.date))?.scrollIntoView({
       behavior: settle ? 'smooth' : 'instant',
@@ -173,7 +180,7 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
     frame = requestAnimationFrame(() => setReading(readingDate()))
   }
   // Other titles move the days as much as scrolling does.
-  createEffect(visible, follow)
+  createEffect(listed, follow)
   onSettled(() => {
     addEventListener('scroll', follow, { passive: true })
     return () => {
@@ -205,9 +212,9 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
   createEffect(
     () => {
       const { date, title } = props
-      const onScreen = visible().some((day) => day.items.some((item) => item.id === title))
+      const onScreen = listed().some((day) => day.items.some((item) => item.id === title))
       const hidden = onScreen ? undefined : props.page.items.find((item) => item.id === title)
-      const ready = visible().length > 0 || hidden !== undefined
+      const ready = listed().length > 0 || hidden !== undefined
       return { date, title, ready, elsewhere: hidden?.category }
     },
     ({ date, title, ready, elsewhere }) => {
@@ -248,7 +255,7 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
         />
         <Totals {...totals()} />
         <div class="flex items-center">
-          <Show when={containsToday() && visible().length > 0}>
+          <Show when={containsToday() && listed().length > 0}>
             <Button variant="ghost" size="sm" onClick={() => moveTo(today(), true)}>
               <span>
                 <span class="snug:sr-only">Go to </span>
@@ -257,10 +264,10 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
             </Button>
           </Show>
           <RefreshButton page={props.page} />
-          <FilterMenu media={props.page.media} />
+          <FilterMenu media={props.page.media} hidden={days().flatMap((day) => day.hidden)} />
         </div>
       </Portal>
-      <Show when={visible().length > 0}>
+      <Show when={listed().length > 0}>
         <DayStrip
           startsOn={props.page.startsOn}
           endsOn={props.page.endsOn}
@@ -276,7 +283,7 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
         period={props.period}
         startsOn={props.page.startsOn}
         endsOn={props.page.endsOn}
-        days={visible()}
+        days={listed()}
         date={reading()}
         onChoose={(date) => {
           setMapOpen(false)
@@ -294,11 +301,8 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
           <span class="text-muted">{props.page.error}.</span>
         </p>
       </Show>
-      <Show
-        when={visible().length > 0}
-        fallback={<NothingToShow page={props.page} hidden={totals().total} />}
-      >
-        <For each={visible()} keyed={(day) => day.date}>
+      <Show when={listed().length > 0} fallback={<NothingToShow page={props.page} hidden={totals().total} />}>
+        <For each={listed()} keyed={(day) => day.date}>
           {(day, index) => (
             <DaySection
               day={day()}

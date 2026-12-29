@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Settings, Status, TimelinePage, TitleCard } from '~/api/types'
-import { cardCredit, groupDays, isComplete, nearestDay, shownCategory } from './model'
+import { cardCredit, groupDays, isComplete, isListed, nearestDay, shownCategory } from './model'
 
 const timeline: Settings['timeline'] = {
   showSkipped: true,
@@ -78,6 +78,16 @@ describe('groupDays', () => {
     ]
     const [day] = groupDays(page(items), 'steam', { ...timeline, steamMinimumEnabled: true })
     expect(day?.items.map((item) => item.id)).toEqual([2, 3, 5])
+    // What it hides can still be skipped, but the dropped one is settled.
+    expect(day?.hidden.map((item) => item.id)).toEqual([1])
+  })
+
+  test('a day stays listed until everything hidden on it is settled', () => {
+    const filtered = { ...timeline, steamMinimumEnabled: true }
+    const listed = (status: Status) =>
+      groupDays(page([card(1, '2026-10-02', status, { steam: steam(20) })]), 'all', filtered).map(isListed)
+    expect(listed('planned')).toEqual([true])
+    expect(listed('skipped')).toEqual([false])
   })
 
   test('a category narrows the days', () => {

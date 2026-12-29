@@ -22,6 +22,8 @@ export type Day = {
   date: string
   /** Titles shown with the current filters. */
   items: TitleCard[]
+  /** Titles that are not started and that a filter hides. They still wait to be settled. */
+  hidden: TitleCard[]
   /** Titles that count toward completion, and how many are settled. */
   total: number
   settled: number
@@ -59,15 +61,19 @@ export function groupDays(
     if (item.releasedOn === null || (category !== 'all' && item.category !== category)) continue
     let day = days.get(item.releasedOn)
     if (!day) {
-      day = { date: item.releasedOn, items: [], total: 0, settled: 0 }
+      day = { date: item.releasedOn, items: [], hidden: [], total: 0, settled: 0 }
       days.set(item.releasedOn, day)
     }
     day.total += 1
     if (isSettled(item.status)) day.settled += 1
     if (isVisible(item, timeline)) day.items.push(item)
+    else if (item.status === 'planned') day.hidden.push(item)
   }
   return [...days.values()]
 }
+
+/** Whether a day has something to show, or something hidden that can still be skipped. */
+export const isListed = (day: Pick<Day, 'items' | 'hidden'>) => day.items.length + day.hidden.length > 0
 
 /** The day to show for a date: that day, else the next one, else the last. */
 export const nearestDay = (days: readonly Day[], date: string) =>

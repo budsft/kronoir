@@ -10,7 +10,7 @@ use crate::{
     catalog::{Entry, Page, Part, Window, lifetime},
     clock::{DAY, HOUR, now_ms, today},
     details::Detail,
-    domain::media::{Category, Media, Period, premiere_date},
+    domain::media::{Category, Media, Period, Status, premiere_date},
     error::Result,
     events::Event,
     premieres,
@@ -274,15 +274,20 @@ impl Sync {
         Ok(Listed { kept, ..Listed::default() })
     }
 
-    /// Details, app ids and review totals for a month's games.
+    /// Details, app ids and review totals for a month's games. A skipped one is
+    /// read once, for its card, and again only when somebody opens it.
     async fn enrich_games(self: &Arc<Self>, lane: Lane, ids: &[i64]) {
         let result: Result<()> = async {
-            let missing = self.without_detail(Media::Game, ids, now_ms() - 7 * DAY).await?;
+            let statuses = titles::statuses(&self.db, Media::Game, ids).await?;
+            let (skipped, mut current): (Vec<i64>, Vec<i64>) =
+                ids.iter().partition(|id| statuses.get(id) == Some(&Status::Skipped));
+            current.extend(self.without_detail(Media::Game, &skipped, 0).await?);
+            let missing = self.without_detail(Media::Game, &current, now_ms() - 7 * DAY).await?;
             for chunk in missing.chunks(200) {
                 let found = self.providers.igdb.details(lane, chunk).await?;
                 self.store_details(found).await?;
             }
-            self.resolve_steam_apps(lane, ids).await?;
+            self.resolve_steam_apps(lane, &current).await?;
             self.refresh_steam_totals(lane, ids).await?;
             Ok(())
         }
