@@ -1,0 +1,98 @@
+/* What posters and compact cards share: a light on the cover, and a date that is
+   told in two ways. */
+
+@layer components {
+  /* Follows the pointer over the cover, which is `--reach` from its middle to
+     its lower edge. */
+  .card-light {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    mix-blend-mode: soft-light;
+    opacity: 0;
+    transition: opacity 760ms ease;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 170cqi;
+      aspect-ratio: 1;
+      /* Mostly white, or the dark highlight of a light theme would be a shadow. */
+      --beam: color-mix(in oklab, var(--highlight) 35%, white);
+      background: radial-gradient(
+        closest-side,
+        var(--beam),
+        color-mix(in oklab, var(--beam) 35%, transparent) 45%,
+        transparent
+      );
+      translate: calc(-50% + var(--x, 0) * 50cqi) calc(-50% + var(--y, 0) * var(--reach));
+      transition: translate 220ms ease-out;
+    }
+
+    @variant pointed {
+      opacity: 0.8;
+      transition-duration: 480ms;
+    }
+  }
+
+  /* Both ways to tell the date are there, but only one has a width. They roll
+     past each other while their place takes the width of the other. Browsers that
+     cannot animate that yet change it at once. */
+  .card-date {
+    display: flex;
+    min-width: 0;
+    interpolate-size: allow-keywords;
+  }
+
+  .card-date-when,
+  .card-date-also {
+    width: max-content;
+    min-width: 0;
+    overflow: hidden;
+    transition:
+      width 620ms var(--ease-glide),
+      opacity 480ms ease,
+      translate 620ms var(--ease-glide);
+
+    /* A date that has lost its verb still starts like a sentence. */
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+
+  .card-date-also {
+    width: 0;
+    opacity: 0;
+    translate: 0 0.75rem;
+
+    @variant pointed {
+      width: max-content;
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 420ms, 360ms, 420ms;
+    }
+  }
+
+  .card-date-when:has(+ .card-date-also) {
+    @variant pointed {
+      width: 0;
+      opacity: 0;
+      translate: 0 -0.75rem;
+      transition-duration: 420ms, 240ms, 420ms;
+    }
+  }
+
+  @container (width < 11rem) {
+    .card-date-verb {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card-light::before {
+      translate: -50% -50%;
+    }
+  }
+}

@@ -12,7 +12,7 @@ import { coverWidth } from '~/lib/covers'
 import { mediaLabel } from '~/lib/media'
 import { changeSettings, settings } from '~/lib/session'
 import { BoxShelves } from './box-shelves'
-import { CompactCard } from './cards'
+import { CompactCard } from './compact-card'
 import { GlassCard } from './glass-card'
 import { boxesOf, layoutOptions } from './looks'
 import { PosterCard } from './poster-card'
@@ -157,7 +157,7 @@ function Lists(props: { page: ProgressData; media: Media; tab: Tab; layout: Layo
 }
 
 const grids: Record<Exclude<Layout, 'boxes'>, string> = {
-  compact: 'wide-covers gap-5',
+  compact: 'wide-covers gap-4',
   poster: 'covers',
   glass: 'wide-covers gap-3 pt-3',
 }
@@ -217,11 +217,7 @@ function ProgressSkeleton(props: { media: Media; layout: Layout }) {
       style={{ '--cover': coverWidth(layout(), props.media) }}
     >
       <For each={[0, 1, 2, 3, 4, 5, 6, 7]}>
-        {() => (
-          <Skeleton
-            class={layout() === 'poster' ? 'mb-3.5 aspect-[2/3] rounded-md' : 'aspect-[4/3] rounded-lg'}
-          />
-        )}
+        {() => <Skeleton class={layout() === 'poster' ? 'mb-3.5 aspect-[2/3]' : 'aspect-[4/3]'} />}
       </For>
     </div>
   )

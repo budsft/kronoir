@@ -48,6 +48,12 @@ draggable: boolean, };
 export type Category = "series" | "anime-movie" | "tv-series" | "tv-documentary" | "tv-other" | "movie" | "steam" | "nintendo" | "playstation";
 
 /**
+ * What a compact card does when it is looked at: it opens until all of its
+ * cover is seen, or stays closed while its cover follows the pointer a little.
+ */
+export type CompactLook = "open" | "follow";
+
+/**
  * Which metadata providers have credentials.
  */
 export type ConfiguredProviders = { tmdb: boolean, igdb: boolean, omdb: boolean, tvdb: boolean, };
@@ -186,7 +192,7 @@ export type Layout = "compact" | "poster" | "glass" | "boxes";
  */
 export type LayoutChoice = "default" | "compact" | "poster" | "glass" | "boxes";
 
-export type LayoutSettings = { details: Details, dialog: DialogLook, sizes: CoverSizes<CoverSize>, views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
+export type LayoutSettings = { details: Details, dialog: DialogLook, compact: CompactLook, sizes: CoverSizes<CoverSize>, views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
 
 export type LibraryEntry = { status: Status, addedAt: number, startedAt: number | null, finishedAt: number | null, droppedAt: number | null, review: Review | null, };
 

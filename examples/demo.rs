@@ -377,8 +377,9 @@ impl Demo {
                 .execute(&mut *tx)
                 .await?;
             if title.media == Media::Tv {
-                // Now and then a reality show is among the series.
-                let genre = if title.external_id % 9 == 0 { "Reality" } else { "Drama" };
+                // Now and then a reality show is among the series. One that is followed
+                // stays there whatever the settings say, so some are not in the library.
+                let genre = if title.external_id % 9 == 1 { "Reality" } else { "Drama" };
                 sqlx::query("INSERT INTO show_genres VALUES (?1, json_array(?2), ?3)")
                     .bind(title.external_id)
                     .bind(genre)

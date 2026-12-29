@@ -3,6 +3,7 @@ import { createMemo, For } from 'solid-js'
 import { overviewQuery } from '~/api/queries'
 import type { BoxSettings, DialogLook, GlassSettings, Media, ProgressItem } from '~/api/types'
 import { BoxShelves } from '~/features/progress/box-shelves'
+import { CompactCard } from '~/features/progress/compact-card'
 import { GlassCard } from '~/features/progress/glass-card'
 import { Cover } from '~/components/cover'
 import { today } from '~/lib/clock'
@@ -165,6 +166,17 @@ export function DialogPreview(props: { look: DialogLook }) {
         <span class="absolute rounded-full bg-finished" style={placed(parts().main)} />
       </span>
     </span>
+  )
+}
+
+export function CompactPreview() {
+  const items = usePreviewItems(() => undefined)
+  return (
+    <div class="mb-9 grid max-w-3xl grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-4 [&>:nth-child(n+3)]:max-sm:hidden">
+      <For each={items()} keyed={(item) => `${item.media}-${item.id}`}>
+        {(item) => <CompactCard item={item()} />}
+      </For>
+    </div>
   )
 }
 

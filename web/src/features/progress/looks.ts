@@ -3,8 +3,8 @@ import type { IconOption } from '~/components/ui/icon-choice'
 import { settings } from '~/lib/session'
 
 export const layoutOptions: readonly IconOption<Layout>[] = [
-  { value: 'compact', label: 'Compact', icon: 'icon-[lucide--panel-left]' },
-  { value: 'poster', label: 'Posters', icon: 'icon-[lucide--gallery-vertical]' },
+  { value: 'compact', label: 'Compact', icon: 'icon-[lucide--rectangle-horizontal]' },
+  { value: 'poster', label: 'Posters', icon: 'icon-[lucide--rectangle-vertical]' },
   { value: 'glass', label: 'Glass3D', icon: 'icon-[lucide--gem]' },
   { value: 'boxes', label: 'TheBox', icon: 'icon-[lucide--package-open]' },
 ]

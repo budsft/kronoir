@@ -5,6 +5,8 @@
 @import '@fontsource-variable/bodoni-moda/opsz-italic.css';
 @import '../components/on-air.css';
 @import '../components/steam-score.css';
+@import '../features/progress/cards.css';
+@import '../features/progress/compact.css';
 @import '../features/progress/poster.css';
 @import '../features/progress/glass.css';
 @import '../features/progress/boxes.css';

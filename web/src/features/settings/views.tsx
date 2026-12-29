@@ -4,7 +4,7 @@ import { layoutOptions } from '~/features/progress/looks'
 import { changeSettings, settings } from '~/lib/session'
 import { BoxFields, GlassFields } from './looks'
 import { Choice, Group, Row, Rows, type ChoiceOption } from './parts'
-import { BoxPreview, DialogPreview, GlassPreview, SizePreview } from './previews'
+import { BoxPreview, CompactPreview, DialogPreview, GlassPreview, SizePreview } from './previews'
 
 export const tabNames: Record<Tab, string> = {
   current: 'In progress',
@@ -93,6 +93,27 @@ export function Views() {
               </Row>
             )}
           </For>
+        </Rows>
+      </Group>
+      <Group title="Compact" description="Wide cards that show the middle of a cover.">
+        <Loading>
+          <CompactPreview />
+        </Loading>
+        <Rows>
+          <Row
+            label="Pointing at a card"
+            description="It opens and shows the whole cover, or it stays closed and the picture follows the pointer a little."
+          >
+            <Choice
+              label="Pointing at a card"
+              value={layout().compact}
+              options={[
+                { value: 'open', label: 'Opens up' },
+                { value: 'follow', label: 'Soft follow' },
+              ]}
+              onChange={(compact) => void changeSettings({ layout: { compact } })}
+            />
+          </Row>
         </Rows>
       </Group>
       <Group title="Glass3D" description="Covers cast in blocks of glass.">

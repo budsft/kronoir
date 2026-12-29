@@ -29,6 +29,11 @@ text_enum! {
     /// How a title's dialog is laid out around its cover.
     DialogLook { Wide = "wide", Column = "column", Letterhead = "letterhead", Overhang = "overhang" }
 }
+text_enum! {
+    /// What a compact card does when it is looked at: it opens until all of its
+    /// cover is seen, or stays closed while its cover follows the pointer a little.
+    CompactLook { Open = "open", Follow = "follow" }
+}
 text_enum! { CoverSize { Small = "s", Medium = "m", Large = "l", ExtraLarge = "xl" } }
 text_enum! {
     /// A shelf's own size, or the default for all shelves.
@@ -151,6 +156,7 @@ pub struct BoxSettings {
 pub struct LayoutSettings {
     pub details: Details,
     pub dialog: DialogLook,
+    pub compact: CompactLook,
     pub sizes: CoverSizes<CoverSize>,
     pub views: PerTab<Layout>,
     pub glass: GlassSettings,
@@ -330,6 +336,7 @@ impl Default for LayoutSettings {
         Self {
             details: Details::Dialog,
             dialog: DialogLook::Letterhead,
+            compact: CompactLook::Open,
             sizes: CoverSizes { timeline: CoverSize::Medium, progress: CoverSize::Medium },
             views: PerTab {
                 current: Layout::Compact,
@@ -677,7 +684,10 @@ mod tests {
         // A document from before there were sizes and looks keeps everything it has.
         let mut older: Value = serde_json::from_str(&stored).unwrap();
         older["theme"] = json!("black");
-        older["layout"].as_object_mut().unwrap().retain(|key, _| key != "sizes" && key != "dialog");
+        older["layout"]
+            .as_object_mut()
+            .unwrap()
+            .retain(|key, _| !["sizes", "dialog", "compact"].contains(&key.as_str()));
         older["shelves"]["tv"].as_object_mut().unwrap().remove("sizes");
         let read = Settings::from_stored(&older.to_string());
         assert_eq!((read.theme, &read.layout), (Theme::Black, &settings.layout));
