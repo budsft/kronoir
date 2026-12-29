@@ -82,7 +82,9 @@ impl JobId {
             Self::SteamReviews => "Counts the reviews of games on your timelines and in your library.",
             Self::Scores => "Updates the scores of shows and movies in your library.",
             Self::AchievementImages => "Looks up where Steam keeps the pictures of your achievements.",
-            Self::Cleanup => "Clears expired sign-ins, old job history and titles nothing refers to.",
+            Self::Cleanup => {
+                "Clears expired sign-ins, old job history and titles nothing refers to, and frees their space."
+            }
             Self::Backup => "Saves a copy of the database and keeps the last 7.",
         }
     }

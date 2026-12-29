@@ -282,9 +282,13 @@ impl Jobs {
         tx.commit().await?;
         sqlx::query("PRAGMA optimize").execute(self.db.writer()).await?;
         run.done(removed as usize, removed as usize);
-        Ok(match removed {
+        let cleared = match removed {
             0 => "There was nothing to clear.".into(),
             removed => format!("{} cleared.", count(removed as usize, "record was", "records were")),
+        };
+        Ok(match self.db.shrink().await? {
+            0 => cleared,
+            freed => format!("{cleared} The database is {:.1} MB smaller.", freed as f64 / 1e6),
         })
     }
 }
