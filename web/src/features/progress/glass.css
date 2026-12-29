@@ -333,15 +333,18 @@
     transform: translate(calc(var(--x, 0) * 2.6cqi), calc(var(--y, 0) * 1.6cqi));
   }
 
+  /* The shade begins above the date, however many lines the name has. */
   .glass-text {
     position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    padding: 6cqi 6.4cqi;
-    border-radius: inherit;
-    background: linear-gradient(to top, rgb(14 13 20 / 0.8), rgb(14 13 20 / 0.32) 40%, transparent 72%);
+    inset: auto 0 0;
+    padding: 30cqi 6.4cqi 6cqi;
+    border-radius: 0 0 var(--corner) var(--corner);
+    background: linear-gradient(
+      to top,
+      rgb(14 13 20 / 0.8),
+      rgb(14 13 20 / 0.48) calc(100% - 30cqi),
+      transparent
+    );
     color: white;
     text-shadow: 0 1px 6px rgb(0 0 0 / 0.9);
   }

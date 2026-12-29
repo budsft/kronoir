@@ -25,15 +25,18 @@ export const isAway = (title: Pick<Peeked, 'media' | 'id'>) =>
 
 /** The cover it was opened from, and the dialog that unfolds from it. */
 let origin: HTMLElement | null = null
+/** What the cover is seen through, if the page shows only a part of it. */
+let view: HTMLElement | null = null
 let spread: { dialog: HTMLElement; cover: HTMLElement } | null = null
 /** The card around that cover, which stays lit until the cover is back. */
 let card: { element: HTMLElement; byKeyboard: boolean } | null = null
 
 /** The invented titles of the settings previews have nothing to show. */
-export function openPeek(title: Peeked, cover: HTMLElement | null = null) {
+export function openPeek(title: Peeked, cover: HTMLElement | null = null, through = cover) {
   if (title.id <= 0) return
   putBack()
   origin = cover
+  view = through
   const element = cover?.closest<HTMLElement>('.group')
   card = element ? { element, byKeyboard: element.querySelector(':focus-visible') !== null } : null
   element?.setAttribute('data-away', '')
@@ -57,6 +60,7 @@ export function peekClosed() {
 function putBack() {
   if (origin) origin.style.visibility = ''
   origin = null
+  view = null
   if (!card) return
   card.element.removeAttribute('data-away')
   // With the keyboard, the light shows where the focus is.
@@ -117,16 +121,27 @@ function aim() {
     x += (place.left + place.width / 2 - offsetLeft - offsetWidth / 2) * 0.12
     y += (place.top + place.height / 2 - offsetTop - offsetHeight / 2) * 0.12
   }
-  const radius = same ? parseFloat(getComputedStyle(origin!).borderTopLeftRadius) || 0 : 28
+  const radius = same ? parseFloat(getComputedStyle(view!).borderTopLeftRadius) || 0 : 28
   const right = offsetWidth - left - cover.offsetWidth
   const bottom = offsetHeight - top - cover.offsetHeight
+  const seen = same ? view!.getBoundingClientRect() : null
+  /** The edge of the cover, or of the part of it that is seen. */
+  const fold = (edge: number, hidden: number) => `${edge + Math.max(0, hidden) / scale}px`
   const from = {
     '--from-x': `${x}px`,
     '--from-y': `${y}px`,
     '--from-scale': String(scale),
     '--from-radius': `${radius / scale}px`,
     '--from-opacity': same ? '1' : '0',
-    '--fold': same ? `${top}px ${right}px ${bottom}px ${left}px` : '0px',
+    '--fold':
+      place && seen
+        ? [
+            fold(top, seen.top - place.top),
+            fold(right, place.right - seen.right),
+            fold(bottom, place.bottom - seen.bottom),
+            fold(left, seen.left - place.left),
+          ].join(' ')
+        : '0px',
   }
   for (const [name, value] of Object.entries(from)) dialog.style.setProperty(name, value)
   // While the cover is in the dialog, it is not on the page.

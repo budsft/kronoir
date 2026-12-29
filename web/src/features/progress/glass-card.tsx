@@ -87,7 +87,7 @@ export function GlassCard(props: {
                   )}
                 </Show>
               </p>
-              <h3 class="display mt-1 line-clamp-2 pr-9 text-[clamp(1.25rem,7cqi,2.5rem)] leading-[1.08]">
+              <h3 class="display mt-1 line-clamp-3 pr-9 text-[clamp(1.25rem,7cqi,2.5rem)] leading-[1.08]">
                 {props.item.title}
               </h3>
             </div>

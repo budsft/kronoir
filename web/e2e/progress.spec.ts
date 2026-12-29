@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import type { ProgressPage } from '../src/api/types'
+import type { ProgressPage, Settings } from '../src/api/types'
 import { expect, expectConsole, test } from './test'
 
 const views = (layout: string, media = 'anime') => ({
@@ -247,6 +247,102 @@ test('a poster makes way for its cover, and settles once its title is closed', a
   await expect(dialog).toHaveCount(0)
   await expect(open).toBeFocused()
   await lit(true)
+})
+
+test('a compact card opens to all of its cover, and can be used there', async ({ page, kronoir }) => {
+  await kronoir.settings(views('compact'))
+  await page.goto('/anime/progress')
+  const cards = page.locator('.compact')
+  /** How much of its cover a card hides, and how far it stands from the edges it must keep to. */
+  const measure = (card: Locator) =>
+    card.evaluate((element) => {
+      const view = element.querySelector('.compact-view')!.getBoundingClientRect()
+      const art = element.querySelector('.compact-art')!.getBoundingClientRect()
+      const row = document.querySelector('main header')!.getBoundingClientRect()
+      return {
+        hidden: Math.round(view.top - art.top + art.bottom - view.bottom),
+        // A card that is looked at rises by four pixels.
+        above: view.top + 4 - Math.max(0, row.bottom),
+        below: window.innerHeight - view.bottom,
+      }
+    })
+  for (const card of [cards.first(), cards.last()]) {
+    await card.scrollIntoViewIfNeeded()
+    await page.mouse.move(0, 0)
+    expect((await measure(card)).hidden).toBeGreaterThan(50)
+    const { x, y, width, height } = (await card.boundingBox())!
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await expect.poll(async () => (await measure(card)).hidden).toBe(0)
+    const { above, below } = await measure(card)
+    expect(above).toBeGreaterThanOrEqual(0)
+    expect(below).toBeGreaterThanOrEqual(0)
+  }
+
+  // The pointer goes to a part that was not there before, and the card stays open.
+  const card = cards.first()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  const { x, y, width, height } = (await card.boundingBox())!
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await expect.poll(async () => (await measure(card)).hidden).toBe(0)
+  await page.mouse.move(x + width / 2, y + height * 1.4, { steps: 5 })
+  await page.waitForTimeout(400)
+  expect((await measure(card)).hidden).toBe(0)
+  await page.mouse.down()
+  await page.mouse.up()
+  const [title] = await kronoir.titles('anime')
+  const dialog = page.getByRole('dialog', { name: title!.title })
+  await expect(dialog).toBeVisible()
+
+  // What comes to lie under the pointer once the title is closed does not open by itself.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.waitForTimeout(500)
+  await expect(page.locator('.compact[data-open]')).toHaveCount(0)
+})
+
+test('a compact card stays closed if its cover shall only follow the pointer', async ({ page, kronoir }) => {
+  await kronoir.settings(views('compact'))
+  await page.goto('/settings/views')
+  await page.getByRole('group', { name: 'Pointing at a card' }).getByText('Soft follow').click()
+  await expect.poll(async () => (await kronoir.get<Settings>('/settings')).layout.compact).toBe('follow')
+  await page.goto('/anime/progress')
+  const card = page.locator('.compact').first()
+  const { x, y, width, height } = (await card.boundingBox())!
+  const cover = () => card.locator('.compact-art').evaluate((element) => element.getBoundingClientRect().top)
+  const rest = await cover()
+  await page.mouse.move(x + width / 2, y + height - 2)
+  await expect.poll(cover).toBeLessThan(rest - 8)
+  await page.waitForTimeout(400)
+  expect((await card.locator('.compact-view').boundingBox())!.height).toBeCloseTo(height, 0)
+  // Not further than a little.
+  expect(await cover()).toBeGreaterThan(rest - height / 5)
+})
+
+test('the dialog unfolds from the part of a cover that a compact card shows', async ({ page, kronoir }) => {
+  await kronoir.settings(views('compact'))
+  const [title] = await kronoir.titles('anime')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/anime/progress')
+  const card = page.locator('.compact').first()
+  await card.getByRole('button', { name: title!.title, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: title!.title })
+  await expect(dialog).toBeVisible()
+  const start = await dialog.evaluate((element: HTMLElement) => {
+    const read = (name: string) => element.style.getPropertyValue(name).split(' ').map(parseFloat)
+    const [scale] = read('--from-scale')
+    const [top, right, bottom, left] = read('--fold')
+    const [x, y] = [read('--from-x')[0]!, read('--from-y')[0]!]
+    return {
+      x: element.offsetLeft + x + left! * scale!,
+      y: element.offsetTop + y + top! * scale!,
+      width: (element.offsetWidth - left! - right!) * scale!,
+      height: (element.offsetHeight - top! - bottom!) * scale!,
+    }
+  })
+  const seen = (await card.locator('.compact-body').boundingBox())!
+  for (const side of ['x', 'y', 'width', 'height'] as const) {
+    expect(Math.abs(start[side] - seen[side]), side).toBeLessThan(1)
+  }
 })
 
 test('a title on the air today has a light in every view', async ({ page, kronoir }) => {

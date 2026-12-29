@@ -64,6 +64,9 @@ class Providers {
   }
 }
 
+/** The browser is in the same one, so both agree on what today is. */
+const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+
 /** One running Kronoir with its own data, and a signed-in way to talk to it. */
 class Kronoir {
   constructor(
@@ -73,7 +76,7 @@ class Kronoir {
   ) {}
 
   async get<T>(path: string): Promise<T> {
-    const response = await this.api.get(`/api${path}`, { headers: { 'x-timezone': 'UTC' } })
+    const response = await this.api.get(`/api${path}`, { headers: { 'x-timezone': timezone } })
     expect(response.ok(), `${path} answered ${response.status()}`).toBe(true)
     return (await response.json()) as T
   }

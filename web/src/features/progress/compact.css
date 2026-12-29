@@ -1,0 +1,176 @@
+/* A compact card on the progress page: a wide view of the cover, with the words
+   in a shade in its colour. Looked at, the shade draws back to the words, and the
+   card opens around the cover, which keeps its place. `compact-opening.ts` says
+   when, and how far it can. `lit` in app.css does the edge and the glow. As
+   there, what comes is quicker than what goes. */
+
+@layer components {
+  .compact {
+    --shade: oklch(from var(--tint) 0.15 min(c, 0.04) h);
+    --reach: 37.5cqi;
+    position: relative;
+    min-width: 0;
+    aspect-ratio: 4 / 3;
+    container-type: inline-size;
+    /* It stays above its neighbours until it has closed. */
+    z-index: 0;
+    transition: z-index 0s 620ms;
+
+    &[data-open] {
+      @variant pointed {
+        --reach: calc(37.5cqi + (var(--up) + var(--down)) / 2);
+        z-index: 1;
+        transition-delay: 0s;
+      }
+    }
+  }
+
+  .compact-room {
+    position: absolute;
+    inset: 0;
+    transition: inset 620ms var(--ease-glide);
+
+    .compact[data-open] > & {
+      @variant pointed {
+        inset: calc(var(--up) * -1) 0 calc(var(--down) * -1);
+      }
+    }
+  }
+
+  .compact-body {
+    position: relative;
+    height: 100%;
+    border-radius: var(--radius-md);
+    pointer-events: none;
+  }
+
+  .compact-view {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    /* Cover and shade are drawn as one before their corners are cut. Cut one by
+       one, a bright cover would shine through at the edge of the shade. */
+    opacity: 0.999;
+    clip-path: inset(0 round var(--radius-md));
+    background: var(--shade);
+  }
+
+  /* Twice as high as a closed card, which shows what is a little above the
+     middle. While the card opens, this moves against its edge at the same pace,
+     so that the cover stands still. */
+  .compact-art {
+    position: absolute;
+    inset-inline: 0;
+    top: -22.5cqi;
+    aspect-ratio: 2 / 3;
+    transition: top 620ms var(--ease-glide);
+
+    .compact[data-open] & {
+      @variant pointed {
+        top: var(--shift);
+      }
+    }
+
+    /* Only a little and slowly. More of it makes people dizzy. */
+    .compact[data-look='follow'] & {
+      translate: 0 calc(var(--y, 0) * -3.2%);
+      transition: translate 1500ms var(--ease-out);
+
+      @media (prefers-reduced-motion: reduce) {
+        translate: none;
+      }
+    }
+
+    & img {
+      filter: brightness(0.86) saturate(0.92);
+    }
+  }
+
+  .compact-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--shade) 84%, transparent),
+      color-mix(in oklab, var(--shade) 40%, transparent) 50%,
+      color-mix(in oklab, var(--shade) 8%, transparent)
+    );
+    transition: opacity 760ms ease 60ms;
+
+    @variant pointed {
+      opacity: 0;
+      transition-delay: 0s;
+      transition-duration: 420ms;
+    }
+  }
+
+  .compact-words {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 3rem 0.875rem 0.75rem;
+    /* Dark enough from the date down for the words to be read on a white cover. */
+    background: linear-gradient(
+      transparent,
+      color-mix(in oklab, var(--shade) 38%, transparent) 1.5rem,
+      color-mix(in oklab, var(--shade) 76%, transparent) 3rem,
+      color-mix(in oklab, var(--shade) 92%, transparent)
+    );
+    text-shadow: 0 0.0625rem 0.5rem var(--shade);
+  }
+
+  /* The way to the timeline is beside the date, so that the name has all the width. */
+  .compact-top {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .compact-date {
+    min-width: 0;
+    color: oklch(from var(--tint) 0.86 min(c, 0.075) h);
+    font-size: clamp(0.75rem, 4.4cqi, 0.9375rem);
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+
+    /* The shade is dark in every theme, so the colour has to be bright on it. */
+    &[data-today] {
+      color: oklch(from var(--now) max(l, 0.74) c h);
+    }
+  }
+
+  .compact-name {
+    margin-top: 0.125rem;
+    color: oklch(0.97 0.012 88);
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 7.6cqi, 1.875rem);
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    line-height: 1.12;
+
+    /* Balanced lines would be shorter, and cut off more of it. */
+    &[data-long] {
+      font-size: clamp(1.25rem, 6.4cqi, 1.625rem);
+      text-wrap: pretty;
+    }
+
+    & > span {
+      display: -webkit-box;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+    }
+  }
+
+  /* The dialog brings back the bare cover, and everything on it returns then. */
+  .compact-words,
+  .compact-marks {
+    transition: opacity 640ms ease 160ms;
+
+    [data-away] .compact-view:has(img) > & {
+      opacity: 0;
+    }
+  }
+}
