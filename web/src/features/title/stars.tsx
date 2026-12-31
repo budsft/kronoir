@@ -1,9 +1,10 @@
 import { createUniqueId, For, Show } from 'solid-js'
+import { cn } from '~/lib/cn'
 
 const steps = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]
 
 const Star = (props: { class: string }) => (
-  <svg viewBox="0 0 24 24" class={['size-7', props.class]}>
+  <svg viewBox="0 0 24 24" class={['size-(--star)', props.class]}>
     <path
       d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1-5.4-3-5.4 3 1.1-6.1L3.2 9.6l6.1-.8z"
       fill="currentColor"
@@ -14,18 +15,18 @@ const Star = (props: { class: string }) => (
   </svg>
 )
 
-/** Five stars in half steps; read-only without `onChange`. */
+/** Five stars in half steps; read-only without `onChange`. `--star` is how large each is. */
 export function Stars(props: { value: number; onChange?: (value: number) => void; class?: string }) {
   const name = createUniqueId()
   return (
     <div
-      class={['relative inline-flex', props.class]}
+      class={cn('relative inline-flex [--star:1.75rem]', props.class)}
       role={props.onChange ? 'radiogroup' : 'img'}
       aria-label={props.onChange ? 'Rating' : `${props.value} out of 5 stars`}
     >
       <For each={[1, 2, 3, 4, 5]}>
         {(star) => (
-          <span class="relative block size-7" aria-hidden="true">
+          <span class="relative block size-(--star)" aria-hidden="true">
             <Star class="absolute inset-0 text-foreground/18" />
             <span
               class="absolute inset-y-0 left-0 overflow-hidden"

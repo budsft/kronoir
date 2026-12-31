@@ -212,9 +212,15 @@ test('play time and achievements lead from the dialog to their part of the page'
   await page.goto('/game/progress')
   await page.getByRole('button', { name: game.title }).first().click()
   const panel = page.getByRole('dialog', { name: game.title })
-  await expect(panel.getByText('Latest unlock')).toBeVisible()
-  await panel.getByRole('link', { name: `${game.activity!.unlocked}/${game.activity!.achievements}` }).click()
-  await expect(page.getByRole('heading', { name: 'Achievements' })).toBeInViewport()
+  const latest = panel.getByRole('region', { name: 'Achievements' })
+  const other = latest.getByRole('button').nth(1)
+  const name = (await other.getAttribute('aria-label'))!
+  await expect(latest.getByText(name, { exact: true })).toHaveCount(0)
+  await other.focus()
+  await expect(latest.getByText(name, { exact: true })).toBeVisible()
+  const { unlocked, achievements } = game.activity!
+  await panel.getByRole('link', { name: `${unlocked} of ${achievements} achievements` }).click()
+  await expect(page.locator('#achievements-title')).toBeInViewport()
 
   const section = page.locator('#achievements')
   await expect(section.getByRole('listitem')).toHaveCount(12)
@@ -226,6 +232,91 @@ test('play time and achievements lead from the dialog to their part of the page'
   await expect(section.getByRole('button', { name: 'Show more' })).toHaveCount(0)
   await section.getByRole('button', { name: 'Grid' }).click()
   await expect(section.getByRole('listitem')).toHaveCount(0)
+})
+
+for (const look of ['wide', 'column', 'letterhead', 'overhang'] as const) {
+  test(`a game in progress leads with its figures and achievements, ${look}`, async ({ page, kronoir }) => {
+    await kronoir.settings({ layout: { dialog: look } })
+    const games = (await kronoir.titles('game')).filter((item) => item.activity)
+    const game = games.find((item) => item.activity!.unlocked > 1)!
+    const { unlocked, achievements } = game.activity!
+    const dialog = page.getByRole('dialog', { name: game.title })
+    for (const [width, height] of [
+      [1280, 720],
+      [860, 700],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/game/progress')
+      await page.getByRole('button', { name: game.title }).first().click()
+      const link = (label: string | RegExp) => dialog.getByRole('link', { name: label })
+      await expect(dialog.getByText(/^Games · /)).toBeInViewport({ ratio: 1 })
+      await expect(link(/^Played for [\d,.]+ hours$/)).toBeInViewport({ ratio: 1 })
+      await expect(link(`${unlocked} of ${achievements} achievements`)).toBeInViewport({ ratio: 1 })
+      await expect(link(/^Last played: /)).toBeInViewport({ ratio: 1 })
+      const latest = dialog.getByRole('region', { name: 'Achievements' })
+      await expect(latest).toBeInViewport({ ratio: 1 })
+      await expect(latest.getByText('Latest unlock')).toBeVisible()
+      await expect(latest.getByText(`${achievements - unlocked} to go`)).toBeVisible()
+      await expect(latest.getByRole('button', { name: '1 in 40 players has it: 2.5%' })).toBeVisible()
+      const since = dialog.getByText(/^Playing since /).filter({ visible: true })
+      await expect(since).toBeInViewport({ ratio: 1 })
+      const area = (await dialog.boundingBox())!
+      for (const action of ['Close', 'Finish', 'Stash', 'Drop']) {
+        const button = (await dialog.getByRole('button', { name: action }).boundingBox())!
+        expect(button.y + button.height, `${action} at ${width}`).toBeLessThan(area.y + area.height)
+      }
+    }
+
+    // Once it is finished, the review comes below the achievements, and the dialog makes room for it.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await dialog.getByRole('button', { name: 'Finish' }).click()
+    await dialog.getByRole('button', { name: 'Write a review' }).click()
+    await dialog.getByRole('radio', { name: '4 stars' }).check()
+    await expect(dialog.getByRole('region', { name: 'Achievements' })).toBeInViewport({ ratio: 1 })
+    for (const action of ['Save review', 'Play again']) {
+      await expect(dialog.getByRole('button', { name: action })).toBeInViewport({ ratio: 1 })
+    }
+    await dialog.getByRole('button', { name: 'Save review' }).click()
+    await expect(dialog.getByRole('img', { name: '4 out of 5 stars' })).toBeInViewport({ ratio: 1 })
+    await dialog.getByRole('button', { name: 'Play again' }).click()
+    await expect(dialog.getByRole('region', { name: 'Your review' })).toHaveCount(0)
+  })
+}
+
+test('a game with nothing unlocked shows what is locked', async ({ page, kronoir }) => {
+  const games = (await kronoir.titles('game')).filter((item) => item.activity)
+  const game = games.find(({ activity }) => activity!.unlocked === 0 && activity!.achievements > 0)!
+  await page.goto('/game/progress')
+  await page.getByRole('button', { name: game.title }).first().click()
+  const locked = page.getByRole('dialog', { name: game.title }).getByRole('region', { name: 'Achievements' })
+  await expect(locked.getByText('Up next')).toBeVisible()
+  await expect(locked.getByText(`${game.activity!.achievements} to go`)).toBeVisible()
+  await locked.getByRole('button').last().focus()
+  await expect(locked.getByText('Locked', { exact: true })).toBeVisible()
+})
+
+test('a game without achievements shows its days, and in the stash it opens like any other title', async ({
+  page,
+  kronoir,
+}) => {
+  const games = await kronoir.titles('game')
+  const bare = games.find((item) => item.activity?.achievements === 0)!
+  await page.goto('/game/progress')
+  await page.getByRole('button', { name: bare.title }).first().click()
+  const dialog = page.getByRole('dialog', { name: bare.title })
+  await expect(dialog.getByRole('region', { name: 'Play time by day' })).toBeVisible()
+  await expect(dialog.getByText(/of 0|achievements/i)).toHaveCount(0)
+  // A dialog keeps its look until it is opened again.
+  await dialog.getByRole('button', { name: 'Stash' }).click()
+  await expect(dialog.getByRole('button', { name: 'Resume' })).toBeVisible()
+  await expect(dialog.getByRole('region', { name: 'Play time by day' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('link', { name: /^Stash/ }).click()
+  await page.getByRole('button', { name: `Take out ${bare.title}` }).click()
+  await page.getByRole('button', { name: `Open ${bare.title}` }).click()
+  await expect(dialog.getByRole('button', { name: 'Resume' })).toBeVisible()
+  await expect(dialog.getByRole('region', { name: 'Play time by day' })).toHaveCount(0)
 })
 
 test('the play history is a chart, a calendar and a table', async ({ page, kronoir }) => {

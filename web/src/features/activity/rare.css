@@ -1,0 +1,212 @@
+/* The edge of an achievement that few players have: a golden plate behind the
+   picture, with two lights that run around it, and now and then a gleam across
+   the picture. The lights of the rarest also shine outwards, over short rays
+   that turn behind them, and spark on the edge. Only turning, moving and fading are
+   animated, so that a case full of them costs next to nothing. */
+
+@layer components {
+  /* Gold in every theme, also where text has to be bronze. */
+  :has(> .rare) {
+    --gold: oklch(from var(--trophy) max(l, 0.8) max(c, 0.135) 84);
+    --deep: oklch(from var(--gold) 0.52 0.11 66);
+    --pale: oklch(from var(--gold) 0.98 0.045 96);
+    --turn: 5.6s;
+  }
+
+  .rare,
+  .rare-gleam,
+  .rare-sparks {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .rare {
+    inset: -3px;
+    border-radius: calc(var(--corner) + 3px);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--deep) 60%, transparent),
+      0 0 0.875rem 0 color-mix(in oklab, var(--gold) 38%, transparent);
+  }
+
+  .rare-plate {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    background: var(--gold);
+
+    /* Reaches over the corners however far it has turned. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -22%;
+      background:
+        conic-gradient(
+          transparent 6%,
+          color-mix(in oklab, var(--pale) 55%, transparent) 18%,
+          var(--pale) 22%,
+          transparent 24% 56%,
+          color-mix(in oklab, var(--pale) 55%, transparent) 68%,
+          var(--pale) 72%,
+          transparent 74%
+        ),
+        conic-gradient(
+          var(--deep),
+          var(--gold) 16%,
+          var(--gold) 24%,
+          var(--deep) 34% 50%,
+          var(--gold) 66%,
+          var(--gold) 74%,
+          var(--deep) 84%
+        );
+      animation: rare-turn var(--turn) linear var(--ahead, 0s) infinite;
+    }
+  }
+
+  /* A dark line between the picture and its edge, as in the setting of a stone. */
+  .rare ~ .achievement-picture {
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--deep) 35%, black);
+  }
+
+  .rare-gleam {
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 38%,
+      color-mix(in oklab, var(--pale) 60%, transparent) 50%,
+      transparent 62%
+    );
+    mix-blend-mode: soft-light;
+    translate: -100% 0;
+    animation: rare-gleam var(--turn) ease-in-out var(--ahead, 0s) infinite;
+  }
+
+  .rare[data-rarest] {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--deep) 60%, transparent),
+      0 0 1rem 0 color-mix(in oklab, var(--gold) 44%, transparent);
+  }
+
+  /* As far as the rays reach, which is the same on every side and in the corners. */
+  .rare-rays {
+    --reach: 0.625rem;
+    /* Thin out before they end, or they would seem cut off. */
+    --fade:
+      transparent, rgb(0 0 0 / 0.07) calc(var(--reach) * 0.3), rgb(0 0 0 / 0.36) calc(var(--reach) * 0.62),
+      black var(--reach), black calc(100% - var(--reach)), rgb(0 0 0 / 0.36) calc(100% - var(--reach) * 0.62),
+      rgb(0 0 0 / 0.07) calc(100% - var(--reach) * 0.3), transparent;
+    position: absolute;
+    inset: calc(var(--reach) * -1);
+    overflow: hidden;
+    border-radius: calc(var(--corner) + var(--reach));
+    mask:
+      linear-gradient(to right, var(--fade)) intersect,
+      linear-gradient(to bottom, var(--fade));
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -22%;
+    }
+
+    /* Rays that turn against the lights, slowly. */
+    &::before {
+      background: repeating-conic-gradient(
+        transparent,
+        var(--gold) 1.3%,
+        transparent 2.6% 3.9%,
+        color-mix(in oklab, var(--gold) 55%, transparent) 4.7%,
+        transparent 5.5% 6.25%
+      );
+      animation: rare-turn calc(var(--turn) * 5) linear infinite reverse;
+    }
+
+    /* Each light also shines outwards, wherever it is. */
+    &::after {
+      background: conic-gradient(
+        transparent 10%,
+        color-mix(in oklab, var(--gold) 88%, white) 21%,
+        transparent 28% 60%,
+        color-mix(in oklab, var(--gold) 88%, white) 71%,
+        transparent 78%
+      );
+      opacity: 0.7;
+      animation: rare-turn var(--turn) linear var(--ahead, 0s) infinite;
+    }
+  }
+
+  .rare-sparks {
+    inset: -3px;
+
+    &::before,
+    &::after,
+    & > i {
+      content: '';
+      position: absolute;
+      width: clamp(0.5rem, 26%, 1rem);
+      aspect-ratio: 1;
+      background: var(--pale);
+      clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+      translate: -50% -50%;
+      opacity: 0;
+      animation: rare-spark calc(var(--turn) * 0.75) ease-in-out var(--ahead, 0s) infinite;
+    }
+
+    &::before {
+      left: 88%;
+      top: 4%;
+    }
+
+    &::after {
+      left: 3%;
+      top: 72%;
+      scale: 0.75;
+      animation-delay: calc(var(--ahead, 0s) - var(--turn) * 0.25);
+    }
+
+    & > i {
+      left: 70%;
+      top: 99%;
+      scale: 0.6;
+      animation-delay: calc(var(--ahead, 0s) - var(--turn) * 0.5);
+    }
+  }
+
+  @keyframes rare-turn {
+    to {
+      rotate: 1turn;
+    }
+  }
+
+  @keyframes rare-gleam {
+    0%,
+    62% {
+      translate: -100% 0;
+    }
+    84%,
+    100% {
+      translate: 100% 0;
+    }
+  }
+
+  @keyframes rare-spark {
+    0%,
+    54%,
+    100% {
+      opacity: 0;
+      transform: scale(0.2) rotate(-30deg);
+    }
+    74% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Without movement, one of the sparks stays. */
+  @media (prefers-reduced-motion: reduce) {
+    .rare-sparks::before {
+      opacity: 0.9;
+    }
+  }
+}

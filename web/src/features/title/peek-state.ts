@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js'
-import type { Media } from '~/api/types'
+import type { ActivitySummary, Media, Status } from '~/api/types'
 
 export type Peeked = {
   media: Media
@@ -9,6 +9,15 @@ export type Peeked = {
   tint?: string | null
   releasedOn?: string | null
   seasonNumber?: number | null
+  /** As they were when it was opened, because a dialog keeps its look while it is open. */
+  status?: Status
+  activity?: ActivitySummary | null
+}
+
+/** Whether it is a game in progress, about which there is something to tell. */
+export function isPlaying(title: Peeked | undefined) {
+  const activity = title?.status === 'watching' ? title.activity : null
+  return !!activity && (activity.playtimeSeconds > 0 || activity.unlocked > 0)
 }
 
 /** The title that is open over the page, wherever it was opened from. */

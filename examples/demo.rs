@@ -22,6 +22,7 @@ use kronoir::{
     titles::{self, Title},
 };
 use serde_json::json;
+use sha2::{Digest, Sha256};
 
 const FIRST: [&str; 16] = [
     "Paper", "Glass", "Salt", "Winter", "Copper", "Hollow", "Distant", "Velvet", "Northern", "Second",
@@ -459,9 +460,22 @@ impl Demo {
         tx.commit().await.map_err(Error::from)
     }
 
-    /// Two years of play sessions and a list of achievements for one game.
-    async fn play(&self, id: i64) -> Result<()> {
+    /// Play sessions, and a list of achievements with their pictures.
+    async fn play(&self, id: i64, played: Played) -> Result<()> {
         let now = now_ms();
+        let (sessions, achievements) = match played {
+            Played::ForYears => (90_i64, 32_i64),
+            Played::JustBegun => (4, 155),
+            Played::NothingUnlocked => (6, 24),
+            Played::WithoutAchievements => (12, 0),
+        };
+        let mut pictures = Vec::new();
+        for index in 0..achievements.min(48) {
+            let bytes = badge(index * 5 + id)?;
+            let hash = hex::encode(Sha256::digest(&bytes));
+            self.app.assets.store(&hash, "image/png", &bytes).await?;
+            pictures.push(hash);
+        }
         let mut tx = self.app.db.write().await?;
         let game: i64 = sqlx::query_scalar(
             "INSERT INTO activity_games(source, source_game_id, created_at) VALUES ('steam', ?1, ?2) RETURNING id",
@@ -470,48 +484,121 @@ impl Demo {
         .bind(now)
         .fetch_one(&mut *tx)
         .await?;
-        for index in 0..90_i64 {
+        for index in 0..sessions {
             let ended = now - (index * index / 11 + index) * DAY - (index % 7) * HOUR;
             sqlx::query("INSERT INTO play_sessions VALUES (?1, ?2, ?3, ?4, ?4)")
                 .bind(uuid::Uuid::new_v4().to_string())
                 .bind(game)
-                .bind(900 + (index * 1_733 + id * 97) % 11_000)
+                .bind(900 + (index * 1_733 + id * 97) % if sessions > 6 { 11_000 } else { 2_100 })
                 .bind(ended)
                 .execute(&mut *tx)
                 .await?;
         }
-        let catalog: i64 = sqlx::query_scalar(
-            "INSERT INTO catalogs(game_id, language, provider, fetched_at, complete, content_digest, revision)
-             VALUES (?1, 'english', 'official_steam', ?2, 1, '', 0) RETURNING id",
-        )
-        .bind(game)
-        .bind(now)
-        .fetch_one(&mut *tx)
-        .await?;
-        for index in 0..32_i64 {
-            sqlx::query(
-                "INSERT INTO achievement_definitions(catalog_id, api_name, title, description, hidden, rarity)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        if achievements > 0 {
+            let catalog: i64 = sqlx::query_scalar(
+                "INSERT INTO catalogs(game_id, language, provider, fetched_at, complete, content_digest, revision)
+                 VALUES (?1, 'english', 'official_steam', ?2, 1, '', 0) RETURNING id",
             )
-            .bind(catalog)
-            .bind(format!("ACH_{index:02}"))
-            .bind(name(index * 3 + id))
-            .bind("Reach the far shore without lighting the lantern.")
-            .bind(index % 9 == 8)
-            .bind(2.5 + ((index * 37) % 90) as f64)
-            .execute(&mut *tx)
+            .bind(game)
+            .bind(now)
+            .fetch_one(&mut *tx)
             .await?;
-            if index % 5 < 3 {
-                sqlx::query("INSERT INTO unlocks VALUES (?1, ?2, ?3, ?3)")
-                    .bind(game)
-                    .bind(format!("ACH_{index:02}"))
-                    .bind(now - index * 3 * DAY)
-                    .execute(&mut *tx)
-                    .await?;
+            for index in 0..achievements {
+                sqlx::query(
+                    "INSERT INTO achievement_definitions(catalog_id, api_name, title, description, hidden, rarity,
+                         unlocked_asset_hash, unlocked_asset_mime_type, image_source_refreshed_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, iif(?7 IS NULL, NULL, 'image/png'), ?8)",
+                )
+                .bind(catalog)
+                .bind(format!("ACH_{index:02}"))
+                .bind(name(index * 3 + id + 7))
+                .bind(FEATS[index as usize % FEATS.len()])
+                .bind(index % 9 == 8)
+                .bind(2.5 + ((index * 37) % 90) as f64)
+                .bind(pictures.get(index as usize))
+                .bind(now)
+                .execute(&mut *tx)
+                .await?;
+                // As if Steam had just been asked, so that nobody asks it for an invented game.
+                sqlx::query(
+                    "INSERT INTO achievement_image_sources(game_id, language, api_name, refreshed_at)
+                     VALUES (?1, 'english', ?2, ?3)",
+                )
+                .bind(game)
+                .bind(format!("ACH_{index:02}"))
+                .bind(now + 365 * DAY)
+                .execute(&mut *tx)
+                .await?;
+                let unlocked = match played {
+                    Played::JustBegun => index == 2,
+                    Played::NothingUnlocked => false,
+                    Played::ForYears | Played::WithoutAchievements => index % 5 < 3,
+                };
+                if unlocked {
+                    sqlx::query("INSERT INTO unlocks VALUES (?1, ?2, ?3, ?3)")
+                        .bind(game)
+                        .bind(format!("ACH_{index:02}"))
+                        .bind(now - index * 3 * DAY)
+                        .execute(&mut *tx)
+                        .await?;
+                }
             }
         }
         tx.commit().await.map_err(Error::from)
     }
+}
+
+/// What achievements ask for, from a few words to more than two lines have room for.
+const FEATS: [&str; 5] = [
+    "Reach the far shore without lighting the lantern.",
+    "Open the old gate.",
+    "Cross the valley in winter, and come back with everything that you left there in autumn.",
+    "Find the letters that the keeper of the lighthouse never sent, and read each of them aloud in the harbour before the first snow.",
+    "Win without a sound.",
+];
+
+/// How far somebody is with a game. The dialog of a game has to look right for
+/// each of them.
+#[derive(Clone, Copy)]
+enum Played {
+    ForYears,
+    JustBegun,
+    NothingUnlocked,
+    WithoutAchievements,
+}
+
+/// The picture of an invented achievement: a shape on a ground in two hues.
+fn badge(seed: i64) -> Result<Vec<u8>> {
+    const SIDE: u32 = 96;
+    let ground = ((seed * 67) % 360) as f32;
+    let picture = image::RgbImage::from_fn(SIDE, SIDE, |x, y| {
+        let (x, y) = (x as f32 / 48.0 - 1.0, y as f32 / 48.0 - 1.0);
+        let distance = x.hypot(y);
+        let inside = match seed % 6 {
+            0 => distance < 0.52,
+            1 => x.abs() + y.abs() < 0.68,
+            2 => distance < 0.62 && distance > 0.36,
+            3 => y < 0.45 && y > 2.0 * x.abs() - 0.6,
+            4 => distance < 0.34 + 0.26 * (5.0 * y.atan2(x)).cos().abs(),
+            _ => distance < 0.6 && (x - 0.28).hypot(y + 0.12) > 0.48,
+        };
+        let (hue, saturation, lightness) =
+            if inside { (ground + 45.0, 0.8, 0.8 - 0.12 * y) } else { (ground, 0.5, 0.3 - 0.13 * y) };
+        image::Rgb(rgb(hue, saturation, lightness))
+    });
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .map_err(|error| Error::internal("could not draw a picture", error))?;
+    Ok(bytes.into_inner())
+}
+
+fn rgb(hue: f32, saturation: f32, lightness: f32) -> [u8; 3] {
+    let reach = saturation * lightness.min(1.0 - lightness);
+    [0.0, 8.0, 4.0].map(|offset| {
+        let step = (offset + hue / 30.0) % 12.0;
+        ((lightness - reach * (step - 3.0).min(9.0 - step).clamp(-1.0, 1.0)) * 255.0) as u8
+    })
 }
 
 async fn add_steam_reviews(
@@ -593,7 +680,13 @@ async fn main() -> Result<()> {
                 let days_ago = i64::from(back) * 38 + (index as i64 * 7) % 30;
                 demo.track(media, *id, status, days_ago, *date).await?;
                 if media == Media::Game && status == Status::Watching && index % 7 < 5 {
-                    demo.play(*id).await?;
+                    let played = match index {
+                        4 => Played::JustBegun,
+                        10 => Played::WithoutAchievements,
+                        14 => Played::NothingUnlocked,
+                        _ => Played::ForYears,
+                    };
+                    demo.play(*id, played).await?;
                 }
             }
         }

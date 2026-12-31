@@ -15,7 +15,7 @@ import { Details, trackable } from './details'
 import { Facts, factsOf, Tags } from './facts'
 import { Links } from './links'
 import { PackingCover } from './packing-cover'
-import { closePeek, peekClosed, peeked, type Peeked } from './peek-state'
+import { closePeek, isPlaying, peekClosed, peeked, type Peeked } from './peek-state'
 import { Ratings } from './ratings'
 import { Spread } from './spread'
 
@@ -29,11 +29,13 @@ export function Peek() {
   })
   // Kept while the dialog closes, so that it does not empty on its way out.
   const title = createMemo<Peeked | undefined>((previous) => peeked() ?? previous)
+  const playing = createMemo(() => isPlaying(title()))
   return (
     <Dialog open={peeked() !== null} onOpenChange={(open) => !open && closePeek()}>
       <DialogContent
         variant={look() ? 'spread' : 'panel'}
         data-look={look()}
+        data-playing={look() && playing() ? '' : undefined}
         hideTitle
         title={title()?.title ?? 'Title'}
       >
@@ -41,7 +43,7 @@ export function Peek() {
         <Show when={title()}>
           {(shown) => (
             <Show when={look()} fallback={<Panel title={shown()} />}>
-              {(look) => <Spread title={shown()} look={look()} />}
+              {(look) => <Spread title={shown()} look={look()} playing={playing()} />}
             </Show>
           )}
         </Show>

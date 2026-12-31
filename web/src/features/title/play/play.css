@@ -1,0 +1,659 @@
+/* The dialog of a game in progress. It has the shapes of every other dialog, and
+   their type and colours. What stands out is how long the game was played, in
+   green, how much of it is unlocked, in gold, and when it was played last. */
+
+@property --tenths {
+  syntax: '<integer>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --filled {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer components {
+  /* It grows with what is in it, such as a long name or a review that is being
+     written, and its cover does not. */
+  .spread[data-playing] {
+    display: flex;
+    flex-direction: column;
+    height: fit-content;
+    min-height: var(--height);
+    max-height: calc(100dvh - 3rem);
+
+    &[data-look='wide'] {
+      --wide: 68.5rem;
+      --tall: 26rem;
+
+      /* The figures are a row of their own there. */
+      @media (width < 70rem) {
+        --tall: 31rem;
+      }
+    }
+
+    &[data-look='column'] {
+      --wide: 59rem;
+      --tall: 32rem;
+    }
+
+    &[data-look='letterhead'] {
+      --wide: 52rem;
+      --tall: 32.75rem;
+    }
+
+    &[data-look='overhang'] {
+      --wide: 63rem;
+      --tall: 32rem;
+    }
+  }
+
+  .ink-playtime {
+    --ink: var(--playtime);
+  }
+
+  .ink-trophy {
+    --ink: var(--trophy);
+  }
+
+  /* The figures ---------------------------------------------------------------- */
+
+  /* What is beside or below the cover, with the room that is left between its
+     parts. It scrolls where a window is too low. */
+  .play-stage {
+    --figure: clamp(2.125rem, 7.6cqi, 3.125rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.125rem;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    container-type: inline-size;
+
+    & > * {
+      flex: none;
+    }
+  }
+
+  /* With room at the left for what glows. */
+  .play-inset {
+    margin-left: -1.25rem;
+    padding-left: 1.25rem;
+  }
+
+  .play-figures {
+    display: flex;
+    gap: 1.25rem;
+
+    & > * {
+      flex: 1 0 auto;
+    }
+  }
+
+  .play-figure {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .play-sign {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 3rem;
+    aspect-ratio: 1;
+    border-radius: var(--radius-md);
+    background: color-mix(in oklab, var(--ink, var(--foreground)) 11%, transparent);
+    color: var(--ink, var(--foreground));
+
+    & > i {
+      font-size: 1.5rem;
+    }
+  }
+
+  .play-label,
+  .play-note {
+    overflow: hidden;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.375;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .play-note:empty {
+    display: none;
+  }
+
+  .play-value {
+    --size: var(--figure, 3rem);
+    display: flex;
+    align-items: baseline;
+    gap: 0.4375rem;
+    width: fit-content;
+    margin-block: 0.0625rem 0.1875rem;
+    color: var(--ink, var(--foreground));
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    font-size: var(--size);
+    font-variant-numeric: lining-nums;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+    white-space: nowrap;
+
+    /* A word is wider than a number, and as loud at a smaller size. It still
+       stands on the same line. */
+    &::before {
+      content: '\200b';
+      width: 0;
+      margin-right: -0.4375rem;
+    }
+
+    & > [data-word] {
+      font-size: 0.76em;
+    }
+
+    a&:hover > :not(.play-unit) {
+      text-decoration: underline;
+      text-decoration-color: color-mix(in oklab, var(--ink, var(--foreground)) 45%, transparent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.1em;
+    }
+  }
+
+  .play-unit {
+    color: var(--muted-foreground);
+    font-family: var(--font-sans);
+    font-size: max(0.875rem, calc(var(--size) * 0.3));
+    letter-spacing: 0;
+  }
+
+  /* One above the other, at the end of the widest dialog. In a smaller window
+     they are a row above the rest. */
+  .play-margin {
+    --figure: 2.875rem;
+    display: flex;
+    flex-direction: column;
+    padding: 2.75rem 1.5rem 1.25rem;
+    border-left: 1px solid var(--line);
+    border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+    background: var(--wash);
+
+    @media (width >= 70rem) {
+      & > .play-figures {
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0;
+
+        & > * {
+          flex: none;
+          padding-block: 0.6875rem;
+        }
+
+        & > * + * {
+          border-top: 1px solid var(--line);
+        }
+      }
+    }
+
+    @media (width < 70rem) {
+      --figure: 2.125rem;
+      grid-area: 1 / 2;
+      padding: 1.5rem 5.5rem 1rem 1.75rem;
+      border: solid var(--line);
+      border-width: 0 0 1px;
+      border-radius: 0 var(--radius-xl) 0 0;
+
+      & .play-sign {
+        display: none;
+      }
+    }
+  }
+
+  .play-line {
+    overflow: hidden;
+    height: 3px;
+    border-radius: 2px;
+    background: color-mix(in oklab, var(--ink) 16%, var(--wash-strong));
+
+    &::after {
+      content: '';
+      display: block;
+      width: calc(var(--share) * 100%);
+      height: 100%;
+      border-radius: inherit;
+      background: var(--ink);
+    }
+  }
+
+  .play-days {
+    padding: 1.125rem 1.5rem 1.5rem;
+    border: 1px solid color-mix(in oklab, var(--playtime) 16%, var(--line));
+    border-radius: var(--radius-lg);
+    background: linear-gradient(
+      165deg,
+      color-mix(in oklab, var(--playtime) 7%, var(--wash)),
+      var(--wash) 60%
+    );
+    box-shadow: inset 0 1px 0 var(--line);
+
+    & > div {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.375rem;
+      height: 7rem;
+      margin-top: 0.75rem;
+    }
+
+    & > div > span {
+      flex: 1;
+      height: 2px;
+      border-radius: 1px;
+      background: color-mix(in oklab, var(--playtime) 20%, var(--wash-strong));
+
+      &[data-lit] {
+        height: max(6px, calc(var(--share) * 100%));
+        border-radius: 4px;
+        background: linear-gradient(
+          to top,
+          color-mix(in oklab, var(--playtime) 45%, transparent),
+          var(--playtime)
+        );
+      }
+    }
+  }
+
+  /* The achievements ------------------------------------------------------------ */
+
+  /* A case that lies on the dialog, with a line on top that says how much is
+     unlocked and how rare that is. Its left half is for one of them, half as
+     large again as the two rows at the right. */
+  .play-case {
+    --piece: 3rem;
+    --gap: 0.625rem;
+    --columns: 5;
+    --large: calc(var(--piece) * 1.5);
+    --ground: color-mix(in oklab, var(--foreground) 4%, var(--raised));
+    /* Gold in three strengths. What few players have stands out the most, and so is
+       the lightest on a dark ground and the darkest on a light one. */
+    --shade-rare: light-dark(
+      color-mix(in oklab, var(--trophy) 78%, black),
+      color-mix(in oklab, var(--trophy) 52%, white)
+    );
+    --shade-uncommon: color-mix(in oklab, var(--trophy) 82%, transparent);
+    --shade-common: color-mix(in oklab, var(--trophy) 40%, transparent);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1rem 1.125rem;
+    padding: 0.875rem 1.125rem 1.0625rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--ground);
+    box-shadow: var(--shadow-float);
+
+    & [data-shade='rare'] {
+      --shade: var(--shade-rare);
+    }
+
+    & [data-shade='uncommon'] {
+      --shade: var(--shade-uncommon);
+    }
+
+    & :is([data-shade='common'], [data-shade='unknown']) {
+      --shade: var(--shade-common);
+    }
+  }
+
+  .play-progress {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 1rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .play-shades {
+    display: flex;
+    flex: 1;
+    gap: 2px;
+    overflow: hidden;
+    height: 0.5rem;
+    border-radius: 0.25rem;
+    clip-path: inset(0);
+    transition: clip-path 900ms var(--ease-out) 260ms;
+
+    @starting-style {
+      clip-path: inset(0 100% 0 0);
+    }
+
+    & > i {
+      flex: 1 0 0;
+      background: var(--shade, var(--wash-strong));
+
+      /* Seen even if it is one of very many. */
+      &[data-shade] {
+        min-width: 0.25rem;
+      }
+    }
+  }
+
+  /* What the shades mean, and which of them the described one has. */
+  .play-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+
+    & > :last-child {
+      margin-left: auto;
+    }
+
+    & > [data-shade] {
+      transition: color 260ms ease;
+
+      &::before {
+        content: '';
+        display: inline-block;
+        width: 0.4375rem;
+        aspect-ratio: 1;
+        margin-right: 0.375rem;
+        border-radius: 50%;
+        background: var(--shade);
+      }
+
+      &[data-on] {
+        color: var(--foreground);
+      }
+    }
+  }
+
+  .play-latest {
+    /* The same room on every side of the picture, and as high as both rows. */
+    --room: calc((var(--piece) * 2 + var(--gap) - var(--large)) / 2);
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--large) minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    height: calc(var(--piece) * 2 + var(--gap));
+    padding-inline: var(--room);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    font-size: 0.9375rem;
+    line-height: 1.2;
+  }
+
+  /* Label, name and two lines of the description are as high as the picture, and
+     never higher, whatever stands in them. */
+  .play-latest-label {
+    margin-bottom: 0.375rem;
+    color: var(--trophy);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .play-latest-text {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-top: 0.1875rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  /* How many players have it: in words, and as a number while it is looked at. Then
+     the number counts up from nothing, and the pill fills as far as it says. It lies
+     on the upper edge of the box, which must not be seen through it. */
+  .play-share {
+    --on: 0;
+    --tenths: calc(var(--on) * var(--goal));
+    --filled: calc(var(--on) * var(--share));
+    --tone: var(--shade, var(--faint-foreground));
+    position: absolute;
+    right: 0.875rem;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.3125rem;
+    height: 1.0625rem;
+    padding-inline: 0.4375rem 0.5rem;
+    border-radius: 0.5625rem;
+    background:
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--tone) 42%, transparent) calc(var(--filled) * 100%),
+        transparent 0
+      ),
+      linear-gradient(color-mix(in oklab, var(--tone) 20%, transparent) 0 0), var(--ground);
+    font-size: 0.6875rem;
+    line-height: 1;
+    white-space: nowrap;
+    translate: 0 -50%;
+    transition:
+      --tenths 900ms var(--ease-out),
+      --filled 900ms var(--ease-out);
+
+    &:is(:focus-visible, [data-open]) {
+      --on: 1;
+    }
+
+    @media (hover: hover) {
+      .play-latest:hover & {
+        --on: 1;
+      }
+    }
+
+    /* A finger needs more than the pill is high. */
+    @media (pointer: coarse) {
+      &::before {
+        content: '';
+        position: absolute;
+        inset: -0.625rem;
+      }
+    }
+
+    & > .play-share-sign {
+      display: grid;
+      flex: none;
+      color: var(--tone);
+      font-size: 0.75rem;
+    }
+
+    & > .play-share-texts {
+      position: relative;
+      width: calc(var(--words) + var(--on) * (var(--exact) - var(--words)));
+      height: 100%;
+      /* The one that is not seen may be the longer one. */
+      overflow-x: clip;
+      transition: width 460ms var(--ease-glide);
+    }
+
+    & [data-is] {
+      position: absolute;
+      inset: 0 auto 0 0;
+      display: flex;
+      align-items: center;
+      gap: 0.25em;
+      width: max-content;
+      opacity: var(--on);
+      transition: opacity 180ms ease;
+
+      &[data-is='words'] {
+        opacity: calc(1 - var(--on));
+      }
+
+      & > span {
+        color: var(--muted-foreground);
+      }
+    }
+
+    & b {
+      font-weight: 500;
+    }
+
+    /* The number itself only keeps the place, so that nothing moves while it counts. */
+    & [data-is='exact'] > b {
+      position: relative;
+      color: transparent;
+
+      &::after {
+        content: counter(whole) var(--point) counter(tenth) '%';
+        position: absolute;
+        right: 0;
+        counter-reset: whole round(down, var(--tenths) / 10, 1) tenth mod(var(--tenths), 10);
+        color: var(--foreground);
+      }
+    }
+
+    &[data-whole] [data-is='exact'] > b::after {
+      content: counter(whole) '%';
+    }
+  }
+
+  .play-pieces {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), var(--piece));
+    gap: calc(var(--gap) + 0.125rem) var(--gap);
+  }
+
+  .play-piece {
+    position: relative;
+    display: block;
+    border-radius: var(--radius-sm);
+    transition: translate 320ms var(--ease-out);
+
+    &:is(:hover, :focus-visible) {
+      translate: 0 -3px;
+    }
+
+    /* How rare it is, below the picture. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 28% -0.4375rem;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--shade, var(--wash-strong));
+    }
+  }
+
+  /* Below them ------------------------------------------------------------------ */
+
+  /* Comes in with the height it needs. */
+  .play-review {
+    interpolate-size: allow-keywords;
+
+    & > * {
+      transition:
+        height 420ms var(--ease-glide),
+        opacity 420ms ease;
+
+      @starting-style {
+        height: 0;
+        opacity: 0;
+      }
+    }
+  }
+
+  .play-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  /* The verdict asks how much room it has, and so cannot make any for itself. */
+  .play-steam {
+    width: 10.75rem;
+    margin-left: auto;
+    text-align: right;
+  }
+
+  /* Fewer in a row before they get small. */
+  @container (width < 46rem) {
+    .play-case {
+      --columns: 4;
+    }
+  }
+
+  /* Two, so that the described one has as much room as in the wider dialogs. */
+  @container (width < 36rem) {
+    .play-case {
+      --columns: 2;
+    }
+
+    /* The key takes a row of its own. */
+    .play-progress {
+      flex-wrap: wrap;
+      gap: 0.6875rem;
+    }
+
+    .play-shades,
+    .play-key {
+      flex: 1 0 100%;
+    }
+
+    .play-key {
+      font-size: 0.75rem;
+    }
+  }
+
+  @container (width >= 46rem) {
+    .play-pieces > :nth-child(n + 11) {
+      display: none;
+    }
+  }
+
+  @container (width < 46rem) {
+    .play-pieces > :nth-child(n + 9) {
+      display: none;
+    }
+  }
+
+  @container (width < 36rem) {
+    .play-pieces > :nth-child(n + 5) {
+      display: none;
+    }
+  }
+
+  /* Narrower figures, which would run into each other. */
+  @container (width < 38rem) {
+    .play-figures {
+      --figure: 2.375rem;
+      gap: 0.75rem;
+    }
+
+    .play-figure {
+      gap: 0.75rem;
+    }
+
+    .play-sign {
+      width: 2.5rem;
+      border-radius: var(--radius-sm);
+
+      & > i {
+        font-size: 1.25rem;
+      }
+    }
+  }
+}

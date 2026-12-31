@@ -12,6 +12,8 @@
 @import '../features/progress/boxes.css';
 @import '../features/title/packing.css';
 @import '../features/title/spread.css';
+@import '../features/title/play/play.css';
+@import '../features/activity/rare.css';
 @import '../components/shell/navigation.css';
 
 @plugin '@iconify/tailwind4';
@@ -91,6 +93,8 @@
     --steam-awful: #b8163c;
     /* How long a game was played, in the green that Krotrek has for it. */
     --playtime: #047857;
+    /* What was unlocked in it: gold, or bronze where gold could not be read. */
+    --trophy: #8f5f00;
     /* The lightest a filled status may be to carry text. */
     --solid-l: 0.52;
     --on-status: oklch(1 0 0);
@@ -126,6 +130,7 @@
       --steam-poor: #e07a68;
       --steam-awful: #f05d6f;
       --playtime: #a7f3d0;
+      --trophy: #f6cf6b;
       --solid-l: 1;
       --on-status: oklch(0.17 0.01 264);
     }
@@ -269,6 +274,8 @@
   --color-skipped: var(--skipped);
   --color-stashed: var(--stashed);
   --color-dropped: var(--dropped);
+  --color-playtime: var(--playtime);
+  --color-trophy: var(--trophy);
 
   --radius-xs: 6px;
   --radius-sm: 10px;

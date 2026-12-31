@@ -21,6 +21,10 @@ use crate::{
 
 const PAGE: usize = 48;
 
+/// How many locked achievements come along, enough to fill the case in the dialog
+/// of a game that has just begun.
+const NEXT: usize = 16;
+
 /// Play time on one of the viewer's calendar days.
 #[derive(Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
@@ -38,6 +42,10 @@ pub struct GameActivity {
     sessions: usize,
     /// Days with play time, oldest first.
     days: Vec<PlayDay>,
+    /// How many players have each unlocked achievement, in percent.
+    rarities: Vec<Option<f64>>,
+    /// Locked achievements that the most players have, and hidden ones last.
+    next: Vec<AchievementCard>,
 }
 
 /// Shares every session out over the days it touched.
@@ -92,8 +100,17 @@ pub async fn activity(
         .await?
         .remove(&app_id)
         .ok_or_else(|| Error::not_found("no_activity", "this game has no play activity"))?;
-    let spans = read::session_spans(&app.db, &GameRef::steam(app_id)).await?;
-    Ok(Json(GameActivity { summary, sessions: spans.len(), days: play_days(&spans, &zone) }))
+    let game = GameRef::steam(app_id);
+    let spans = read::session_spans(&app.db, &game).await?;
+    let language = read::language(&app.db, &game).await?;
+    let achievements = read::overview(&app.db, &game, &language, NEXT).await?;
+    Ok(Json(GameActivity {
+        summary,
+        sessions: spans.len(),
+        days: play_days(&spans, &zone),
+        rarities: achievements.rarities,
+        next: achievements.next.into_iter().map(Into::into).collect(),
+    }))
 }
 
 /// An achievement as it may be shown: a hidden one keeps its secret until it

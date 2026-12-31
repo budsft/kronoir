@@ -51,7 +51,7 @@ export function Views() {
     <>
       <Group
         title="Opening a title"
-        description="What happens when you press a cover. Where there is little room, it is always a panel."
+        description="What happens when you press a cover. Where there is little room, it is always a panel. A game you are playing shows its play time and achievements in the look you choose."
       >
         <Choice
           label="Opening a title"
