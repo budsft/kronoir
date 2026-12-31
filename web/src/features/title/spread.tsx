@@ -1,88 +1,62 @@
+import { Dynamic, type JSX } from '@solidjs/web'
 import { useQuery } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
-import { createMemo, createSignal, Match, onSettled, Show, Switch } from 'solid-js'
+import { createSignal, onSettled, Show } from 'solid-js'
 import { titleQuery } from '~/api/queries'
-import type { DialogLook, TitlePage } from '~/api/types'
+import type { DialogLook } from '~/api/types'
 import { Async, Skeleton } from '~/components/shell/page'
-import { StatusActions, StatusLine } from '~/components/status-actions'
 import { buttonVariants } from '~/components/ui/button'
 import { CloseButton } from '~/components/ui/dialog'
-import { cn } from '~/lib/cn'
-import { formatDate } from '~/lib/dates'
-import { mediaLabel } from '~/lib/media'
-import { Details, trackable } from './details'
-import { Facts, factsOf, Tags } from './facts'
+import { Details } from './details'
+import { Facts, Tags } from './facts'
 import { Links } from './links'
 import { PackingCover } from './packing-cover'
 import { closePeek, unfold, type Peeked } from './peek-state'
+import { playBodies, playFrames } from './play/looks'
 import { Scores } from './ratings'
+import {
+  Actions,
+  firstFacts,
+  frames,
+  indented,
+  Line,
+  Name,
+  nameClass,
+  scroller,
+  Status,
+  Story,
+  tagsOf,
+  UnderCover,
+  type LookProps,
+} from './spread-parts'
 
-/**
- * What the looks of the dialog differ in before the title is loaded: the grid,
- * where the cover stands in it, and how large the name is. The cover comes
- * first and takes the first cell, and what is loaded fills the others.
- */
-const frames: Record<DialogLook, { grid: string; sheet?: string; cover: string; name: string }> = {
-  wide: {
-    grid: 'grid-cols-[calc(var(--height)*2/3)_minmax(0,1fr)_16rem] grid-rows-[minmax(0,1fr)] max-lg:grid-cols-[calc(var(--height)*0.6)_minmax(0,1fr)]',
-    cover: 'overflow-hidden rounded-l-xl bg-tint',
-    name: 'text-[2rem] leading-[1.06]',
-  },
-  column: {
-    grid: 'grid-cols-[min(14rem,calc((var(--height)-12rem)*2/3))_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-x-9 pl-7',
-    cover: 'mt-7',
-    name: 'text-[2.375rem] leading-[1.04]',
-  },
-  letterhead: {
-    grid: 'grid-cols-[10rem_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-x-7 pl-8',
-    cover: 'mb-6 mt-8 self-start',
-    name: 'text-[2.75rem] leading-none',
-  },
-  overhang: {
-    grid: 'grid-cols-[min(14.5rem,calc((var(--height)-3rem)*2/3))_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-x-8',
-    sheet: 'left-20',
-    cover: 'self-center',
-    name: 'text-[2.375rem] leading-[1.04]',
-  },
+type SpreadProps = {
+  title: Peeked
+  look: DialogLook
+  /** A game in progress has its own way to fill each look. */
+  playing: boolean
 }
 
-/** Names from here on would take the letterhead for themselves. */
-const LONG_NAME = 36
-
-const nameClass = (look: DialogLook, title: string) =>
-  cn(
-    'display [overflow-wrap:anywhere]',
-    frames[look].name,
-    look === 'letterhead' && title.length > LONG_NAME && 'text-[2.125rem] leading-[1.04]',
-  )
-
-/** A part that scrolls by itself and fades out at the bottom. */
-const scroller = 'min-h-0 overflow-y-auto overscroll-contain mask-b-from-[calc(100%-2rem)] mask-b-to-100%'
-/** The same beside a cover, with room for the outlines that reach over its left edge. */
-const indented = `-ml-3 pl-3 ${scroller}`
-
 /** A title as a dialog that unfolds from its cover. */
-export function Spread(props: { title: Peeked; look: DialogLook }) {
+export function Spread(props: SpreadProps) {
   let frame!: HTMLDivElement
   let cover!: HTMLDivElement
   const [packing, setPacking] = createSignal(false)
+  const parts = () => (props.playing ? playFrames : frames)[props.look]
   onSettled(() => unfold(frame.parentElement!, cover))
   return (
     <div
       ref={(element) => (frame = element)}
-      class={['relative isolate grid h-full', frames[props.look].grid]}
+      class={['relative isolate grid', props.playing ? 'min-h-0 flex-1' : 'h-full', parts().grid]}
       style={{ '--tint': props.title.tint ?? 'oklch(0.6 0 0)' }}
     >
       <div
-        class={[
-          'absolute inset-0 -z-10 overflow-hidden rounded-xl bg-raised shadow-float',
-          frames[props.look].sheet,
-        ]}
+        class={['absolute inset-0 -z-10 overflow-hidden rounded-xl bg-raised shadow-float', parts().sheet]}
         aria-hidden="true"
       >
         <div class="h-80 bg-tint-fade [--tint-end:var(--raised)]" />
       </div>
-      <div ref={(element) => (cover = element)} class={frames[props.look].cover}>
+      <div ref={(element) => (cover = element)} class={parts().cover}>
         <PackingCover
           card={{
             title: props.title.title,
@@ -92,9 +66,7 @@ export function Spread(props: { title: Peeked; look: DialogLook }) {
           packing={packing()}
           onPacked={() => setPacking(false)}
           class={
-            props.look === 'wide'
-              ? 'h-full [&_.packing-cover]:h-full [&_.packing-cover]:rounded-none'
-              : undefined
+            parts().full ? 'h-full [&_.packing-cover]:h-full [&_.packing-cover]:rounded-none' : undefined
           }
         />
       </div>
@@ -116,37 +88,34 @@ export function Spread(props: { title: Peeked; look: DialogLook }) {
         problem="This title could not be loaded"
         fallback={<Waiting title={props.title.title} look={props.look} />}
       >
-        <Loaded title={props.title} look={props.look} onStashed={() => setPacking(true)} />
+        <Loaded {...props} onStashed={() => setPacking(true)} />
       </Async>
     </div>
   )
 }
 
-function Loaded(props: { title: Peeked; look: DialogLook; onStashed: () => void }) {
+const bodies: Record<DialogLook, (props: LookProps) => JSX.Element> = {
+  wide: Wide,
+  column: Column,
+  letterhead: Letterhead,
+  overhang: Overhang,
+}
+
+function Loaded(props: SpreadProps & { onStashed: () => void }) {
   const query = useQuery(() => titleQuery(props.title.media, props.title.id))
   return (
     <Show when={query.data}>
       {(page) => (
-        <Switch>
-          <Match when={props.look === 'wide'}>
-            <Wide page={page()} title={props.title} onStashed={props.onStashed} />
-          </Match>
-          <Match when={props.look === 'column'}>
-            <Column page={page()} title={props.title} onStashed={props.onStashed} />
-          </Match>
-          <Match when={props.look === 'letterhead'}>
-            <Letterhead page={page()} title={props.title} onStashed={props.onStashed} />
-          </Match>
-          <Match when={props.look === 'overhang'}>
-            <Overhang page={page()} title={props.title} onStashed={props.onStashed} />
-          </Match>
-        </Switch>
+        <Dynamic
+          component={(props.playing ? playBodies : bodies)[props.look]}
+          page={page()}
+          title={props.title}
+          onStashed={props.onStashed}
+        />
       )}
     </Show>
   )
 }
-
-type LookProps = { page: TitlePage; title: Peeked; onStashed: () => void }
 
 /** Only as high as the text needs. The cover fills one end, the facts the other. */
 function Wide(props: LookProps) {
@@ -181,13 +150,7 @@ function Wide(props: LookProps) {
 function Column(props: LookProps) {
   return (
     <>
-      <div class="spread-page row-start-2">
-        <Status page={props.page} class="mt-4 justify-center text-[0.8125rem]" />
-        <Actions
-          {...props}
-          class="mt-3 *:h-9 *:flex-auto *:gap-1.5 *:px-2.5 *:text-[0.8125rem] *:first:basis-full *:first:text-sm"
-        />
-      </div>
+      <UnderCover {...props} />
       <div class={['spread-page col-start-2 row-span-2 row-start-1 pb-8 pr-8 pt-7', indented]}>
         <Line page={props.page} class="pr-14" />
         <Name page={props.page} look="column" class="mt-2.5 pr-12" />
@@ -254,58 +217,6 @@ function Overhang(props: LookProps) {
         <Status page={props.page} />
       </div>
     </div>
-  )
-}
-
-const tagsOf = ({ card }: TitlePage) => [...card.genres, ...card.themes].slice(0, 5)
-const firstFacts = (page: TitlePage) => factsOf(page).slice(0, 9)
-
-function Line(props: { page: TitlePage; class?: string }) {
-  const line = createMemo(() => {
-    const { media, releasedOn, credits } = props.page.card
-    return [mediaLabel[media], releasedOn && formatDate(releasedOn), credits[0]].filter(Boolean)
-  })
-  return <p class={['text-sm text-muted', props.class]}>{line().join(' · ')}</p>
-}
-
-function Name(props: { page: TitlePage; look: DialogLook; class: string }) {
-  const card = () => props.page.card
-  return (
-    <>
-      <h2 class={[nameClass(props.look, card().title), props.class]}>{card().title}</h2>
-      <Show when={card().originalTitle && card().originalTitle !== card().title}>
-        <p class="mt-1.5 text-muted">{card().originalTitle}</p>
-      </Show>
-    </>
-  )
-}
-
-function Story(props: { page: TitlePage; class: string }) {
-  return (
-    <Show when={props.page.detail?.story ?? props.page.card.synopsis}>
-      {(story) => <p class={['whitespace-pre-line leading-relaxed', props.class]}>{story()}</p>}
-    </Show>
-  )
-}
-
-function Status(props: { page: TitlePage; class?: string }) {
-  return (
-    <StatusLine
-      media={props.page.card.media}
-      status={props.page.card.status}
-      entry={props.page.entry}
-      class={props.class}
-    />
-  )
-}
-
-function Actions(props: LookProps & { class?: string }) {
-  return (
-    <StatusActions
-      item={trackable(props.page, props.title)}
-      onChanged={(status) => status === 'stashed' && props.onStashed()}
-      class={props.class}
-    />
   )
 }
 

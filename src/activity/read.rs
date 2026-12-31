@@ -280,6 +280,31 @@ pub async fn progress(db: &Db, game: &GameRef, language: &str) -> Result<GamePro
     })
 }
 
+/// What a look at a game says about its achievements.
+pub struct Overview {
+    /// How many players have each of the unlocked ones, in percent.
+    pub rarities: Vec<Option<f64>>,
+    /// Locked ones that the most players have, and so probably the next ones.
+    pub next: Vec<Achievement>,
+}
+
+pub async fn overview(db: &Db, game: &GameRef, language: &str, next: usize) -> Result<Overview> {
+    let found = achievements(db, game_id(db, game).await?, language).await?;
+    let rarities = found.iter().filter(|one| one.unlocked).map(|one| one.rarity).collect();
+    Ok(Overview { rarities, next: easiest_locked(found, next) })
+}
+
+fn easiest_locked(mut achievements: Vec<Achievement>, limit: usize) -> Vec<Achievement> {
+    achievements.retain(|one| !one.unlocked);
+    // Nothing may be said about a hidden one, so it only fills what room is left.
+    achievements.sort_by(|left, right| {
+        let share = |one: &Achievement| one.rarity.unwrap_or(0.0);
+        left.hidden.cmp(&right.hidden).then_with(|| share(right).total_cmp(&share(left)))
+    });
+    achievements.truncate(limit);
+    achievements
+}
+
 /// Unlocked achievements, latest first, or locked ones, rarest first.
 pub async fn achievement_page(
     db: &Db,
@@ -405,4 +430,28 @@ pub async fn image_source(db: &Db, game: &GameRef, language: &str, key: &str) ->
         .fetch_optional(&db.read)
         .await?
         .ok_or_else(|| Error::not_found("achievement_not_found", "achievement was not found"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_next_achievements_are_those_that_most_players_have_with_hidden_ones_last() {
+        let locked =
+            |name: &str, rarity| Achievement { api_name: name.into(), rarity, ..Achievement::default() };
+        let next = easiest_locked(
+            vec![
+                Achievement { hidden: true, ..locked("hidden", Some(95.0)) },
+                locked("unknown", None),
+                locked("rare", Some(3.0)),
+                locked("common", Some(81.0)),
+                Achievement { unlocked: true, ..locked("done", Some(99.0)) },
+                Achievement { hidden: true, ..locked("secret", None) },
+            ],
+            4,
+        );
+        let names: Vec<_> = next.iter().map(|one| one.api_name.as_str()).collect();
+        assert_eq!(names, ["common", "rare", "unknown", "hidden"]);
+    }
 }

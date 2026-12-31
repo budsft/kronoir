@@ -127,7 +127,15 @@ export type GameActivity = { summary: ActivitySummary, sessions: number,
 /**
  * Days with play time, oldest first.
  */
-days: Array<PlayDay>, };
+days: Array<PlayDay>, 
+/**
+ * How many players have each unlocked achievement, in percent.
+ */
+rarities: Array<number | null>, 
+/**
+ * Locked achievements that the most players have, and hidden ones last.
+ */
+next: Array<AchievementCard>, };
 
 /**
  * The genres of TheTVDB, by the names it gives them.

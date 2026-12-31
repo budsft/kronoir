@@ -181,6 +181,12 @@ async fn krollect_is_taken_over_with_pictures_and_tokens() {
 
     let activity = client.get("/api/activity/620").await.json;
     assert_eq!(activity["summary"]["playtimeSeconds"], 3600);
+    // Only what is unlocked is counted, and nothing is said about a hidden one.
+    assert_eq!(activity["rarities"], json!([41.5]));
+    assert_eq!(
+        (&activity["next"][0]["key"], &activity["next"][0]["title"]),
+        (&json!("ACH.TWO"), &json!(null))
+    );
     let unlocked = client.get("/api/activity/620/achievements?state=unlocked").await.json;
     assert_eq!(unlocked["items"][0]["title"], "First");
     // The token Krotrek already has is accepted.

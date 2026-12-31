@@ -8,6 +8,7 @@ import { closePeek } from '~/features/title/peek-state'
 import { formatInstant } from '~/lib/dates'
 import { AchievementIcon, achievementName, achievementText } from './achievement'
 import { Figure } from './play-history'
+import { Progress } from './play-parts'
 
 /** Play time and the latest achievements, for the side panel. */
 export function ActivityPeek(props: { summary: ActivitySummary; game: number }) {
@@ -26,7 +27,12 @@ export function ActivityPeek(props: { summary: ActivitySummary; game: number }) 
   return (
     <section aria-label="Your play time">
       <dl class="grid grid-cols-3 gap-4">
-        <Figure label="Play time" value={playtime(props.summary.playtimeSeconds)} link={to('play-history')} />
+        <Figure
+          label="Play time"
+          value={playtime(props.summary.playtimeSeconds)}
+          link={to('play-history')}
+          class="text-playtime"
+        />
         <Figure
           label="Last played"
           value={props.summary.lastPlayedAt ? formatInstant(props.summary.lastPlayedAt, 'short') : 'Never'}
@@ -37,9 +43,13 @@ export function ActivityPeek(props: { summary: ActivitySummary; game: number }) 
             label="Achievements"
             value={`${props.summary.unlocked}/${props.summary.achievements}`}
             link={to('achievements')}
+            class="text-trophy"
           />
         </Show>
       </dl>
+      <Show when={props.summary.achievements > 0}>
+        <Progress summary={props.summary} class="mt-4" />
+      </Show>
       <Show when={props.summary.unlocked > 0}>
         <Loading>
           <Latest appId={props.summary.appId} />

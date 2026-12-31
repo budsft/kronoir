@@ -11,25 +11,33 @@ export const trackable = (page: TitlePage, title: Peeked) => ({
   seasonNumber: title.seasonNumber ?? null,
 })
 
-/** The owner's own part of a title: a review once it is completed, and play time. */
-export function Details(props: { page: TitlePage }) {
+/** A review, once the title is completed, in the sizes of a dialog. */
+export function OwnReview(props: { page: TitlePage; class?: string }) {
   const card = () => props.page.card
   return (
+    <Show when={card().status === 'finished' || card().status === 'dropped'}>
+      <section class={props.class} aria-label="Your review">
+        <Review
+          media={card().media}
+          id={card().id}
+          title={card().title}
+          review={props.page.entry?.review ?? null}
+          compact
+        />
+      </section>
+    </Show>
+  )
+}
+
+/** The owner's own part of a title: a review, and play time if it has one. */
+export function Details(props: { page: TitlePage }) {
+  return (
     <>
-      <Show when={card().status === 'finished' || card().status === 'dropped'}>
-        <section class="mt-7" aria-label="Your review">
-          <Review
-            media={card().media}
-            id={card().id}
-            title={card().title}
-            review={props.page.entry?.review ?? null}
-          />
-        </section>
-      </Show>
-      <Show when={card().activity}>
+      <OwnReview page={props.page} class="mt-7" />
+      <Show when={props.page.card.activity}>
         {(activity) => (
           <div class="mt-7">
-            <ActivityPeek summary={activity()} game={card().id} />
+            <ActivityPeek summary={activity()} game={props.page.card.id} />
           </div>
         )}
       </Show>

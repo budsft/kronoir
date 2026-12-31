@@ -82,7 +82,7 @@ export function progressLabel(item: ProgressItem, label: DateLabel, now: number)
   return verb ? `${verb} ${when}` : when
 }
 
-function playtimeParts(seconds: number): { amount: string; unit: 'm' | 'h' } {
+export function playtimeParts(seconds: number): { amount: string; unit: 'm' | 'h' } {
   const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return { amount: String(minutes), unit: 'm' }
   const hours = minutes / 60

@@ -31,12 +31,16 @@ export function Figure(props: {
   note?: string
   /** Wraps the value in a link. */
   link?: (value: string) => JSX.Element
+  /** For the value, such as its colour. */
+  class?: string
 }) {
   return (
     <div>
       <dt class="text-[0.8125rem] text-muted">{props.label}</dt>
       <dd class="mt-1">
-        <span class="display figures block text-3xl">{props.link?.(props.value) ?? props.value}</span>
+        <span class={['display figures block text-3xl', props.class]}>
+          {props.link?.(props.value) ?? props.value}
+        </span>
         <Show when={props.note}>
           <span class="mt-0.5 block text-xs text-muted">{props.note}</span>
         </Show>
