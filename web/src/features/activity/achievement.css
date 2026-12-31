@@ -1,0 +1,394 @@
+/* The picture of an achievement. Gold is for what few players have: a plate
+   behind the picture with two lights that run around it and shine outwards,
+   over short rays that turn behind them, sparks on the edge, and now and then a
+   gleam across the picture. What hardly anybody has is dark red, and black smoke
+   rises from behind it. Only turning, moving and fading are animated, so that a
+   case full of them costs next to nothing. */
+
+@layer components {
+  [data-tier='unique'] {
+    --tier: var(--unique);
+  }
+
+  /* Text has to be bronze on a light ground, and a mark need not. */
+  [data-tier='elite'] {
+    --tier: light-dark(oklch(from var(--trophy) 0.73 0.15 82), var(--trophy));
+  }
+
+  [data-tier='rare'] {
+    --tier: var(--rare);
+  }
+
+  /* No colour of its own, but told apart from what is still locked. */
+  [data-tier='common'] {
+    --tier: color-mix(in oklab, var(--foreground) 42%, transparent);
+  }
+
+  .achievement {
+    --corner: var(--radius-sm);
+    position: relative;
+    isolation: isolate;
+    display: block;
+    aspect-ratio: 1;
+    border-radius: var(--corner);
+
+    /* Gold in every theme, also where text has to be bronze. */
+    &[data-tier='elite'] {
+      --gold: oklch(from var(--trophy) max(l, 0.8) max(c, 0.135) 84);
+      --deep: oklch(from var(--gold) 0.52 0.11 66);
+      --pale: oklch(from var(--gold) 0.98 0.045 96);
+      --turn: 5.6s;
+    }
+
+    &[data-tier='unique'] {
+      --blood: oklch(from var(--unique) 0.56 0.22 20);
+      --deep: oklch(from var(--unique) 0.17 0.07 14);
+      --pale: oklch(from var(--unique) 0.74 0.19 18);
+      --turn: 9s;
+    }
+  }
+
+  .achievement-picture {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+    background: var(--raised);
+  }
+
+  .achievement-aura,
+  .achievement-edge,
+  .achievement-gleam,
+  .achievement-sparks {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .achievement-edge {
+    inset: -3px;
+    overflow: hidden;
+    border-radius: calc(var(--corner) + 3px);
+
+    /* Reaches over the corners however far it has turned. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -22%;
+      animation: achievement-turn var(--turn) linear var(--ahead, 0s) infinite;
+    }
+  }
+
+  /* A dark line between the picture and its edge, as in the setting of a stone. */
+  .achievement-edge ~ .achievement-picture {
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--deep) 35%, black);
+  }
+
+  /* Gold ---------------------------------------------------------------------- */
+
+  [data-tier='elite'] > .achievement-edge {
+    background: var(--gold);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--deep) 60%, transparent),
+      0 0 1rem 0 color-mix(in oklab, var(--gold) 44%, transparent);
+
+    &::before {
+      background:
+        conic-gradient(
+          transparent 6%,
+          color-mix(in oklab, var(--pale) 55%, transparent) 18%,
+          var(--pale) 22%,
+          transparent 24% 56%,
+          color-mix(in oklab, var(--pale) 55%, transparent) 68%,
+          var(--pale) 72%,
+          transparent 74%
+        ),
+        conic-gradient(
+          var(--deep),
+          var(--gold) 16%,
+          var(--gold) 24%,
+          var(--deep) 34% 50%,
+          var(--gold) 66%,
+          var(--gold) 74%,
+          var(--deep) 84%
+        );
+    }
+  }
+
+  [data-tier='elite'] > .achievement-picture > .achievement-gleam {
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 38%,
+      color-mix(in oklab, var(--pale) 60%, transparent) 50%,
+      transparent 62%
+    );
+    mix-blend-mode: soft-light;
+    translate: -100% 0;
+    animation: achievement-gleam var(--turn) ease-in-out var(--ahead, 0s) infinite;
+  }
+
+  /* As far as the rays reach, which is the same on every side and in the corners. */
+  [data-tier='elite'] > .achievement-aura {
+    --reach: 0.625rem;
+    /* Thin out before they end, or they would seem cut off. */
+    --fade:
+      transparent, rgb(0 0 0 / 0.07) calc(var(--reach) * 0.3), rgb(0 0 0 / 0.36) calc(var(--reach) * 0.62),
+      black var(--reach), black calc(100% - var(--reach)), rgb(0 0 0 / 0.36) calc(100% - var(--reach) * 0.62),
+      rgb(0 0 0 / 0.07) calc(100% - var(--reach) * 0.3), transparent;
+    inset: calc(var(--reach) * -1);
+    overflow: hidden;
+    border-radius: calc(var(--corner) + var(--reach));
+    mask:
+      linear-gradient(to right, var(--fade)) intersect,
+      linear-gradient(to bottom, var(--fade));
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -22%;
+    }
+
+    /* Rays that turn against the lights, slowly. */
+    &::before {
+      background: repeating-conic-gradient(
+        transparent,
+        var(--gold) 1.3%,
+        transparent 2.6% 3.9%,
+        color-mix(in oklab, var(--gold) 55%, transparent) 4.7%,
+        transparent 5.5% 6.25%
+      );
+      animation: achievement-turn calc(var(--turn) * 5) linear infinite reverse;
+    }
+
+    /* Each light also shines outwards, wherever it is. */
+    &::after {
+      background: conic-gradient(
+        transparent 10%,
+        color-mix(in oklab, var(--gold) 88%, white) 21%,
+        transparent 28% 60%,
+        color-mix(in oklab, var(--gold) 88%, white) 71%,
+        transparent 78%
+      );
+      opacity: 0.7;
+      animation: achievement-turn var(--turn) linear var(--ahead, 0s) infinite;
+    }
+  }
+
+  [data-tier='elite'] > .achievement-sparks {
+    inset: -3px;
+
+    &::before,
+    &::after,
+    & > i {
+      content: '';
+      position: absolute;
+      width: clamp(0.5rem, 26%, 1rem);
+      aspect-ratio: 1;
+      background: var(--pale);
+      clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+      translate: -50% -50%;
+      opacity: 0;
+      animation: achievement-spark calc(var(--turn) * 0.75) ease-in-out var(--ahead, 0s) infinite;
+    }
+
+    &::before {
+      left: 88%;
+      top: 4%;
+    }
+
+    &::after {
+      left: 3%;
+      top: 72%;
+      scale: 0.75;
+      animation-delay: calc(var(--ahead, 0s) - var(--turn) * 0.25);
+    }
+
+    & > i {
+      left: 70%;
+      top: 99%;
+      scale: 0.6;
+      animation-delay: calc(var(--ahead, 0s) - var(--turn) * 0.5);
+    }
+  }
+
+  /* Unique -------------------------------------------------------------------- */
+
+  /* Almost black, with one ember that creeps around it. */
+  [data-tier='unique'] > .achievement-edge {
+    background: var(--deep);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--deep) 70%, black),
+      0 0 1.125rem 0.125rem color-mix(in oklab, var(--blood) 42%, transparent);
+
+    &::before {
+      background: conic-gradient(
+        color-mix(in oklab, var(--blood) 45%, var(--deep)),
+        var(--blood) 30%,
+        var(--pale) 40%,
+        var(--blood) 43%,
+        var(--deep) 52% 60%,
+        var(--blood) 78%,
+        color-mix(in oklab, var(--blood) 45%, var(--deep))
+      );
+    }
+  }
+
+  /* A shadow passes over the picture, where gold has a light. */
+  [data-tier='unique'] > .achievement-picture > .achievement-gleam {
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 22%,
+      color-mix(in oklab, var(--deep) 80%, transparent) 44%,
+      color-mix(in oklab, var(--unique) 45%, transparent) 54%,
+      transparent 68%
+    );
+    translate: -100% 0;
+    animation: achievement-gleam var(--turn) ease-in-out var(--ahead, 0s) infinite;
+  }
+
+  /* Two layers of smoke, a red one and a black one before it, that rise at their
+     own pace over a glow that breathes. Each is a tile of noise that is drawn once
+     and then only moved, by as much as it is high. */
+  [data-tier='unique'] > .achievement-aura {
+    /* Black would only be dirt on a light ground. */
+    --soot: light-dark(
+      color-mix(in oklab, var(--unique) 60%, transparent),
+      color-mix(in oklab, var(--deep) 60%, black)
+    );
+    --size: var(--smoke, 6rem);
+    inset: -58% -24% -16%;
+    overflow: hidden;
+    mask:
+      linear-gradient(to top, transparent, rgb(0 0 0 / 0.4) 5%, black 16%) intersect,
+      radial-gradient(50% 66% at 50% 67%, black 58%, rgb(0 0 0 / 0.6) 74%, rgb(0 0 0 / 0.2) 89%, transparent);
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 calc(var(--size) * -1);
+    }
+
+    &::before {
+      background: var(--blood);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.047 .0156' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4.6 0 0 0 -2.05'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)'/%3E%3C/svg%3E")
+        0 0 / var(--size) var(--size);
+      animation: achievement-rise 5.2s linear var(--ahead, 0s) infinite;
+    }
+
+    &::after {
+      background: var(--soot);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0547 .0234' numOctaves='4' seed='23' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4.8 0 0 0 -2.25'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)'/%3E%3C/svg%3E")
+        0 0 / var(--size) var(--size);
+      animation: achievement-rise 3.7s linear var(--ahead, 0s) infinite;
+    }
+
+    & > i {
+      position: absolute;
+      inset: 16% 0 0;
+      background: radial-gradient(
+        closest-side,
+        color-mix(in oklab, var(--unique) 70%, transparent) 55%,
+        transparent
+      );
+      animation: achievement-breathe 4.6s ease-in-out var(--ahead, 0s) infinite alternate;
+    }
+  }
+
+  /* Locked -------------------------------------------------------------------- */
+
+  /* Grey, and out of focus behind a pane of glass with a lock on it. */
+  .achievement[data-locked] img {
+    scale: 1.1;
+    opacity: 0.45;
+    filter: grayscale(1) blur(1.5px);
+  }
+
+  .achievement-lock {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line-strong);
+    border-radius: inherit;
+    background: linear-gradient(145deg, var(--wash-strong), transparent 55%);
+    pointer-events: none;
+
+    & > i {
+      width: 34%;
+      height: 34%;
+    }
+
+    /* It does not open. */
+    button:is(:hover, :focus-visible) > .achievement > & > i {
+      animation: achievement-rattle 420ms ease-in-out;
+    }
+  }
+
+  @keyframes achievement-turn {
+    to {
+      rotate: 1turn;
+    }
+  }
+
+  @keyframes achievement-rise {
+    to {
+      transform: translateY(calc(var(--size) * -1));
+    }
+  }
+
+  @keyframes achievement-breathe {
+    from {
+      opacity: 0.45;
+      scale: 0.94;
+    }
+    to {
+      opacity: 1;
+      scale: 1.05;
+    }
+  }
+
+  @keyframes achievement-rattle {
+    25% {
+      transform: rotate(-9deg);
+    }
+    60% {
+      transform: rotate(6deg);
+    }
+  }
+
+  @keyframes achievement-gleam {
+    0%,
+    62% {
+      translate: -100% 0;
+    }
+    84%,
+    100% {
+      translate: 100% 0;
+    }
+  }
+
+  @keyframes achievement-spark {
+    0%,
+    54%,
+    100% {
+      opacity: 0;
+      transform: scale(0.2) rotate(-30deg);
+    }
+    74% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Without movement, one of the sparks stays. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-tier='elite'] > .achievement-sparks::before {
+      opacity: 0.9;
+    }
+  }
+}

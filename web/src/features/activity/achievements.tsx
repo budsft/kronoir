@@ -10,8 +10,9 @@ import {
   AchievementIcon,
   achievementName,
   achievementText,
-  isRare,
+  isSpecial,
   rarityText,
+  tierOfUnlocked,
   unlockText,
 } from './achievement'
 import { Figure } from './play-history'
@@ -108,7 +109,7 @@ function List(props: { appId: number }) {
                 <p class="col-start-2 text-[0.8125rem] text-muted sm:col-start-3 sm:text-right">
                   <span class="block">{unlockText(item())}</span>
                   <Show when={rarityText(item())}>
-                    <span class={['block', { 'font-medium text-foreground': isRare(item()) }]}>
+                    <span class={['block', { 'font-medium text-foreground': isSpecial(item()) }]}>
                       {rarityText(item())}
                     </span>
                   </Show>
@@ -153,14 +154,15 @@ function Grid(props: { appId: number; items: readonly AchievementCard[] }) {
           )}
         </Show>
       </div>
-      <div class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-3">
+      <div class="isolate mt-4 grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-3">
         <For each={props.items} keyed={(item) => item.key}>
           {(item) => (
             <button
               type="button"
               aria-label={achievementName(item())}
               aria-pressed={shown()?.key === item().key ? 'true' : 'false'}
-              class="rounded-xs"
+              // The smoke of a unique one stays behind its neighbours.
+              class={['rounded-xs', { 'relative -z-1': tierOfUnlocked(item()) === 'unique' }]}
               onPointerEnter={() => setChosen(item().key)}
               onFocus={() => setChosen(item().key)}
               onClick={() => setChosen(item().key)}

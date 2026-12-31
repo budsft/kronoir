@@ -13,7 +13,7 @@
 @import '../features/title/packing.css';
 @import '../features/title/spread.css';
 @import '../features/title/play/play.css';
-@import '../features/activity/rare.css';
+@import '../features/activity/achievement.css';
 @import '../components/shell/navigation.css';
 
 @plugin '@iconify/tailwind4';
@@ -95,6 +95,9 @@
     --playtime: #047857;
     /* What was unlocked in it: gold, or bronze where gold could not be read. */
     --trophy: #8f5f00;
+    /* What hardly any player has unlocked, and what not many have. Gold is between them. */
+    --unique: #a80f35;
+    --rare: #2563c0;
     /* The lightest a filled status may be to carry text. */
     --solid-l: 0.52;
     --on-status: oklch(1 0 0);
@@ -131,6 +134,8 @@
       --steam-awful: #f05d6f;
       --playtime: #a7f3d0;
       --trophy: #f6cf6b;
+      --unique: #dc143c;
+      --rare: #4f97f0;
       --solid-l: 1;
       --on-status: oklch(0.17 0.01 264);
     }

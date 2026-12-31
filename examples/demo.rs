@@ -514,7 +514,7 @@ impl Demo {
                 .bind(name(index * 3 + id + 7))
                 .bind(FEATS[index as usize % FEATS.len()])
                 .bind(index % 9 == 8)
-                .bind(2.5 + ((index * 37) % 90) as f64)
+                .bind(SHARES[index as usize % SHARES.len()])
                 .bind(pictures.get(index as usize))
                 .bind(now)
                 .execute(&mut *tx)
@@ -556,6 +556,11 @@ const FEATS: [&str; 5] = [
     "Find the letters that the keeper of the lighthouse never sent, and read each of them aloud in the harbour before the first snow.",
     "Win without a sound.",
 ];
+
+/// How many players have an achievement, in percent, with every kind of rare
+/// among those that are seen first.
+const SHARES: [f64; 16] =
+    [2.5, 18.5, 7.5, 24.0, 88.0, 61.5, 41.5, 1.2, 33.0, 70.0, 28.5, 76.5, 5.0, 52.0, 12.5, 90.5];
 
 /// How far somebody is with a game. The dialog of a game has to look right for
 /// each of them.

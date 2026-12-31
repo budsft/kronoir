@@ -280,14 +280,6 @@
     --columns: 5;
     --large: calc(var(--piece) * 1.5);
     --ground: color-mix(in oklab, var(--foreground) 4%, var(--raised));
-    /* Gold in three strengths. What few players have stands out the most, and so is
-       the lightest on a dark ground and the darkest on a light one. */
-    --shade-rare: light-dark(
-      color-mix(in oklab, var(--trophy) 78%, black),
-      color-mix(in oklab, var(--trophy) 52%, white)
-    );
-    --shade-uncommon: color-mix(in oklab, var(--trophy) 82%, transparent);
-    --shade-common: color-mix(in oklab, var(--trophy) 40%, transparent);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -297,18 +289,6 @@
     border-radius: var(--radius-lg);
     background: var(--ground);
     box-shadow: var(--shadow-float);
-
-    & [data-shade='rare'] {
-      --shade: var(--shade-rare);
-    }
-
-    & [data-shade='uncommon'] {
-      --shade: var(--shade-uncommon);
-    }
-
-    & :is([data-shade='common'], [data-shade='unknown']) {
-      --shade: var(--shade-common);
-    }
   }
 
   .play-progress {
@@ -322,7 +302,7 @@
     white-space: nowrap;
   }
 
-  .play-shades {
+  .play-tiers {
     display: flex;
     flex: 1;
     gap: 2px;
@@ -338,26 +318,22 @@
 
     & > i {
       flex: 1 0 0;
-      background: var(--shade, var(--wash-strong));
+      background: var(--tier, var(--wash-strong));
 
       /* Seen even if it is one of very many. */
-      &[data-shade] {
+      &[data-tier] {
         min-width: 0.25rem;
       }
     }
   }
 
-  /* What the shades mean, and which of them the described one has. */
+  /* What the colours mean, and which of them the described one has. */
   .play-key {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem 1rem;
 
-    & > :last-child {
-      margin-left: auto;
-    }
-
-    & > [data-shade] {
+    & > span {
       transition: color 260ms ease;
 
       &::before {
@@ -367,7 +343,7 @@
         aspect-ratio: 1;
         margin-right: 0.375rem;
         border-radius: 50%;
-        background: var(--shade);
+        background: var(--tier);
       }
 
       &[data-on] {
@@ -390,6 +366,10 @@
     border-radius: var(--radius-md);
     font-size: 0.9375rem;
     line-height: 1.2;
+
+    & > .achievement {
+      --smoke: 8rem;
+    }
   }
 
   /* Label, name and two lines of the description are as high as the picture, and
@@ -423,7 +403,7 @@
     --on: 0;
     --tenths: calc(var(--on) * var(--goal));
     --filled: calc(var(--on) * var(--share));
-    --tone: var(--shade, var(--faint-foreground));
+    --tone: var(--tier, var(--faint-foreground));
     position: absolute;
     right: 0.875rem;
     top: 0;
@@ -529,6 +509,7 @@
     display: grid;
     grid-template-columns: repeat(var(--columns), var(--piece));
     gap: calc(var(--gap) + 0.125rem) var(--gap);
+    isolation: isolate;
   }
 
   .play-piece {
@@ -541,14 +522,26 @@
       translate: 0 -3px;
     }
 
-    /* How rare it is, below the picture. */
-    &::after {
+    /* How rare it is, below the picture, and only a dot for what most players have. */
+    &[data-tier]::after {
       content: '';
       position: absolute;
-      inset: auto 28% -0.4375rem;
+      left: 50%;
+      bottom: -0.4375rem;
+      width: 44%;
       height: 3px;
       border-radius: 2px;
-      background: var(--shade, var(--wash-strong));
+      background: var(--tier);
+      translate: -50% 0;
+    }
+
+    &[data-tier='common']::after {
+      width: 3px;
+    }
+
+    /* Its smoke stays behind its neighbours. */
+    &[data-tier='unique'] {
+      z-index: -1;
     }
   }
 
@@ -608,7 +601,7 @@
       gap: 0.6875rem;
     }
 
-    .play-shades,
+    .play-tiers,
     .play-key {
       flex: 1 0 100%;
     }
