@@ -22,17 +22,17 @@ export function lastPlayedParts(at: number | null, now: number): { value: string
   return { value: words.charAt(0).toUpperCase() + words.slice(1), unit: null }
 }
 
-export type Shade = 'rare' | 'uncommon' | 'common' | 'unknown'
+export type Tier = 'unique' | 'elite' | 'rare' | 'common'
 
-/** Unlocked by at most this share of players, in percent. */
-export const RARE = 10
-export const UNCOMMON = 35
+/** Fewer players than this share have it, in percent. */
+export const TIERS = { unique: 3, elite: 10, rare: 35 }
 
-/** How rare an achievement is, from the share of players who have it. */
-export function shadeOf(share: number | null): Shade {
-  if (share === null) return 'unknown'
-  if (share <= RARE) return 'rare'
-  return share <= UNCOMMON ? 'uncommon' : 'common'
+/** How rare an achievement is. It is nothing special when nobody knows how many players have it. */
+export function tierOf(share: number | null): Tier {
+  if (share === null) return 'common'
+  if (share < TIERS.unique) return 'unique'
+  if (share < TIERS.elite) return 'elite'
+  return share < TIERS.rare ? 'rare' : 'common'
 }
 
 /** Shares that are easy to picture, for those that more than one in five have. */

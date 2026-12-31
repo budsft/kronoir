@@ -2,15 +2,15 @@ import { createSignal, Show } from 'solid-js'
 import type { AchievementCard } from '~/api/types'
 import { cn } from '~/lib/cn'
 import { formatInstant } from '~/lib/dates'
-import { RARE } from './play-figures'
+import { tierOf } from './play-figures'
 
-/** The few that hardly anybody has. */
-const RAREST = 3
+/** How rare it is, once it is unlocked. */
+export const tierOfUnlocked = (achievement: AchievementCard) =>
+  achievement.unlocked ? tierOf(achievement.rarity) : undefined
 
-const hasAtMost = (achievement: AchievementCard, share: number) =>
-  achievement.unlocked && achievement.rarity !== null && achievement.rarity <= share
-
-export const isRare = (achievement: AchievementCard) => hasAtMost(achievement, RARE)
+/** Whether it is unlocked, and only few players can say that. */
+export const isSpecial = (achievement: AchievementCard) =>
+  ['unique', 'elite'].includes(tierOfUnlocked(achievement) ?? '')
 
 export const achievementName = (achievement: AchievementCard) =>
   achievement.secret ? 'Hidden achievement' : (achievement.title ?? achievement.key)
@@ -31,43 +31,38 @@ export const unlockText = (achievement: AchievementCard) => {
 }
 
 /**
- * The picture of an achievement, or a plain mark when there is none. A rare one
- * has a golden edge, which needs room around it. `--corner` is its radius.
+ * The picture of an achievement, or a plain mark when there is none. What few
+ * players have shines or burns, which needs room around it. What is locked is
+ * grey and lies behind glass. `--corner` is the radius of the picture.
  */
 export function AchievementIcon(props: { appId: number; achievement: AchievementCard; class?: string }) {
   const source = () =>
     `/api/activity/${props.appId}/achievements/image?key=${encodeURIComponent(props.achievement.key)}`
   const [failed, setFailed] = createSignal<string | null>(null)
-  const rarest = () => hasAtMost(props.achievement, RAREST)
+  const tier = () => tierOfUnlocked(props.achievement)
+  const special = () => isSpecial(props.achievement)
   return (
     <span
-      class={cn(
-        'relative isolate block aspect-square rounded-(--corner) [--corner:var(--radius-sm)]',
-        props.class,
-      )}
+      class={cn('achievement', props.class)}
+      data-tier={tier()}
+      data-locked={props.achievement.unlocked ? undefined : ''}
       // So that the lights of several do not run in step.
-      style={{ '--ahead': isRare(props.achievement) ? `${props.achievement.rarity! * -1.7}s` : undefined }}
+      style={{ '--ahead': special() ? `${props.achievement.rarity! * -1.7}s` : undefined }}
     >
-      <Show when={isRare(props.achievement)}>
-        <span class="rare" data-rarest={rarest() ? '' : undefined} aria-hidden="true">
-          <Show when={rarest()}>
-            <span class="rare-rays" />
-          </Show>
-          <span class="rare-plate" />
+      <Show when={special()}>
+        <span class="achievement-aura" aria-hidden="true">
+          <i />
         </span>
+        <span class="achievement-edge" aria-hidden="true" />
       </Show>
-      <span class="achievement-picture relative block size-full overflow-hidden rounded-[inherit] bg-raised">
+      <span class="achievement-picture">
         <Show
           when={props.achievement.hasImage && failed() !== source()}
           fallback={
             <span class="flex size-full items-center justify-center bg-wash-strong text-faint">
-              <i
-                class={[
-                  props.achievement.unlocked ? 'icon-[lucide--trophy]' : 'icon-[lucide--lock-keyhole]',
-                  'size-1/3',
-                ]}
-                aria-hidden="true"
-              />
+              <Show when={props.achievement.unlocked}>
+                <i class="icon-[lucide--trophy] size-1/3" aria-hidden="true" />
+              </Show>
             </span>
           }
         >
@@ -76,17 +71,22 @@ export function AchievementIcon(props: { appId: number; achievement: Achievement
             alt=""
             loading="lazy"
             decoding="async"
-            class={['size-full object-cover', { 'opacity-45 grayscale': !props.achievement.unlocked }]}
+            class="size-full object-cover"
             onError={() => setFailed(source())}
           />
         </Show>
-        <Show when={isRare(props.achievement)}>
-          <span class="rare-gleam" aria-hidden="true" />
+        <Show when={special()}>
+          <span class="achievement-gleam" aria-hidden="true" />
         </Show>
       </span>
-      <Show when={rarest()}>
-        <span class="rare-sparks" aria-hidden="true">
+      <Show when={tier() === 'elite'}>
+        <span class="achievement-sparks" aria-hidden="true">
           <i />
+        </span>
+      </Show>
+      <Show when={!props.achievement.unlocked}>
+        <span class="achievement-lock" aria-hidden="true">
+          <i class="icon-[lucide--lock-keyhole]" />
         </span>
       </Show>
     </span>

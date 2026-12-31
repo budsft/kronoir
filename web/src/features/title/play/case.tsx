@@ -2,8 +2,13 @@ import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
 import { activityQuery } from '~/api/queries'
 import type { AchievementCard, ActivitySummary } from '~/api/types'
-import { AchievementIcon, achievementName, achievementText } from '~/features/activity/achievement'
-import { RARE, shadeOf, UNCOMMON, type Shade } from '~/features/activity/play-figures'
+import {
+  AchievementIcon,
+  achievementName,
+  achievementText,
+  tierOfUnlocked,
+} from '~/features/activity/achievement'
+import { tierOf, TIERS, type Tier } from '~/features/activity/play-figures'
 import { totalOf, useUnlocked } from '~/features/activity/play-parts'
 import { formatInstant } from '~/lib/dates'
 import { Share } from './share'
@@ -14,11 +19,10 @@ const PLACES = 11
 /** Whoever looks at an achievement for as long as this wants to know more about it. */
 const LINGER = 1000
 
-const shades: { shade: Shade; means: string }[] = [
-  { shade: 'rare', means: `At most ${RARE}% of players have them` },
-  { shade: 'uncommon', means: `At most ${UNCOMMON}% of players have them` },
-  { shade: 'common', means: `More than ${UNCOMMON}% of players have them` },
-  { shade: 'unknown', means: 'Steam does not say how many players have them' },
+const tiers: { tier: keyof typeof TIERS; name: string }[] = [
+  { tier: 'unique', name: 'uniQ' },
+  { tier: 'elite', name: 'elite' },
+  { tier: 'rare', name: 'rare' },
 ]
 
 /**
@@ -43,8 +47,6 @@ export function Case(props: { summary: ActivitySummary }) {
   }
   onCleanup(() => clearTimeout(timer))
   const described = createMemo(() => items().find((item) => item.key === key()) ?? items()[0])
-  const shadeOfItem = (item: AchievementCard | undefined) =>
-    item?.unlocked ? shadeOf(item.rarity) : undefined
   const label = (item: AchievementCard) => {
     if (item.key === items()[0]?.key) return item.unlocked ? 'Latest unlock' : 'Up next'
     if (!item.unlocked) return 'Locked'
@@ -52,10 +54,14 @@ export function Case(props: { summary: ActivitySummary }) {
   }
   return (
     <div class="play-case">
-      <Shades summary={props.summary} rarities={query.data.rarities} at={shadeOfItem(described())} />
+      <Tiers
+        summary={props.summary}
+        rarities={query.data.rarities}
+        at={described() && tierOfUnlocked(described()!)}
+      />
       <Show when={described()}>
         {(item) => (
-          <div class="play-latest" aria-live="polite" data-shade={shadeOfItem(item())}>
+          <div class="play-latest" aria-live="polite" data-tier={tierOfUnlocked(item())}>
             <AchievementIcon appId={appId()} achievement={item()} class="[--corner:var(--radius-md)]" />
             <div class="min-w-0">
               <p class="play-latest-label">{label(item())}</p>
@@ -77,7 +83,7 @@ export function Case(props: { summary: ActivitySummary }) {
               type="button"
               aria-label={achievementName(item())}
               class="play-piece"
-              data-shade={shadeOfItem(item())}
+              data-tier={tierOfUnlocked(item())}
               onPointerEnter={() => look(item().key)}
               // A tap leaves at once, and would never show anything.
               onPointerLeave={(event) => event.pointerType === 'mouse' && look(null)}
@@ -94,53 +100,52 @@ export function Case(props: { summary: ActivitySummary }) {
   )
 }
 
-/** What is unlocked, by how many players have it, and what is left. */
-function Shades(props: { summary: ActivitySummary; rarities: (number | null)[]; at: Shade | undefined }) {
+/**
+ * How much is unlocked, with a colour for each kind of rare. Only those have a
+ * name beside it: what most players have speaks for itself, and how many are
+ * left is said by the figures above.
+ */
+function Tiers(props: { summary: ActivitySummary; rarities: (number | null)[]; at: Tier | undefined }) {
   const total = () => totalOf(props.summary)
   const left = () => total() - props.summary.unlocked
-  const parts = createMemo(() => {
-    const found = props.rarities.map(shadeOf)
-    const counted = shades.map((one) => ({
-      ...one,
-      count: found.filter((shade) => shade === one.shade).length,
-    }))
-    return counted.filter(({ count }) => count > 0)
-  })
-  const name = (shade: Shade) => {
-    if (shade !== 'unknown') return shade
-    return parts().length > 1 ? 'more' : 'unlocked'
-  }
+  const found = createMemo(() => props.rarities.map(tierOf))
+  const countOf = (tier: Tier) => found().filter((one) => one === tier).length
+  const named = createMemo(() => tiers.filter(({ tier }) => countOf(tier) > 0))
   return (
     <div class="play-progress">
       <div
-        class="play-shades"
+        class="play-tiers"
         role="progressbar"
         aria-label="Achievements unlocked"
         aria-valuemin={0}
         aria-valuemax={total()}
         aria-valuenow={props.summary.unlocked}
       >
-        <For each={parts()} keyed={({ shade }) => shade}>
-          {(part) => <i data-shade={part().shade} style={{ 'flex-grow': String(part().count) }} />}
+        <For each={named()}>
+          {({ tier }) => <i data-tier={tier} style={{ 'flex-grow': String(countOf(tier)) }} />}
         </For>
+        <Show when={countOf('common') > 0}>
+          <i data-tier="common" style={{ 'flex-grow': String(countOf('common')) }} />
+        </Show>
         <Show when={left() > 0}>
           <i style={{ 'flex-grow': String(left()) }} />
         </Show>
       </div>
-      <p class="play-key figures">
-        <For each={parts()} keyed={({ shade }) => shade}>
-          {(part) => (
-            <span
-              data-shade={part().shade}
-              data-on={props.at === part().shade ? '' : undefined}
-              title={part().means}
-            >
-              {part().count} {name(part().shade)}
-            </span>
-          )}
-        </For>
-        <span>{left() > 0 ? `${left()} to go` : 'All unlocked'}</span>
-      </p>
+      <Show when={named().length > 0}>
+        <p class="play-key figures">
+          <For each={named()}>
+            {({ tier, name }) => (
+              <span
+                data-tier={tier}
+                data-on={props.at === tier ? '' : undefined}
+                title={`Fewer than ${TIERS[tier]}% of players have them`}
+              >
+                {countOf(tier)} {name}
+              </span>
+            )}
+          </For>
+        </p>
+      </Show>
     </div>
   )
 }

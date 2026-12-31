@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { lastPlayedParts, percentOf, recentOf, shadeOf, shareInWords } from './play-figures'
+import { lastPlayedParts, percentOf, recentOf, shareInWords, tierOf } from './play-figures'
 
 const day = (date: string, seconds = 3600) => ({ date, seconds, sessions: 1 })
 
@@ -28,12 +28,15 @@ test('how many players have an achievement is told in small numbers', () => {
   expect(told([22, 39.5, 76.5, 88, 95.1])).toEqual(['1 in 5', '2 in 5', '3 in 4', '9 in 10', 'Nearly all'])
 })
 
-test('an achievement is not called common when nobody knows', () => {
-  expect([10, 10.1, 35, 35.1, null].map(shadeOf)).toEqual([
+test('an achievement is only rare when it is known that few players have it', () => {
+  expect([0, 2.9, 3, 9.9, 10, 34.9, 35, null].map(tierOf)).toEqual([
+    'unique',
+    'unique',
+    'elite',
+    'elite',
     'rare',
-    'uncommon',
-    'uncommon',
+    'rare',
     'common',
-    'unknown',
+    'common',
   ])
 })
