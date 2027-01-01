@@ -18,6 +18,8 @@ services:
       IGDB_CLIENT_SECRET: ${IGDB_CLIENT_SECRET:-}
       OMDB_API_KEY: ${OMDB_API_KEY:-}
       TVDB_API_KEY: ${TVDB_API_KEY:-}
+      # An empty value would silence the log, and with it the setup code.
+      RUST_LOG: ${RUST_LOG:-kronoir=info}
     ports:
       - "${KRONOIR_ADDRESS:-127.0.0.1}:${KRONOIR_PORT:-8700}:8700"
     volumes:
