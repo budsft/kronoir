@@ -39,6 +39,19 @@ text_enum! {
     /// in a lens on the cover, or under the name.
     PlaytimeLook { Pill = "pill", Lens = "lens", Name = "name" }
 }
+text_enum! {
+    /// How a title is pointed out when somebody goes to it on a timeline: its
+    /// cover beats, a line is drawn to it from the date, it shines in its own
+    /// colours, the others make way, it is set down, or its edge is drawn.
+    LandingLook {
+        Heartbeat = "heartbeat",
+        Date = "date",
+        Light = "light",
+        Wave = "wave",
+        Down = "down",
+        Trace = "trace",
+    }
+}
 text_enum! { CoverSize { Small = "s", Medium = "m", Large = "l", ExtraLarge = "xl" } }
 text_enum! {
     /// A shelf's own size, or the default for all shelves.
@@ -163,6 +176,7 @@ pub struct LayoutSettings {
     pub dialog: DialogLook,
     pub compact: CompactLook,
     pub playtime: PlaytimeLook,
+    pub landing: LandingLook,
     pub sizes: CoverSizes<CoverSize>,
     pub views: PerTab<Layout>,
     pub glass: GlassSettings,
@@ -354,6 +368,7 @@ impl Default for LayoutSettings {
             dialog: DialogLook::Letterhead,
             compact: CompactLook::Open,
             playtime: PlaytimeLook::Pill,
+            landing: LandingLook::Heartbeat,
             sizes: CoverSizes { timeline: CoverSize::Medium, progress: CoverSize::Medium },
             views: PerTab {
                 current: Layout::Compact,
@@ -702,10 +717,9 @@ mod tests {
         // A document from before there were sizes and looks keeps everything it has.
         let mut older: Value = serde_json::from_str(&stored).unwrap();
         older["theme"] = json!("black");
-        older["layout"]
-            .as_object_mut()
-            .unwrap()
-            .retain(|key, _| !["sizes", "dialog", "compact", "playtime"].contains(&key.as_str()));
+        older["layout"].as_object_mut().unwrap().retain(|key, _| {
+            !["sizes", "dialog", "compact", "playtime", "landing"].contains(&key.as_str())
+        });
         older["shelves"]["tv"].as_object_mut().unwrap().remove("sizes");
         let read = Settings::from_stored(&older.to_string());
         assert_eq!((read.theme, &read.layout), (Theme::Black, &settings.layout));

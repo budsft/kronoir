@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { TimelinePage } from '../src/api/types'
+import type { TimelinePage, Settings } from '../src/api/types'
 import { expect, expectConsole, menu, test } from './test'
 
 const card = (page: Page, id: number) => page.locator(`[data-title="${id}"]`)
@@ -148,9 +148,9 @@ test('the chosen category stays, unless a title from elsewhere is in another', a
     .first()
     .click()
   await expect(card(page, elsewhere.id)).toBeInViewport()
-  await expect(card(page, elsewhere.id).locator('.arrival')).toBeVisible()
+  await expect(card(page, elsewhere.id).locator('.landing')).toBeVisible()
   await expect(categories.getByRole('button', { name: 'Steam' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(card(page, elsewhere.id).locator('.arrival')).toHaveCount(0)
+  await expect(card(page, elsewhere.id).locator('.landing')).toHaveCount(0)
 })
 
 test('the time map goes to a day by keyboard and by hand', async ({ page, kronoir }) => {
@@ -280,4 +280,68 @@ test('a change that cannot be saved is taken back', async ({ page, kronoir }) =>
   await card(page, title.id).getByRole('button', { name: /^Skip/ }).click()
   await expect(page.getByText('Internal server error.')).toBeVisible()
   await expect(card(page, title.id).getByText('Skipped')).toHaveCount(0)
+})
+
+test('a title is pointed out in the way that was chosen, and nothing of it is left', async ({
+  page,
+  kronoir,
+}) => {
+  test.slow()
+  const [title] = await kronoir.titles('movie')
+  const travel = async () => {
+    await page.goto('/movie/progress')
+    await page
+      .getByRole('link', { name: `Show ${title!.title} on the timeline` })
+      .first()
+      .click()
+  }
+  const landing = card(page, title!.id).locator('.landing')
+  await page.goto('/settings/views')
+  const looks = page.getByRole('group', { name: 'Landing on a timeline' })
+  await expect(looks.getByRole('radio', { name: 'Heartbeat' })).toBeChecked()
+  await looks.getByRole('radio', { name: 'From the date' }).check()
+  // The preview shows at once what was chosen.
+  await expect(page.locator('[data-landing="date"]')).toBeVisible()
+  await expect(page.locator('.landing-line')).toHaveCount(1)
+  await expect.poll(async () => (await kronoir.get<Settings>('/settings')).layout.landing).toBe('date')
+  await travel()
+  await expect(landing).toHaveAttribute('data-landing', 'date')
+  await expect(card(page, title!.id)).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.landing-line')).toHaveCount(1)
+  await expect(landing).toHaveCount(0)
+  await expect(page.locator('.landing-line, .landing-day')).toHaveCount(0)
+
+  // Leaving in the middle of it takes the line along.
+  await travel()
+  await expect(page.locator('.landing-line')).toHaveCount(1)
+  await page.goBack()
+  await expect(page.getByRole('link', { name: 'Stash' })).toBeVisible()
+  await expect(page.locator('.landing-line')).toHaveCount(0)
+
+  for (const look of ['light', 'wave', 'down', 'trace', 'heartbeat'] as const) {
+    await kronoir.settings({ layout: { landing: look } })
+    await travel()
+    await expect(landing).toHaveAttribute('data-landing', look)
+    const others = await page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter((one) => !(one instanceof CSSAnimation || one instanceof CSSTransition)).length,
+    )
+    expect(others > 0, look).toBe(look === 'wave')
+  }
+})
+
+test('without movement, a title is only marked', async ({ page, kronoir }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await kronoir.settings({ layout: { landing: 'date' } })
+  const [title] = await kronoir.titles('movie')
+  await page.goto('/movie/progress')
+  await page
+    .getByRole('link', { name: `Show ${title!.title} on the timeline` })
+    .first()
+    .click()
+  await expect(card(page, title!.id).locator('.landing')).toHaveCSS('outline-style', 'solid')
+  await expect(card(page, title!.id)).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.landing-line')).toHaveCount(0)
 })

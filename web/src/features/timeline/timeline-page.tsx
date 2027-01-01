@@ -30,6 +30,7 @@ import { dayGrid, dayId, DaySection } from './day-section'
 import { DayStrip } from './day-strip'
 import { CategoryTabs, FilterMenu } from './filters'
 import { lastCategory, rememberCategory, rememberPlace } from './memory'
+import { landAround, LANDING_TIME, travelTo } from './landing'
 import {
   completeCategories,
   groupDays,
@@ -208,7 +209,27 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
   // coming back restores the place that was read.
   const [highlighted, setHighlighted] = createSignal<number | null>(null)
   let pointing: ReturnType<typeof setTimeout> | undefined
-  onCleanup(() => clearTimeout(pointing))
+  let clear = () => {}
+  const settle = () => {
+    clearTimeout(pointing)
+    clear()
+    clear = () => {}
+  }
+  onCleanup(settle)
+  const pointOut = async (title: number) => {
+    const find = () => document.querySelector<HTMLElement>(`[data-title="${title}"]`)
+    await travelTo(find()!)
+    // The page may have been read again on the way, or left.
+    const card = find()
+    if (!card) return
+    settle()
+    setHighlighted(title)
+    clear = landAround(card, settings().layout.landing)
+    pointing = setTimeout(() => {
+      settle()
+      setHighlighted(null)
+    }, LANDING_TIME)
+  }
   createEffect(
     () => {
       const { date, title } = props
@@ -222,12 +243,8 @@ function Timeline(props: LoadedProps & { page: TimelineData }) {
       if (elsewhere) setCategory(elsewhere)
       const arrival = requestAnimationFrame(() => {
         const card = title ? document.querySelector(`[data-title="${title}"]`) : null
-        if (title && card) {
-          card.scrollIntoView({ behavior: 'instant', block: 'center' })
-          setHighlighted(title)
-          clearTimeout(pointing)
-          pointing = setTimeout(() => setHighlighted(null), 2600)
-        } else moveTo(date, false)
+        if (title && card) void pointOut(title)
+        else moveTo(date, false)
         void navigate({ to: '.', search: {}, replace: true, resetScroll: false })
       })
       return () => cancelAnimationFrame(arrival)

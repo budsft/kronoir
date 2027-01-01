@@ -230,6 +230,13 @@ export type JourneyItem = { media: Media, id: number, title: string, imageUrl: s
  */
 status: Status, occurredAt: number, releasedOn: string | null, activity: ActivitySummary | null, };
 
+/**
+ * How a title is pointed out when somebody goes to it on a timeline: its
+ * cover beats, a line is drawn to it from the date, it shines in its own
+ * colours, the others make way, it is set down, or its edge is drawn.
+ */
+export type LandingLook = "heartbeat" | "date" | "light" | "wave" | "down" | "trace";
+
 export type Layout = "compact" | "poster" | "glass" | "boxes";
 
 /**
@@ -237,7 +244,7 @@ export type Layout = "compact" | "poster" | "glass" | "boxes";
  */
 export type LayoutChoice = "default" | "compact" | "poster" | "glass" | "boxes";
 
-export type LayoutSettings = { details: Details, dialog: DialogLook, compact: CompactLook, playtime: PlaytimeLook, sizes: CoverSizes<CoverSize>, views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
+export type LayoutSettings = { details: Details, dialog: DialogLook, compact: CompactLook, playtime: PlaytimeLook, landing: LandingLook, sizes: CoverSizes<CoverSize>, views: PerTab<Layout>, glass: GlassSettings, boxes: BoxSettings, };
 
 export type LibraryEntry = { status: Status, addedAt: number, startedAt: number | null, finishedAt: number | null, droppedAt: number | null, review: Review | null, };
 
