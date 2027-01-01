@@ -72,3 +72,39 @@ test('a tab opened in the background is current when it is first seen', async ({
   await show(page, 'visible')
   await expect(card).toHaveCount(0)
 })
+
+test('a page can be used while it is read again, however long that takes', async ({ page, kronoir }) => {
+  const [title] = await kronoir.titles('movie')
+  await page.goto('/movie/progress')
+  await page.getByRole('button', { name: title!.title }).first().click()
+  const dialog = page.getByRole('dialog', { name: title!.title })
+  await dialog.getByRole('button', { name: 'Finish' }).click()
+  await dialog.getByRole('button', { name: 'Write a review' }).click()
+
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  let asked = 0
+  await page.route(/\/api\/(titles|progress|overview)/, async (route) => {
+    asked += 1
+    await answered
+    // The page may be gone by then.
+    await route.continue().catch(() => {})
+  })
+  // News, as from another device.
+  await kronoir.track('movie', title!.id, 'finished', 'watching')
+  await expect.poll(() => asked).toBeGreaterThan(1)
+
+  await dialog.getByRole('radio', { name: '4 stars' }).check()
+  const liked = dialog.getByRole('button', { name: 'Liked it' })
+  await liked.click()
+  await expect(liked).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByLabel('Impression').fill('Two rooms')
+  await expect(dialog.getByText('9 of 280')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  // What was asked for still arrives.
+  await expect(page.getByRole('button', { name: title!.title })).toHaveCount(0)
+  answer()
+  await expect(page.getByRole('button', { name: title!.title }).first()).toBeVisible()
+})
