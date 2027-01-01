@@ -327,6 +327,31 @@ for (const look of ['wide', 'column', 'letterhead', 'overhang'] as const) {
   })
 }
 
+test('a completed game still leads with how it was played', async ({ page, kronoir }) => {
+  const games = (await kronoir.titles('game', 'completed')).filter((item) => item.activity)
+  const through = games.find(
+    ({ activity }) => activity!.achievements > 0 && !(activity!.achievements > activity!.unlocked),
+  )!
+  const dropped = games.find((item) => item.status === 'dropped')!
+  for (const game of [through, dropped]) {
+    const { unlocked, achievements } = game.activity!
+    await page.goto('/game/progress?tab=completed')
+    await page.getByRole('button', { name: game.title }).first().click()
+    const dialog = page.getByRole('dialog', { name: game.title })
+    await expect(dialog.getByRole('link', { name: /Played for/ })).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('region', { name: 'Achievements' })).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('button', { name: 'Write a review' })).toBeInViewport({ ratio: 1 })
+    await dialog.getByRole('link', { name: `${unlocked} of ${achievements} achievements` }).click()
+    await expect(page.locator('#achievements-title')).toBeInViewport()
+    const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
+    expect(headings.indexOf('Story')).toBeGreaterThan(headings.indexOf('Achievements'))
+  }
+  // The journey knows as much about it.
+  await page.goto('/game/journey')
+  await page.getByRole('button', { name: through.title }).click()
+  await expect(page.getByRole('dialog').getByRole('link', { name: /Played for/ })).toBeVisible()
+})
+
 test('a game with nothing unlocked shows what is locked', async ({ page, kronoir }) => {
   const games = (await kronoir.titles('game')).filter((item) => item.activity)
   const game = games.find(({ activity }) => activity!.unlocked === 0 && activity!.achievements > 0)!

@@ -191,7 +191,7 @@ export type JourneyItem = { media: Media, id: number, title: string, imageUrl: s
 /**
  * Always `finished` or `dropped`.
  */
-status: Status, occurredAt: number, releasedOn: string | null, };
+status: Status, occurredAt: number, releasedOn: string | null, activity: ActivitySummary | null, };
 
 export type Layout = "compact" | "poster" | "glass" | "boxes";
 

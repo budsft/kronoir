@@ -1,11 +1,11 @@
-/* The dialog of a game in progress. It has the shapes of every other dialog, and
+/* The dialog of a game in progress, or of a completed one. It has the shapes of every other dialog, and
    their type and colours. What stands out is how long the game was played, in
    green, how much of it is unlocked, in gold, and when it was played last. */
 
 @layer components {
   /* It grows with what is in it, such as a long name or a review that is being
      written, and its cover does not. */
-  .spread[data-playing] {
+  .spread[data-played] {
     display: flex;
     flex-direction: column;
     height: fit-content;

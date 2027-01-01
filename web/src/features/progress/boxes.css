@@ -34,6 +34,14 @@
 
   .box {
     --ink: #54363a;
+    --tape-shine: linear-gradient(
+      155deg,
+      transparent 36%,
+      #ffffffc7 40% 45%,
+      transparent 45% 47%,
+      #ffffff80 47% 50%,
+      transparent 51%
+    );
     --share: calc(var(--cell) * 0.074);
     --depth: clamp(100px, calc(var(--cell) * 0.86), 260px);
     --slide: calc(var(--depth) * 0.55);
@@ -344,6 +352,106 @@
     font-family: ui-monospace, monospace;
     font-size: clamp(9.5px, calc(var(--cell) * 0.041), 14px);
     line-height: 1.3;
+  }
+
+  /* A finished title is sealed with a shiny tape, over the front and the top. */
+  .box[data-finished] {
+    --tape: #9ad7a6;
+
+    & .box-seam {
+      overflow: hidden;
+      border-color: #749272;
+      background: linear-gradient(90deg, #ffffff47, transparent 30% 78%, #0000001f), var(--tape);
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -40% -60%;
+        background: var(--tape-shine);
+        transition: translate 900ms var(--ease-glide);
+      }
+    }
+
+    &:hover .box-seam::after {
+      translate: 0 42%;
+    }
+  }
+
+  /* Each flap has a half of it, and both meet over the outlines between them. */
+  .box-tape {
+    position: absolute;
+    inset-block: calc(var(--outline) * -1);
+    width: 14%;
+    background: var(--tape-shine), var(--tape);
+
+    .box-flap-left > & {
+      right: calc(var(--outline) * -1 - 1px);
+    }
+
+    .box-flap-right > & {
+      left: calc(var(--outline) * -1 - 1px);
+    }
+  }
+
+  /* A dropped one was forgotten: dust has taken its colour. */
+  .box[data-dropped] {
+    & .box-front {
+      background: linear-gradient(135deg, #d6c29a 0 68%, #bfa582 68%);
+      box-shadow:
+        inset 3px 3px 0 #efe5c8,
+        inset -4px -4px 0 #a58a6c;
+    }
+
+    & :is(.box-left, .box-right) {
+      background: linear-gradient(135deg, #b3987a 0 62%, #9b816a 62%);
+      box-shadow:
+        inset 3px 3px 0 #cdb593,
+        inset -3px -3px 0 #87705d;
+    }
+
+    & .box-flap {
+      background: linear-gradient(135deg, #e0d2ab 0 72%, #cdb791 72%);
+      box-shadow:
+        inset 3px 3px 0 #f0e7cd,
+        inset -3px -3px 0 #ad9673;
+    }
+
+    & .box-label {
+      background: #e6dcc3;
+      box-shadow: 3px 4px 0 #93796a;
+    }
+  }
+
+  .box-web {
+    position: absolute;
+    inset: calc(var(--outline) * -1);
+    width: calc(100% + var(--outline) * 2);
+    height: calc(100% + var(--outline) * 2);
+    transform: translateZ(2px);
+    pointer-events: none;
+
+    & path {
+      fill: none;
+      stroke: #fffdf6;
+      stroke-width: 0.62;
+      filter: drop-shadow(0 0.7px 0 #54363abf);
+    }
+  }
+
+  /* It comes down to see who is there. */
+  .box-spider {
+    fill: var(--ink);
+    transition: translate 900ms var(--ease-glide);
+
+    & .box-spider-legs {
+      stroke: var(--ink);
+      stroke-width: 0.8;
+      filter: none;
+    }
+
+    .box:is(:hover, :has(:focus-visible)) & {
+      translate: 0 34px;
+    }
   }
 
   /* The disc case ------------------------------------------------------------ */

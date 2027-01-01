@@ -1,5 +1,5 @@
 /* What cards share: a light on the cover, a date that is told in two ways, and
-   the corner with the play time and the status. */
+   the corner with the play time. */
 
 @layer components {
   /* Follows the pointer over the cover, which is `--reach` from its middle to
@@ -91,9 +91,6 @@
     position: absolute;
     top: calc(var(--size) * 0.42);
     right: calc(var(--size) * 0.42);
-    display: flex;
-    align-items: center;
-    gap: calc(var(--size) * 0.25);
   }
 
   /* The glass is dark in every theme, so the green has to be bright on it, and

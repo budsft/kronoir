@@ -11,6 +11,7 @@ const item = (id: number, year: number, month: number, day: number): JourneyItem
   status: 'finished',
   occurredAt: new Date(year, month - 1, day, 12).getTime(),
   releasedOn: null,
+  activity: null,
 })
 
 describe('layOut', () => {

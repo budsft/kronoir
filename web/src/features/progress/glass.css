@@ -333,6 +333,29 @@
     transform: translate(calc(var(--x, 0) * 2.6cqi), calc(var(--y, 0) * 1.6cqi));
   }
 
+  /* A polished edge, or cracks on the front of the block and deeper in it. */
+  .glass-outcome {
+    --gleam: 0.75cqi;
+    position: absolute;
+    inset: 0;
+    border-radius: var(--corner);
+    transform-style: preserve-3d;
+    pointer-events: none;
+
+    & > :is(.gleam, .cracks) {
+      clip-path: inset(0 round var(--corner));
+      transform: translateZ(calc(var(--depth) * 0.5 + 0.1cqi));
+    }
+
+    & > .cracks[data-depth='deep'] {
+      transform: translateZ(calc(var(--depth) * 0.22));
+    }
+  }
+
+  .glass[data-dropped] .glass-art {
+    filter: grayscale(0.75) brightness(0.72);
+  }
+
   /* The shade begins above the date, however many lines the name has. */
   .glass-text {
     position: absolute;

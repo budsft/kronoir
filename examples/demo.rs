@@ -460,14 +460,16 @@ impl Demo {
         tx.commit().await.map_err(Error::from)
     }
 
-    /// Play sessions, and a list of achievements with their pictures.
-    async fn play(&self, id: i64, played: Played) -> Result<()> {
-        let now = now_ms();
+    /// Play sessions, and a list of achievements with their pictures. The last
+    /// session was `days_ago`.
+    async fn play(&self, id: i64, played: Played, days_ago: i64) -> Result<()> {
+        let now = now_ms() - days_ago * DAY;
         let (sessions, achievements) = match played {
             Played::ForYears => (90_i64, 32_i64),
             Played::JustBegun => (4, 155),
             Played::NothingUnlocked => (6, 24),
             Played::WithoutAchievements => (12, 0),
+            Played::Through => (40, 24),
         };
         let mut pictures = Vec::new();
         for index in 0..achievements.min(48) {
@@ -532,6 +534,7 @@ impl Demo {
                 let unlocked = match played {
                     Played::JustBegun => index == 2,
                     Played::NothingUnlocked => false,
+                    Played::Through => true,
                     Played::ForYears | Played::WithoutAchievements => index % 5 < 3,
                 };
                 if unlocked {
@@ -570,6 +573,8 @@ enum Played {
     JustBegun,
     NothingUnlocked,
     WithoutAchievements,
+    /// With everything unlocked.
+    Through,
 }
 
 /// The picture of an invented achievement: a shape on a ground in two hues.
@@ -676,6 +681,7 @@ async fn main() -> Result<()> {
                     (0, 0 | 4) => Status::Watching,
                     (0, 1 | 7) => Status::Skipped,
                     (0, 2) => Status::Stashed,
+                    (0, 3) if *date <= today && index == 23 => Status::Dropped,
                     (0, 3) if *date <= today => Status::Finished,
                     (0, _) => continue,
                     (1, 1 | 4) => Status::Watching,
@@ -687,16 +693,20 @@ async fn main() -> Result<()> {
                 };
                 let days_ago = i64::from(back) * 38 + (index as i64 * 7) % 30;
                 demo.track(media, *id, status, days_ago, *date).await?;
-                let released = *date <= today;
-                if media == Media::Game && status == Status::Watching && released && index % 7 < 5 {
-                    let played = match (back, index) {
-                        (1, 1) => Played::JustBegun,
-                        (1, 4) => Played::WithoutAchievements,
-                        (1, 11) => Played::NothingUnlocked,
-                        _ => Played::ForYears,
-                    };
-                    demo.play(*id, played).await?;
+                // Only what is out on Steam has play time.
+                if media != Media::Game || index % 7 >= 5 || *date > today {
+                    continue;
                 }
+                let played = match (status, back, index) {
+                    (Status::Watching, 1, 1) | (Status::Dropped, ..) => Played::JustBegun,
+                    (Status::Watching, 1, 4) | (Status::Finished, 1, 30) => Played::WithoutAchievements,
+                    (Status::Watching, 1, 11) => Played::NothingUnlocked,
+                    (Status::Finished, 1, 0) => Played::Through,
+                    (Status::Watching | Status::Finished, ..) => Played::ForYears,
+                    _ => continue,
+                };
+                let days_ago = if status == Status::Watching { 0 } else { days_ago };
+                demo.play(*id, played, days_ago).await?;
             }
         }
     }

@@ -7,7 +7,7 @@ import { lastPlayedParts, recentOf } from '~/features/activity/play-figures'
 import { Part, PartLink, percent, totalOf } from '~/features/activity/play-parts'
 import { playtime, playtimeInWords, playtimeParts } from '~/features/progress/labels'
 import { now, today } from '~/lib/clock'
-import { formatInstant, formatTime } from '~/lib/dates'
+import { addDays, formatInstant, formatTime } from '~/lib/dates'
 
 type FigureProps = { summary: ActivitySummary; game: number }
 
@@ -82,7 +82,12 @@ function PlayTime(props: FigureProps) {
 function Recently(props: { appId: number }) {
   const query = useQuery(() => activityQuery(props.appId))
   const total = createMemo(() => recentOf(query.data.days, today(), 14).reduce((sum, day) => sum + day, 0))
-  return <span>{total() > 0 ? `${playtime(total())} in two weeks` : 'Not in two weeks'}</span>
+  /** When that was, is said beside it. */
+  const before = () => {
+    const days = query.data.days.length
+    return days > 0 ? `On ${days} ${days === 1 ? 'day' : 'days'}` : 'Not in two weeks'
+  }
+  return <span>{total() > 0 ? `${playtime(total())} in two weeks` : before()}</span>
 }
 
 function Unlocked(props: FigureProps) {
@@ -127,16 +132,24 @@ function LastPlayed(props: FigureProps) {
 
 const DAYS = 28
 
-/** The last four weeks with a bar for each day, for a game without achievements. */
+/**
+ * The last four weeks with a bar for each day, for a game without achievements.
+ * If it was not played in them, those before it was played last.
+ */
 export function PlayDays(props: { appId: number }) {
   const query = useQuery(() => activityQuery(props.appId))
-  const days = createMemo(() => recentOf(query.data.days, today(), DAYS))
+  const last = createMemo(() => {
+    const day = query.data.days.at(-1)?.date
+    return day && day <= addDays(today(), -DAYS) ? day : today()
+  })
+  const days = createMemo(() => recentOf(query.data.days, last(), DAYS))
   const most = () => Math.max(1, ...days())
   const played = () => days().filter((seconds) => seconds > 0).length
   return (
     <div class="play-days">
       <p class="play-label">
-        The last four weeks, {played() === 1 ? 'played on one day' : `played on ${played()} days`}
+        {last() === today() ? 'The' : 'Its'} last four weeks,{' '}
+        {played() === 1 ? 'played on one day' : `played on ${played()} days`}
       </p>
       <div aria-hidden="true">
         <For each={days()} keyed={false}>

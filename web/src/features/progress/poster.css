@@ -20,7 +20,9 @@
   }
 
   .poster-art {
+    --gleam: 2px;
     position: relative;
+    border-radius: var(--radius-md);
     /* Rounded corners with `overflow` would let a bright cover shine through at
        the edge of the shade. */
     clip-path: inset(0 round var(--radius-md));

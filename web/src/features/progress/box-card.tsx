@@ -2,12 +2,12 @@ import { createEffect, createSignal, createUniqueId, onCleanup, Show, untrack } 
 import type { BoxSettings, ProgressItem } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { OnAir, OnAirBadge } from '~/components/on-air'
-import { StatusMark } from '~/components/status-mark'
 import { isAway, openPeek } from '~/features/title/peek-state'
 import { now } from '~/lib/clock'
 import { settings } from '~/lib/session'
 import { PlaytimeLens, TimelineLink } from './cards'
 import { progressLabel } from './labels'
+import { Cobweb, Cracks, Gleam, Outcome } from './outcome'
 import { followPointer, lean, straighten } from './pointer'
 
 type ButtonEvent = PointerEvent & { currentTarget: HTMLButtonElement }
@@ -292,6 +292,8 @@ export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
       ref={(element) => (box = element)}
       class="box"
       data-opening={props.look.opening}
+      data-dropped={props.item.status === 'dropped' ? '' : undefined}
+      data-finished={props.item.status === 'finished' ? '' : undefined}
       data-open={attribute(open())}
       data-out={attribute(open() || ajar() || returning() || pulling())}
       data-ajar={attribute(ajar())}
@@ -326,9 +328,15 @@ export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
         <span class="box-floor" aria-hidden="true" />
         <span class="box-flap box-flap-left" aria-hidden="true">
           <span />
+          <Show when={props.item.status === 'finished'}>
+            <i class="box-tape" />
+          </Show>
         </span>
         <span class="box-flap box-flap-right" aria-hidden="true">
           <span />
+          <Show when={props.item.status === 'finished'}>
+            <i class="box-tape" />
+          </Show>
         </span>
         <div
           ref={(element) => (rise = element)}
@@ -354,7 +362,9 @@ export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
                   class="aspect-auto h-full rounded-none"
                 />
                 <Show when={props.item.completedAt !== null}>
-                  <StatusMark status={props.item.status} media={props.item.media} />
+                  <Show when={props.item.status === 'dropped'} fallback={<Gleam />}>
+                    <Cracks item={props.item} height={140} />
+                  </Show>
                 </Show>
                 <OnAirBadge item={props.item} />
                 <div class="card-corner">
@@ -394,7 +404,13 @@ export function BoxCard(props: { item: ProgressItem; look: BoxSettings }) {
               <OnAir item={props.item} class="ml-1 mr-2 size-1.5 align-middle" />
               {label()}
             </p>
+            <Show when={props.item.completedAt !== null}>
+              <Outcome item={props.item} />
+            </Show>
           </div>
+          <Show when={props.item.status === 'dropped'}>
+            <Cobweb />
+          </Show>
         </div>
       </div>
       <button

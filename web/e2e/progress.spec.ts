@@ -249,6 +249,43 @@ test('a poster makes way for its cover, and settles once its title is closed', a
   await lit(true)
 })
 
+test('every view says in words how a title ended, and not only by its looks', async ({ page, kronoir }) => {
+  const titles = await kronoir.titles('game', 'completed')
+  for (const [layout, card] of Object.entries({
+    compact: '.compact',
+    poster: '.poster',
+    glass: '.glass',
+    boxes: '.box',
+  })) {
+    await kronoir.settings({ shelves: { game: { progress: { views: { completed: layout } } } } })
+    await page.goto('/game/progress?tab=completed')
+    for (const status of ['finished', 'dropped'] as const) {
+      const { title } = titles.find((item) => item.status === status)!
+      const word = { finished: 'Finished', dropped: 'Dropped' }[status]
+      const one = page.locator(card).filter({ hasText: title }).first()
+      await expect(one.getByText(word, { exact: true }).first()).toBeAttached()
+    }
+  }
+})
+
+test('a broken cover is whole in its dialog, and broken again on the page', async ({ page, kronoir }) => {
+  const title = (await kronoir.titles('game', 'completed')).find((item) => item.status === 'dropped')!
+  for (const [layout, damage] of [
+    ['compact', '.ripped'],
+    ['poster', '.burnt'],
+  ] as const) {
+    await kronoir.settings({ shelves: { game: { progress: { views: { completed: layout } } } } })
+    await page.goto('/game/progress?tab=completed')
+    const broken = page.locator(`.${layout}`).filter({ hasText: title.title }).locator(damage)
+    await expect(broken).toHaveCSS('opacity', '1')
+    await page.getByRole('button', { name: title.title, exact: true }).click()
+    await expect(page.getByRole('dialog', { name: title.title })).toBeVisible()
+    await expect(broken).toHaveCSS('opacity', '0')
+    await page.keyboard.press('Escape')
+    await expect(broken).toHaveCSS('opacity', '1')
+  }
+})
+
 test('posters tell the play time where it was chosen to be', async ({ page, kronoir }) => {
   await kronoir.settings({ layout: { sizes: { progress: 's' } }, ...views('poster', 'game') })
   const game = (await kronoir.titles('game')).find((title) => title.activity)!

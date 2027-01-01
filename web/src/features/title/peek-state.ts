@@ -14,9 +14,14 @@ export type Peeked = {
   activity?: ActivitySummary | null
 }
 
-/** Whether it is a game in progress, about which there is something to tell. */
-export function isPlaying(title: Pick<Peeked, 'status' | 'activity'> | undefined) {
-  const activity = title?.status === 'watching' ? title.activity : null
+const PLAYED: readonly (Status | undefined)[] = ['watching', 'finished', 'dropped']
+
+/**
+ * Whether it is a game in progress or a completed one, and something is known
+ * about how it was played. That is what matters most about it then.
+ */
+export function isPlayed(title: Pick<Peeked, 'status' | 'activity'> | undefined) {
+  const activity = PLAYED.includes(title?.status) ? title?.activity : null
   return !!activity && (activity.playtimeSeconds > 0 || activity.unlocked > 0)
 }
 
