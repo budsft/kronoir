@@ -41,6 +41,9 @@ export default defineConfig(({ mode }) => ({
     target: 'es2024',
     // Readable names in what the browser tests report.
     minify: mode === 'production',
+    // The content security policy refuses fonts from data URLs, and a file of
+    // its own is only loaded when a page needs one of its characters.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     rolldownOptions: {
       output: {
         // Libraries change less often than the app, so browsers keep them longer.
