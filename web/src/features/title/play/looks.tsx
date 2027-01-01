@@ -3,6 +3,7 @@ import { Show } from 'solid-js'
 import type { ActivitySummary, DialogLook, SteamSummary } from '~/api/types'
 import { RatingBadge } from '~/components/rating-badge'
 import { SteamScore } from '~/components/steam-score'
+import { Scroll } from '~/components/ui/scroll'
 import { Part, totalOf } from '~/features/activity/play-parts'
 import { steamColor } from '~/lib/steam'
 import { OwnReview } from '../details'
@@ -123,7 +124,10 @@ function Aside(props: LookProps) {
 function Wide(props: LookProps) {
   return (
     <>
-      <div class="play-stage spread-page col-start-2 px-7 pb-5 pt-6 max-[70rem]:row-start-2 max-[70rem]:pt-5">
+      <Scroll
+        class="spread-page col-start-2 max-[70rem]:row-start-2"
+        inner="play-stage px-7 pb-5 pt-6 max-[70rem]:pt-5"
+      >
         <Head {...props} look="wide" />
         <Main {...props} />
         <div class="play-foot">
@@ -131,7 +135,7 @@ function Wide(props: LookProps) {
           <Status page={props.page} class="min-[70rem]:hidden" />
           <Steam {...props} />
         </div>
-      </div>
+      </Scroll>
       <div class="play-margin spread-page">
         <Figures summary={summaryOf(props)} game={props.page.card.id} />
         <Status page={props.page} class="h-10 text-[0.8125rem] max-[70rem]:hidden" />
@@ -144,14 +148,17 @@ function Column(props: LookProps) {
   return (
     <>
       <UnderCover {...props} />
-      <div class="play-stage play-inset spread-page col-start-2 row-span-2 row-start-1 pb-7 pr-8 pt-7">
+      <Scroll
+        class="spread-page col-start-2 row-span-2 row-start-1"
+        inner="play-stage play-inset pb-7 pr-8 pt-7"
+      >
         <Head {...props} look="column" class="pr-16" />
         <Figures summary={summaryOf(props)} game={props.page.card.id} />
         <Main {...props} />
         <div class="play-foot justify-end">
           <Steam {...props} />
         </div>
-      </div>
+      </Scroll>
     </>
   )
 }
@@ -159,24 +166,24 @@ function Column(props: LookProps) {
 function Letterhead(props: LookProps) {
   return (
     <>
-      <div class="play-stage spread-page justify-between pb-6 pr-8 pt-8">
+      <Scroll class="spread-page" inner="play-stage pb-6 pr-8 pt-8">
         <Head {...props} look="letterhead" class="pr-14" />
         <Figures summary={summaryOf(props)} game={props.page.card.id} />
-      </div>
-      <div class="play-stage play-inset spread-page col-span-2 -mt-4 pb-7 pr-8 pt-4">
+      </Scroll>
+      <Scroll class="spread-page col-span-2 -mt-4" inner="play-stage play-inset pb-7 pr-8 pt-4">
         <Main {...props} />
         <div class="play-foot">
           <Actions {...props} />
           <Aside {...props} />
         </div>
-      </div>
+      </Scroll>
     </>
   )
 }
 
 function Overhang(props: LookProps) {
   return (
-    <div class="play-stage play-inset spread-page pb-6 pr-8 pt-7">
+    <Scroll class="spread-page" inner="play-stage play-inset pb-6 pr-8 pt-7">
       <Head {...props} look="overhang" class="pr-16" />
       <Figures summary={summaryOf(props)} game={props.page.card.id} />
       <Main {...props} />
@@ -184,6 +191,6 @@ function Overhang(props: LookProps) {
         <Actions {...props} class={compact} />
         <Aside {...props} />
       </div>
-    </div>
+    </Scroll>
   )
 }

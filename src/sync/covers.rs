@@ -134,7 +134,7 @@ impl Sync {
     /// The copy of a picture that a game uses. A restored backup comes without
     /// copies, so a missing one is made again.
     pub async fn cover_picture(&self, picture_id: i64) -> Result<Vec<u8>> {
-        let file = covers::file_of(&self.db, picture_id)
+        let (picture_id, file) = covers::stored(&self.db, picture_id)
             .await?
             .ok_or_else(|| Error::not_found("unknown_cover", "no game uses this cover"))?;
         self.copy(picture_id, &file).await

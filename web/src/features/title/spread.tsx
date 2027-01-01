@@ -7,6 +7,7 @@ import type { DialogLook } from '~/api/types'
 import { Async, Skeleton } from '~/components/shell/page'
 import { buttonVariants } from '~/components/ui/button'
 import { CloseButton } from '~/components/ui/dialog'
+import { Scroll } from '~/components/ui/scroll'
 import { CoverPicker } from './cover-picker'
 import { Details } from './details'
 import { Facts, Tags } from './facts'
@@ -17,13 +18,13 @@ import { playBodies, playFrames } from './play/looks'
 import { Scores } from './ratings'
 import {
   Actions,
+  fading,
   firstFacts,
   frames,
   indented,
   Line,
   Name,
   nameClass,
-  scroller,
   Status,
   Story,
   tagsOf,
@@ -127,24 +128,24 @@ function Wide(props: LookProps) {
   return (
     <>
       <div class="spread-page flex min-h-0 flex-col">
-        <div class={['flex-1 px-7 pb-6 pt-6', scroller]}>
+        <Scroll class="flex-1" inner={`px-7 pb-6 pt-6 ${fading}`}>
           <Line page={props.page} class="max-lg:pr-16" />
           <Name page={props.page} look="wide" class="mt-2 max-lg:pr-14" />
           <Tags tags={tagsOf(props.page)} class="mt-2" />
           <Scores page={props.page} class="mt-5 gap-x-4" />
           <Details page={props.page} />
           <Story page={props.page} class="mt-5" />
-        </div>
+        </Scroll>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-7 pb-5 pt-1.5">
           <Actions {...props} />
           <Status page={props.page} class="lg:hidden" />
         </div>
       </div>
       <div class="spread-page flex min-h-0 flex-col rounded-r-xl border-l bg-wash max-lg:hidden">
-        <div class={['mt-13 flex-1 px-6 pb-6', scroller]}>
+        <Scroll class="mt-13 flex-1" inner={`px-6 pb-6 ${fading}`}>
           <Facts facts={firstFacts(props.page)} dense />
           <Links page={props.page} class="mt-3" />
-        </div>
+        </Scroll>
         <Status page={props.page} class="mb-5 mt-1.5 h-10 px-6 text-[0.8125rem]" />
       </div>
     </>
@@ -156,7 +157,7 @@ function Column(props: LookProps) {
   return (
     <>
       <UnderCover {...props} />
-      <div class={['spread-page col-start-2 row-span-2 row-start-1 pb-8 pr-8 pt-7', indented]}>
+      <Scroll class="spread-page col-start-2 row-span-2 row-start-1" inner={`pb-8 pr-8 pt-7 ${indented}`}>
         <Line page={props.page} class="pr-14" />
         <Name page={props.page} look="column" class="mt-2.5 pr-12" />
         <Tags tags={tagsOf(props.page)} class="mt-2.5" />
@@ -165,7 +166,7 @@ function Column(props: LookProps) {
         <Story page={props.page} class="mt-6" />
         <Facts facts={firstFacts(props.page)} class="mt-6 border-t" />
         <Links page={props.page} class="mt-5" />
-      </div>
+      </Scroll>
     </>
   )
 }
@@ -184,11 +185,9 @@ function Letterhead(props: LookProps) {
           <Status page={props.page} />
         </div>
       </div>
-      <div
-        class={[
-          'spread-page col-span-2 grid grid-cols-[minmax(0,1fr)_17rem] content-start gap-x-10 pb-8 pr-8 pt-1',
-          indented,
-        ]}
+      <Scroll
+        class="spread-page col-span-2"
+        inner={`grid grid-cols-[minmax(0,1fr)_17rem] content-start gap-x-10 pb-8 pr-8 pt-1 ${indented}`}
       >
         <div class="[&>:first-child]:mt-0">
           <Details page={props.page} />
@@ -198,7 +197,7 @@ function Letterhead(props: LookProps) {
           <Facts facts={firstFacts(props.page)} dense class="border-y" />
           <Links page={props.page} class="mt-4" />
         </div>
-      </div>
+      </Scroll>
     </>
   )
 }
@@ -207,7 +206,7 @@ function Letterhead(props: LookProps) {
 function Overhang(props: LookProps) {
   return (
     <div class="spread-page flex min-h-0 flex-col">
-      <div class={['flex-1 pb-8 pr-8 pt-7', indented]}>
+      <Scroll class="flex-1" inner={`pb-8 pr-8 pt-7 ${indented}`}>
         <Line page={props.page} class="pr-14" />
         <Name page={props.page} look="overhang" class="mt-2.5 pr-12" />
         <Tags tags={tagsOf(props.page)} class="mt-2.5" />
@@ -216,7 +215,7 @@ function Overhang(props: LookProps) {
         <Story page={props.page} class="mt-6" />
         <Facts facts={firstFacts(props.page)} class="mt-6 border-t" />
         <Links page={props.page} class="mt-5" />
-      </div>
+      </Scroll>
       <div class="flex flex-wrap items-center justify-between gap-3 pb-6 pr-8 pt-2">
         <Actions {...props} />
         <Status page={props.page} />

@@ -96,6 +96,32 @@ test('a title opens in a dialog, or in a panel at the side', async ({ page, kron
   expect(panel.height).toBeGreaterThan(height - 60)
 })
 
+test('the side panel scrolls with the keys, and its bar stays off the round corners', async ({
+  page,
+  kronoir,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 560 })
+  await kronoir.settings({ layout: { details: 'panel' } })
+  const [title] = await kronoir.titles('game')
+  await page.goto('/game/progress')
+  await page.getByRole('button', { name: title!.title }).first().click()
+  const panel = page.getByRole('dialog', { name: title!.title })
+  const bar = panel.locator('[data-orientation="vertical"]').first()
+  await panel.hover()
+  await expect(bar).toHaveAttribute('data-visible', '')
+  // It has to stand still to be measured.
+  await page.waitForTimeout(400)
+  const [outside, inside] = [(await panel.boundingBox())!, (await bar.boundingBox())!]
+  const corner = parseFloat(await panel.evaluate((element) => getComputedStyle(element).borderTopRightRadius))
+  expect(corner).toBeGreaterThan(0)
+  expect(inside.y - outside.y).toBeGreaterThanOrEqual(corner)
+  expect(outside.y + outside.height - inside.y - inside.height).toBeGreaterThanOrEqual(corner)
+  await page.keyboard.press('PageDown')
+  await expect
+    .poll(() => panel.locator('[data-scrolls]').evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(100)
+})
+
 test('the dialog has the look that was chosen, and works in each of them', async ({ page, kronoir }) => {
   // Four looks one after the other, each opened, packed, resumed and closed.
   test.slow()

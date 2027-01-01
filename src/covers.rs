@@ -167,9 +167,10 @@ pub(crate) async fn store(db: &Db, found: Found<'_>, by_owner: bool) -> Result<(
     Ok(())
 }
 
-/// The name of a picture on its host, if a game uses it.
-pub(crate) async fn file_of(db: &Db, picture_id: i64) -> Result<Option<String>> {
-    Ok(sqlx::query_scalar("SELECT file FROM game_covers WHERE picture_id = ?1")
+/// A picture that a game uses, and its name on its host. The number is the stored
+/// one, because a file is named after it and the other comes from outside.
+pub(crate) async fn stored(db: &Db, picture_id: i64) -> Result<Option<(i64, String)>> {
+    Ok(sqlx::query_as("SELECT picture_id, file FROM game_covers WHERE picture_id = ?1")
         .bind(picture_id)
         .fetch_optional(&db.read)
         .await?)

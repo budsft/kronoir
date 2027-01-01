@@ -7,6 +7,7 @@ import { Cover } from '~/components/cover'
 import { Async, Skeleton } from '~/components/shell/page'
 import { Button } from '~/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
+import { Scroll } from '~/components/ui/scroll'
 import { createMediaQuery } from '~/lib/media-query'
 import { notifyError } from '~/lib/notify'
 import { changeCover } from './peek-state'
@@ -128,7 +129,7 @@ function Choices(props: Props) {
           </Button>
         </Show>
       </div>
-      <div class={[grid, 'max-h-[min(25rem,55dvh)] overflow-y-auto overscroll-contain p-4']}>
+      <Scroll class="max-h-[min(25rem,55dvh)]" inner={`${grid} p-4`} bar="mt-3 mb-(--radius-lg)">
         <For each={choices()} keyed={(choice) => choice.id}>
           {(choice) => (
             <button
@@ -149,7 +150,7 @@ function Choices(props: Props) {
             </button>
           )}
         </For>
-      </div>
+      </Scroll>
     </>
   )
 }

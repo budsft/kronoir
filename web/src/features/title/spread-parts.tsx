@@ -52,10 +52,9 @@ export const nameClass = (look: DialogLook, title: string) =>
   )
 
 /** A part that scrolls by itself and fades out at the bottom. */
-export const scroller =
-  'min-h-0 overflow-y-auto overscroll-contain mask-b-from-[calc(100%-2rem)] mask-b-to-100%'
+export const fading = 'mask-b-from-[calc(100%-2rem)] mask-b-to-100%'
 /** The same beside a cover, with room for the outlines that reach over its left edge. */
-export const indented = `-ml-3 pl-3 ${scroller}`
+export const indented = `-ml-3 pl-3 ${fading}`
 
 export type LookProps = { page: TitlePage; title: Peeked; onStashed: () => void }
 
