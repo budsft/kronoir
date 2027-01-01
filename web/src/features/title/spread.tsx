@@ -7,6 +7,7 @@ import type { DialogLook } from '~/api/types'
 import { Async, Skeleton } from '~/components/shell/page'
 import { buttonVariants } from '~/components/ui/button'
 import { CloseButton } from '~/components/ui/dialog'
+import { CoverPicker } from './cover-picker'
 import { Details } from './details'
 import { Facts, Tags } from './facts'
 import { Links } from './links'
@@ -56,20 +57,6 @@ export function Spread(props: SpreadProps) {
       >
         <div class="h-80 bg-tint-fade [--tint-end:var(--raised)]" />
       </div>
-      <div ref={(element) => (cover = element)} class={parts().cover}>
-        <PackingCover
-          card={{
-            title: props.title.title,
-            imageUrl: props.title.imageUrl ?? null,
-            tint: props.title.tint ?? null,
-          }}
-          packing={packing()}
-          onPacked={() => setPacking(false)}
-          class={
-            parts().full ? 'h-full [&_.packing-cover]:h-full [&_.packing-cover]:rounded-none' : undefined
-          }
-        />
-      </div>
       {/* Closing comes first, because the first button gets the focus. */}
       <div class="spread-page absolute right-3 top-3 z-10 flex flex-row-reverse">
         <CloseButton />
@@ -83,6 +70,24 @@ export function Spread(props: SpreadProps) {
         >
           <i class="icon-[lucide--maximize-2] size-4" aria-hidden="true" />
         </Link>
+      </div>
+      <div ref={(element) => (cover = element)} class={parts().cover}>
+        <PackingCover
+          card={{
+            title: props.title.title,
+            imageUrl: props.title.imageUrl ?? null,
+            tint: props.title.tint ?? null,
+          }}
+          packing={packing()}
+          onPacked={() => setPacking(false)}
+          class={
+            parts().full ? 'h-full [&_.packing-cover]:h-full [&_.packing-cover]:rounded-none' : undefined
+          }
+        >
+          <Show when={props.title.media === 'game'}>
+            <CoverPicker game={props.title.id} title={props.title.title} />
+          </Show>
+        </PackingCover>
       </div>
       <Async
         problem="This title could not be loaded"

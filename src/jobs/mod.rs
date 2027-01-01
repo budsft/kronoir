@@ -78,7 +78,9 @@ impl JobId {
                 "Updates the latest and next episode, new seasons and whether a show has ended."
             }
             Self::Movies => "Updates release dates and details of movies you have not finished.",
-            Self::Games => "Updates release dates and details of games you have not finished.",
+            Self::Games => {
+                "Updates release dates and details of games you have not finished, and looks for covers."
+            }
             Self::SteamReviews => "Counts the reviews of games on your timelines and in your library.",
             Self::Scores => "Updates the scores of shows and movies in your library.",
             Self::AchievementImages => "Looks up where Steam keeps the pictures of your achievements.",

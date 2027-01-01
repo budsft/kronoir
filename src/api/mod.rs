@@ -3,6 +3,7 @@
 
 pub mod account;
 pub mod activity;
+mod covers;
 mod events;
 mod extract;
 mod guard;
@@ -60,6 +61,8 @@ pub fn router(app: AppState) -> Router {
         .route("/activity/{app_id}", get(activity::activity))
         .route("/activity/{app_id}/achievements", get(activity::achievements))
         .route("/activity/{app_id}/achievements/image", get(activity::achievement_image))
+        .route("/covers/{game}", get(covers::choices).put(covers::choose).delete(covers::reset))
+        .route("/covers/pictures/{picture}", get(covers::picture))
         .route("/search", get(search::known))
         .route("/search/{media}", get(search::at_provider))
         .route("/locales", get(search::locales))

@@ -26,6 +26,11 @@ const sources = [
     text: 'Genres of shows and the days on which seasons start. Metadata provided by TheTVDB. Please consider adding missing information or subscribing.',
   },
   {
+    name: 'SteamGridDB',
+    href: 'https://www.steamgriddb.com/',
+    text: 'Covers of games on Steam, made or collected by its community. Kronoir is not affiliated with it.',
+  },
+  {
     name: 'Steam',
     href: 'https://store.steampowered.com/',
     text: 'Review counts and achievement pictures. Kronoir is not affiliated with Valve.',

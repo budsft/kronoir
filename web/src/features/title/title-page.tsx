@@ -18,6 +18,7 @@ import { mediaLabel } from '~/lib/media'
 import { notifyError } from '~/lib/notify'
 import { periodOf, periodSlug } from '~/lib/periods'
 import { Audience } from './audience'
+import { CoverPicker } from './cover-picker'
 import { Facts, factsOf, Section, Tags } from './facts'
 import { Links } from './links'
 import { PackingCover } from './packing-cover'
@@ -108,7 +109,11 @@ function Body(props: { page: TitleData }) {
               packing={packing()}
               onPacked={() => setPacking(false)}
               class="w-40 sm:w-full"
-            />
+            >
+              <Show when={card().media === 'game'}>
+                <CoverPicker game={card().id} title={card().title} />
+              </Show>
+            </PackingCover>
             <div class="min-w-0">
               <p class="text-sm text-muted">{line().join(' · ')}</p>
               <h1 class="display mt-2 text-[clamp(2.25rem,4.6vw,4.25rem)] leading-none [overflow-wrap:anywhere]">

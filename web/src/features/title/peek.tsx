@@ -11,6 +11,7 @@ import { CloseButton, Dialog, DialogContent } from '~/components/ui/dialog'
 import { mediaLabel } from '~/lib/media'
 import { createMediaQuery } from '~/lib/media-query'
 import { settings } from '~/lib/session'
+import { CoverPicker } from './cover-picker'
 import { Details, trackable } from './details'
 import { Facts, factsOf, Tags } from './facts'
 import { Links } from './links'
@@ -88,7 +89,11 @@ function PanelBody(props: { page: TitlePage; title: Peeked }) {
             packing={packing()}
             onPacked={() => setPacking(false)}
             class="w-32 shrink-0 self-start sm:w-36"
-          />
+          >
+            <Show when={card().media === 'game'}>
+              <CoverPicker game={card().id} title={card().title} below />
+            </Show>
+          </PackingCover>
           <div class="min-w-0">
             <h2 class="display text-[1.875rem] leading-[1.06] [overflow-wrap:anywhere]">{card().title}</h2>
             <Show when={card().originalTitle && card().originalTitle !== card().title}>

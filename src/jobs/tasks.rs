@@ -13,7 +13,7 @@ use crate::{
     domain::media::{Media, Period},
     error::Result,
     events::Event,
-    providers::{Lane, igdb, tenrai},
+    providers::{Lane, igdb, steamgriddb, tenrai},
 };
 
 /// OMDb allows 1,000 requests a day, which opened pages also draw from.
@@ -147,7 +147,25 @@ impl Jobs {
                 Err(error) => run.failed(ids.len(), count(ids.len(), "game", "games"), error),
             }
         }
-        Ok(checked(due.len(), run))
+        let news = checked(due.len(), run);
+        // Only now, because the details tell which app a game is.
+        let covers = self.sync.due_covers().await?;
+        if covers.is_empty() {
+            return Ok(news);
+        }
+        run.expect(due.len() + covers.len());
+        for batch in covers.chunks(steamgriddb::BATCH) {
+            match self.sync.refresh_covers(Lane::Job, batch).await {
+                Ok(looked) => {
+                    run.done(batch.len() - looked.failed.len(), looked.changed);
+                    for (title, error) in looked.failed {
+                        run.failed(1, title, error);
+                    }
+                }
+                Err(error) => run.failed(batch.len(), count(batch.len(), "cover", "covers"), error),
+            }
+        }
+        Ok(format!("{news} {} looked up.", count(covers.len(), "cover was", "covers were")))
     }
 
     async fn refresh_steam_reviews(&self, run: &Run) -> Result<String> {
@@ -274,6 +292,8 @@ impl Jobs {
                 AND show_id NOT IN (SELECT external_id FROM titles WHERE media = 'tv')",
             "DELETE FROM steam_reviews WHERE fetched_at < ?1
                 AND steam_app_id NOT IN (SELECT steam_app_id FROM titles WHERE steam_app_id IS NOT NULL)",
+            "DELETE FROM game_covers WHERE fetched_at < ?1
+                AND game_id NOT IN (SELECT external_id FROM titles WHERE media = 'game')",
             "DELETE FROM external_ratings WHERE fetched_at < ?1 AND imdb_id NOT IN
                 (SELECT json_extract(meta, '$.imdbId') FROM titles WHERE json_extract(meta, '$.imdbId') IS NOT NULL)",
         ] {
@@ -281,6 +301,7 @@ impl Jobs {
         }
         tx.commit().await?;
         sqlx::query("PRAGMA optimize").execute(self.db.writer()).await?;
+        removed += self.sync.remove_unused_covers().await?;
         run.done(removed as usize, removed as usize);
         let cleared = match removed {
             0 => "There was nothing to clear.".into(),

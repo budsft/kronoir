@@ -10,6 +10,7 @@ use crate::{
     auth::Owner,
     cache,
     clock::DAY,
+    covers,
     domain::media::{Media, Status},
     error::{Error, Result},
     providers::{Lane, tmdb::LocaleOptions},
@@ -66,6 +67,7 @@ pub async fn at_provider(
             items.push(TitleCard::new(row, status));
         }
     }
+    covers::dress(&app.db, &mut items).await?;
     Ok(Json(SearchResults { items }))
 }
 

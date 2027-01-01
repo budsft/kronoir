@@ -70,6 +70,7 @@ impl Sync {
             }
         };
         let mut page = page.ok_or_else(details::unknown_title)?;
+        page.cover_choices = media == Media::Game && self.has_cover_choices(id).await?;
         let target = Target::Title(media, id);
         page.refreshing = self.is_running(&target);
         if !page.refreshing

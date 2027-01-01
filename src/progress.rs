@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::{
     activity::{self, ActivitySummary},
     airing::Broadcast,
+    covers,
     db::Db,
     domain::{
         media::{Media, Status, text_enum},
@@ -211,6 +212,8 @@ pub async fn tracked(
         .collect();
     let mut activity =
         if games.is_empty() { Default::default() } else { activity::attach(db, &games).await? };
+    let ids: Vec<i64> = games.iter().map(|(id, _)| *id).collect();
+    let mut covers = if ids.is_empty() { Default::default() } else { covers::shown(db, &ids).await? };
     let today = viewer.today();
     Ok(rows
         .into_iter()
@@ -218,6 +221,9 @@ pub async fn tracked(
             let mut item = item(row, viewer, &today);
             if item.media == Media::Game {
                 item.activity = activity.remove(&item.id);
+                if let Some(cover) = covers.remove(&item.id) {
+                    (item.image_url, item.tint) = (cover.image_url, cover.tint);
+                }
             }
             item
         })

@@ -16,6 +16,8 @@ pub struct Endpoints {
     pub steam_hunters: String,
     /// When set, achievement images are fetched from here instead of Steam's CDN.
     pub steam_cdn: Option<String>,
+    pub steamgriddb: String,
+    pub steamgriddb_cdn: String,
 }
 
 impl Default for Endpoints {
@@ -31,6 +33,8 @@ impl Default for Endpoints {
             steam_store: "https://store.steampowered.com".into(),
             steam_hunters: "https://steamhunters.com".into(),
             steam_cdn: None,
+            steamgriddb: "https://www.steamgriddb.com/api/v2".into(),
+            steamgriddb_cdn: "https://cdn2.steamgriddb.com".into(),
         }
     }
 }
@@ -49,6 +53,8 @@ impl Endpoints {
             steam_store: format!("{origin}/steam-store"),
             steam_hunters: format!("{origin}/steam-hunters"),
             steam_cdn: Some(format!("{origin}/steam-cdn")),
+            steamgriddb: format!("{origin}/steamgriddb"),
+            steamgriddb_cdn: format!("{origin}/steamgriddb-cdn"),
         }
     }
 }
@@ -64,6 +70,7 @@ pub struct Config {
     pub igdb_client_secret: Option<String>,
     pub omdb_api_key: Option<String>,
     pub tvdb_api_key: Option<String>,
+    pub steamgriddb_api_key: Option<String>,
     pub endpoints: Endpoints,
     /// Runs the job scheduler. Off in tests that drive jobs directly.
     pub run_jobs: bool,
@@ -80,6 +87,7 @@ impl Default for Config {
             igdb_client_secret: None,
             omdb_api_key: None,
             tvdb_api_key: None,
+            steamgriddb_api_key: None,
             endpoints: Endpoints::default(),
             run_jobs: true,
         }
@@ -108,6 +116,7 @@ impl Config {
             igdb_client_secret: var("IGDB_CLIENT_SECRET"),
             omdb_api_key: var("OMDB_API_KEY"),
             tvdb_api_key: var("TVDB_API_KEY"),
+            steamgriddb_api_key: var("STEAMGRIDDB_API_KEY"),
             endpoints: var("KRONOIR_FAKE_PROVIDERS")
                 .map_or(defaults.endpoints, |origin| Endpoints::local(&origin)),
             run_jobs: var("KRONOIR_JOBS").as_deref() != Some("off"),
@@ -120,6 +129,10 @@ impl Config {
 
     pub fn asset_dir(&self) -> PathBuf {
         self.data_dir.join("assets")
+    }
+
+    pub fn cover_dir(&self) -> PathBuf {
+        self.data_dir.join("covers")
     }
 
     pub fn backup_dir(&self) -> PathBuf {

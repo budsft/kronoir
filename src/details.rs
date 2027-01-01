@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     activity,
     clock::now_ms,
+    covers,
     db::Db,
     domain::media::{Media, Status, premiere_date},
     error::{Error, Result},
@@ -114,6 +115,8 @@ pub struct TitlePage {
     pub imdb_id: Option<String>,
     /// The show at TheTVDB, if that is where dates of its seasons come from.
     pub tvdb_id: Option<i64>,
+    /// The owner can choose another cover.
+    pub cover_choices: bool,
 }
 
 /// Reads a title page from what is stored. `None` if the title is unknown.
@@ -155,6 +158,7 @@ pub async fn stored(db: &Db, library: &Library, media: Media, id: i64) -> Result
             steam_exact = steam_reviews::exact(db, *app_id).await?;
         }
         card.activity = activity::attach(db, &[(id, candidates)]).await?.remove(&id);
+        covers::dress(db, [&mut card]).await?;
     }
     Ok(Some(TitlePage {
         card,
@@ -169,6 +173,7 @@ pub async fn stored(db: &Db, library: &Library, media: Media, id: i64) -> Result
         steam_exact,
         imdb_id,
         tvdb_id,
+        cover_choices: false,
     }))
 }
 

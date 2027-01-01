@@ -53,6 +53,7 @@ Anime works right away. The other shelves need free keys in `.env`:
 | Games | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | [IGDB](https://api-docs.igdb.com/#getting-started), through a Twitch application |
 | More scores | `OMDB_API_KEY` | [OMDb](https://www.omdbapi.com/apikey.aspx) |
 | Better TV data | `TVDB_API_KEY` | [TheTVDB](https://thetvdb.com/api-information), optional: tells series from other shows by genre, and corrects season dates |
+| Better game covers | `STEAMGRIDDB_API_KEY` | [SteamGridDB](https://www.steamgriddb.com/profile/preferences/api), optional: covers for the Steam games you track, with others to choose from |
 
 Run `docker compose up -d` again after changing them.
 

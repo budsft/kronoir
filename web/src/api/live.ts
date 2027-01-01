@@ -25,6 +25,7 @@ function handle(event: ServerEvent) {
     case 'library':
       refresh('title', event.media)
       refresh('search', event.media)
+      refresh('covers')
       refresh('search', 'known')
       refreshLists(event.media)
       break

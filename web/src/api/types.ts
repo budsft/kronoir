@@ -56,9 +56,37 @@ export type CompactLook = "open" | "follow";
 /**
  * Which metadata providers have credentials.
  */
-export type ConfiguredProviders = { tmdb: boolean, igdb: boolean, omdb: boolean, tvdb: boolean, };
+export type ConfiguredProviders = { tmdb: boolean, igdb: boolean, omdb: boolean, tvdb: boolean, steamgriddb: boolean, };
 
 export type Counts = { planned: number, watching: number, stashed: number, finished: number, skipped: number, dropped: number, total: number, };
+
+/**
+ * A cover together with its colour.
+ */
+export type Cover = { imageUrl: string | null, tint: string | null, };
+
+/**
+ * One of the covers to choose from.
+ */
+export type CoverChoice = { id: number, thumb: string, author: string | null, };
+
+export type CoverChoices = { 
+/**
+ * IGDB's own cover.
+ */
+original: string | null, 
+/**
+ * Best first.
+ */
+pictures: Array<CoverChoice>, 
+/**
+ * The picture that is shown. `None` is IGDB's.
+ */
+current: number | null, 
+/**
+ * Whether the owner chose it, or it is just the best.
+ */
+chosen: boolean, };
 
 export type CoverSize = "s" | "m" | "l" | "xl";
 
@@ -464,7 +492,11 @@ refreshing: boolean, entry: LibraryEntry | null, externalRatings: Array<External
 /**
  * The show at TheTVDB, if that is where dates of its seasons come from.
  */
-tvdbId: number | null, };
+tvdbId: number | null, 
+/**
+ * The owner can choose another cover.
+ */
+coverChoices: boolean, };
 
 export type Trailer = { title: string, youtubeId: string, kind: string | null, };
 

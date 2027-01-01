@@ -53,6 +53,9 @@ impl Sync {
             shelves.entry(media).or_default().insert(id);
         }
         for (media, ids) in shelves {
+            if media == Media::Game {
+                self.cover_shown(ids.clone());
+            }
             let target = Target::Followed(media);
             if self.providers.missing().for_media(media).is_some() || self.failed_recently(&target) {
                 continue;

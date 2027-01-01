@@ -1,4 +1,5 @@
 import type { Settings } from '../src/api/types'
+import { offerCovers, steamGame } from './covers'
 import { expect, expectConsole, test } from './test'
 
 test('a review is written, changed and deleted', async ({ page, kronoir }) => {
@@ -441,4 +442,38 @@ test('a title nobody has opened yet is fetched, and an unknown one explained', a
   await expect(page.getByRole('heading', { name: 'Arrival of the Tide' })).toBeVisible()
   await page.goto('/movie/778')
   await expect(page.getByRole('alert')).toContainText('This title could not be loaded')
+})
+
+test('a game on Steam gets another cover, and its best one back', async ({ page, kronoir }) => {
+  const game = await steamGame(kronoir)
+  offerCovers(kronoir, game.appId)
+  await page.goto('/game/progress')
+  const card = page.locator('article').filter({ has: page.getByRole('button', { name: game.title }) })
+  await card.getByRole('button', { name: game.title }).first().click()
+  const dialog = page.getByRole('dialog', { name: game.title })
+  // The first button has the focus, and that is not the one on the cover.
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
+  const change = dialog.getByRole('button', { name: 'Change the cover' })
+  await expect(change).toHaveCSS('opacity', '0')
+  await dialog.locator('.packing').hover()
+  await expect(change).toHaveCSS('opacity', '1')
+  await change.click()
+
+  const second = page.getByRole('button', { name: 'Cover by Otto' })
+  await second.click()
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  const cover = dialog.locator('.packing-cover img')
+  await expect(cover).toHaveAttribute('src', '/api/covers/pictures/12')
+  // The first time it closes the covers, and then the dialog.
+  await page.keyboard.press('Escape')
+  await expect(second).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(card.locator('img[src="/api/covers/pictures/12"]').first()).toBeVisible()
+
+  await page.goto(`/game/${game.id}`)
+  await page.getByRole('button', { name: 'Change the cover' }).click()
+  await page.getByRole('button', { name: 'Use the best one' }).click()
+  await expect(page.locator('.packing-cover img')).toHaveAttribute('src', '/api/covers/pictures/11')
+  await expect(page.getByRole('button', { name: 'Use the best one' })).toHaveCount(0)
 })

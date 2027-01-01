@@ -4,6 +4,7 @@ import type {
   AchievementPage,
   AddedPeriod,
   ApiToken,
+  CoverChoices,
   Device,
   GameActivity,
   JobId,
@@ -94,6 +95,13 @@ export const titleQuery = (media: Media, id: number) =>
     queryKey: ['title', media, id],
     queryFn: ({ signal }) => get<TitlePage>(`/titles/${media}/${id}`, signal),
     refetchInterval: ({ state }) => state.data?.refreshing === true && STILL_READING,
+  })
+
+/** The covers a game can have. */
+export const coversQuery = (game: number) =>
+  queryOptions({
+    queryKey: ['covers', game],
+    queryFn: ({ signal }) => get<CoverChoices>(`/covers/${game}`, signal),
   })
 
 /** Titles that are stored already, by name. */
