@@ -140,7 +140,8 @@ test('the chosen category stays, unless a title from elsewhere is in another', a
   await page.reload()
   await expect(categories.getByRole('button', { name: 'Nintendo' })).toHaveAttribute('aria-pressed', 'true')
 
-  const elsewhere = items.find((item) => item.category === 'steam' && item.status === 'watching')!
+  const listed = new Set((await kronoir.titles('game')).map((item) => item.id))
+  const elsewhere = items.find((item) => item.category === 'steam' && listed.has(item.id))!
   await page.goto('/game/progress')
   await page
     .getByRole('link', { name: `Show ${elsewhere.title} on the timeline` })

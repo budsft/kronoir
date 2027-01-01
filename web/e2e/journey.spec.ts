@@ -14,7 +14,13 @@ test('the journey starts at now and moves by step, drag and strip', async ({ pag
   await page.getByRole('button', { name: 'Today' }).click()
   await expect(month).toHaveText(current)
 
-  await expect.poll(left).toBeGreaterThan(0)
+  // It is still on its way back to today.
+  const isMoving = async () => {
+    const at = await left()
+    await page.waitForTimeout(150)
+    return at === 0 || (await left()) !== at
+  }
+  await expect.poll(isMoving).toBe(false)
   const before = await left()
   const area = (await line.boundingBox())!
   await page.mouse.move(area.x + 300, area.y + 20)
