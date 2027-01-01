@@ -188,6 +188,12 @@ function Sources() {
       key: 'TVDB_API_KEY',
       ready: configured()?.tvdb,
     },
+    {
+      name: 'SteamGridDB',
+      use: 'Covers of the Steam games you track',
+      key: 'STEAMGRIDDB_API_KEY',
+      ready: configured()?.steamgriddb,
+    },
     { name: 'Steam', use: 'Review counts and achievement pictures', key: null, ready: true },
   ]
   return (

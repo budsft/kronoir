@@ -1,3 +1,4 @@
+import { offerCovers, steamGame } from './covers'
 import { expect, menu, test } from './test'
 
 test('no page scrolls sideways', async ({ page, kronoir }) => {
@@ -65,4 +66,19 @@ test('a title opens in a sheet that leaves the page behind it alone', async ({ p
   const view = page.viewportSize()!
   expect(Math.round(area.y + area.height)).toBe(view.height)
   expect(Math.round(area.width)).toBe(view.width)
+})
+
+test('the covers of a game to choose from fit on the screen', async ({ page, kronoir }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const game = await steamGame(kronoir)
+  offerCovers(kronoir, game.appId)
+  await page.goto(`/game/${game.id}`)
+  await page.getByRole('button', { name: 'Change the cover' }).tap()
+  const second = page.getByRole('button', { name: 'Cover by Otto' })
+  await expect(second).toBeInViewport({ ratio: 1 })
+  const covers = (await page.getByRole('dialog', { name: `Covers of ${game.title}` }).boundingBox())!
+  expect(covers.x).toBeGreaterThanOrEqual(0)
+  expect(covers.x + covers.width).toBeLessThanOrEqual(360)
+  await second.tap()
+  await expect(page.locator('.packing-cover img')).toHaveAttribute('src', '/api/covers/pictures/12')
 })

@@ -18,6 +18,7 @@ services:
       IGDB_CLIENT_SECRET: ${IGDB_CLIENT_SECRET:-}
       OMDB_API_KEY: ${OMDB_API_KEY:-}
       TVDB_API_KEY: ${TVDB_API_KEY:-}
+      STEAMGRIDDB_API_KEY: ${STEAMGRIDDB_API_KEY:-}
       # An empty value would silence the log, and with it the setup code.
       RUST_LOG: ${RUST_LOG:-kronoir=info}
     ports:

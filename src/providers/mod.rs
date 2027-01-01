@@ -5,6 +5,7 @@ pub mod igdb;
 pub mod omdb;
 mod origin;
 pub mod steam;
+pub mod steamgriddb;
 pub mod steamhunters;
 pub mod tenrai;
 pub mod tmdb;
@@ -32,6 +33,7 @@ pub struct Providers {
     pub igdb: igdb::Igdb,
     pub steam: steam::Steam,
     pub steam_hunters: steamhunters::SteamHunters,
+    pub steamgriddb: steamgriddb::SteamGridDb,
 }
 
 impl Providers {
@@ -47,6 +49,11 @@ impl Providers {
             tvdb: tvdb::Tvdb::new(http.clone(), endpoints.tvdb, config.tvdb_api_key.clone()),
             igdb: igdb::Igdb::new(http.clone(), endpoints.igdb, endpoints.twitch_token, igdb),
             steam_hunters: steamhunters::SteamHunters::new(http.clone(), endpoints.steam_hunters),
+            steamgriddb: steamgriddb::SteamGridDb::new(
+                http.clone(),
+                endpoints.steamgriddb,
+                config.steamgriddb_api_key.clone(),
+            ),
             steam: steam::Steam::new(http, endpoints.steam_api, endpoints.steam_store),
         })
     }

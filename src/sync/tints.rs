@@ -3,7 +3,7 @@
 use std::{sync::Arc, time::Duration};
 
 use futures_util::{StreamExt, stream};
-use image::ImageReader;
+use image::{DynamicImage, ImageReader};
 
 use super::Sync;
 use crate::{db::Db, domain::media::Media, error::Result, events::Event, titles};
@@ -35,10 +35,19 @@ impl Sync {
 
     /// `None` when the cover could not be loaded, so it is tried again later.
     async fn cover_tint(&self, url: &str) -> Option<Option<String>> {
+        let Some(bytes) = self.load_image(&thumbnail(url), Duration::from_secs(10)).await? else {
+            return Some(None);
+        };
+        tokio::task::spawn_blocking(move || tint_of(&bytes)).await.ok()
+    }
+
+    /// `None` when an image could not be loaded, and nothing in it when it is
+    /// too large to be one.
+    pub(super) async fn load_image(&self, url: &str, timeout: Duration) -> Option<Option<Vec<u8>>> {
         let mut response = self
             .images
-            .get(thumbnail(url))
-            .timeout(Duration::from_secs(10))
+            .get(url)
+            .timeout(timeout)
             .send()
             .await
             .ok()
@@ -50,7 +59,7 @@ impl Sync {
             }
             bytes.extend_from_slice(&chunk);
         }
-        tokio::task::spawn_blocking(move || tint_of(&bytes)).await.ok()
+        Some(Some(bytes))
     }
 }
 
@@ -72,16 +81,21 @@ fn thumbnail(url: &str) -> String {
     url.replace("/t/p/w500/", "/t/p/w92/").replace("/t_cover_big_2x/", "/t_cover_small/")
 }
 
-/// The most striking colour of an image as a CSS colour, or `None` if it is
-/// not an image that can be read.
-pub fn tint_of(bytes: &[u8]) -> Option<String> {
+/// Reads an image, unless it would fill the memory.
+pub(super) fn decode(bytes: &[u8]) -> Option<DynamicImage> {
     let mut reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(6000);
     limits.max_image_height = Some(6000);
     limits.max_alloc = Some(128 * 1024 * 1024);
     reader.limits(limits);
-    let image = reader.decode().ok()?.thumbnail(48, 72).to_rgb8();
+    reader.decode().ok()
+}
+
+/// The most striking colour of an image as a CSS colour, or `None` if it is
+/// not an image that can be read.
+pub fn tint_of(bytes: &[u8]) -> Option<String> {
+    let image = decode(bytes)?.thumbnail(48, 72).to_rgb8();
 
     // Hues are collected in 24 bins, weighted by how colourful a pixel is.
     let mut bins = [[0.0_f64; 4]; 24];

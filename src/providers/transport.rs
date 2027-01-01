@@ -78,8 +78,8 @@ impl Transport {
         })
     }
 
-    /// Sends a request and retries what may be temporary. Answers of 200 and
-    /// 304 are returned; everything else is an error.
+    /// Sends a request and retries what may be temporary. Answers of 200, 207
+    /// and 304 are returned; everything else is an error.
     pub async fn send(
         &self,
         lane: Lane,
@@ -94,7 +94,10 @@ impl Transport {
             drop(permit);
             let wait = match outcome {
                 Ok(Ok(answer))
-                    if answer.status == StatusCode::OK || answer.status == StatusCode::NOT_MODIFIED =>
+                    if matches!(
+                        answer.status,
+                        StatusCode::OK | StatusCode::MULTI_STATUS | StatusCode::NOT_MODIFIED
+                    ) =>
                 {
                     return Ok(Answer { status: answer.status, etag: answer.etag, body: answer.body });
                 }

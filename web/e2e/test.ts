@@ -16,6 +16,7 @@ export async function menu(page: Page) {
   return page.getByRole('navigation', { name: 'Main' })
 }
 
+/** The body is JSON, or the bytes of a picture. */
 type Answer = { status?: number; body?: unknown }
 
 const countries = [
@@ -42,7 +43,8 @@ class Providers {
       providers.asked.push(url)
       const { status = 200, body = {} } = providers.answers.findLast(({ match }) => url.startsWith(match))
         ?.answer ?? { status: 404 }
-      response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+      if (Buffer.isBuffer(body)) response.writeHead(status, { 'content-type': 'image/png' }).end(body)
+      else response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
     })
     const providers = new Providers(server)
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -68,7 +70,7 @@ class Providers {
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /** One running Kronoir with its own data, and a signed-in way to talk to it. */
-class Kronoir {
+export class Kronoir {
   constructor(
     readonly url: string,
     readonly api: APIRequestContext,
@@ -115,6 +117,7 @@ async function startServer(data: string, providers: Providers) {
       IGDB_CLIENT_SECRET: 'test',
       OMDB_API_KEY: 'test',
       TVDB_API_KEY: 'test',
+      STEAMGRIDDB_API_KEY: 'test',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })

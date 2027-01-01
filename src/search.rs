@@ -3,6 +3,7 @@
 use std::cmp::Reverse;
 
 use crate::{
+    covers,
     db::Db,
     domain::media::{Media, Status},
     error::Result,
@@ -153,6 +154,7 @@ pub async fn known(db: &Db, query: &str) -> Result<Vec<TitleCard>> {
             cards.push(TitleCard::new(row, status));
         }
     }
+    covers::dress(db, &mut cards).await?;
     Ok(cards)
 }
 

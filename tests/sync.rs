@@ -26,6 +26,7 @@ async fn client_with(server: &MockServer, tvdb_api_key: Option<&str>) -> Client 
         igdb_client_secret: Some("igdb-secret".into()),
         omdb_api_key: Some("omdb-key".into()),
         tvdb_api_key: tvdb_api_key.map(Into::into),
+        steamgriddb_api_key: Some("grid-key".into()),
         ..config
     })
     .await;
@@ -591,6 +592,258 @@ async fn a_skipped_game_is_read_once_and_then_left_alone() {
     assert_eq!(asked(&mut client, "steam-reviews").await, [0, 0, 1, 0]);
     client.post("/api/library/game/bring-back", json!({ "ids": [8] })).await;
     assert_eq!(asked(&mut client, "steam-reviews").await, [0, 0, 1, 1]);
+}
+
+/// A game that is tracked, and on Steam if it has an app.
+async fn track_game(client: &mut Client, id: i64, steam_app_id: Option<i64>, status: &str) {
+    client.add_title("game", id, &format!("Game {id}"), "2026-10-07").await;
+    let mut tx = client.app.db.write().await.unwrap();
+    sqlx::query(
+        "UPDATE titles SET steam_app_id = ?2, image_url = 'https://igdb/' || ?1, tint = 'grey',
+                refreshed_at = unixepoch() * 1000
+          WHERE media = 'game' AND external_id = ?1",
+    )
+    .bind(id)
+    .bind(steam_app_id)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    let change = json!({ "from": "planned", "to": status });
+    client.put(&format!("/api/library/game/{id}/status"), change).await;
+}
+
+fn grid(id: i64) -> Value {
+    json!({ "id": id, "url": format!("https://cdn2.steamgriddb.com/grid/{id}.png"),
+            "thumb": format!("https://cdn2.steamgriddb.com/thumb/{id}.jpg"), "author": { "name": "Vera" } })
+}
+
+/// Covers in one colour, and how often each original may be read.
+async fn serve_covers(server: &MockServer, ids: &[i64]) {
+    for id in ids {
+        let mut png = std::io::Cursor::new(Vec::new());
+        let red = image::RgbImage::from_pixel(600, 900, image::Rgb([200, 30, 30]));
+        red.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        Mock::given(path(format!("/steamgriddb-cdn/grid/{id}.png")))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(png.into_inner()))
+            .expect(1)
+            .mount(server)
+            .await;
+    }
+}
+
+fn cover(page: &Value, id: i64) -> Option<&str> {
+    let items = page["main"]["items"].as_array().or(page["items"].as_array()).unwrap();
+    items.iter().find(|item| item["id"] == id)?["imageUrl"].as_str()
+}
+
+const PROGRESS: &str = "/api/progress/game?tab=current";
+
+#[tokio::test]
+async fn tracked_games_on_steam_get_the_best_cover_in_one_request() {
+    let server = MockServer::start().await;
+    serve_covers(&server, &[11]).await;
+    // In the order of the question, which is not that of the games.
+    Mock::given(path_regex("^/steamgriddb/grids/steam/"))
+        .and(header("authorization", "Bearer grid-key"))
+        .and(query_param("dimensions", "600x900"))
+        .and(query_param("nsfw", "false"))
+        .respond_with(|request: &Request| {
+            let apps = request.url.path().rsplit('/').next().unwrap().replace("%2C", ",");
+            let about = |app: &str| match app {
+                "700" => json!({ "success": true, "status": 200, "data": [grid(11)] }),
+                "800" => json!({ "success": false, "status": 404, "errors": ["Game not found"] }),
+                "900" => json!({ "success": false, "status": 500 }),
+                app => panic!("{app} was asked about"),
+            };
+            let data: Vec<Value> = apps.split(',').map(about).collect();
+            ResponseTemplate::new(207).set_body_json(json!({ "success": true, "data": data }))
+        })
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut client = client(&server).await;
+    for (id, app, status) in [
+        (7, Some(700), "watching"),
+        (8, Some(800), "watching"),
+        (9, Some(900), "watching"),
+        // A console game, and one that is skipped.
+        (10, None, "watching"),
+        (11, Some(1100), "skipped"),
+    ] {
+        track_game(&mut client, id, app, status).await;
+    }
+
+    // Timelines show what is there, and never ask for a cover.
+    let timeline = "/api/timeline/game/2026/10";
+    client.get(timeline).await;
+    let page = eventually(&mut client, timeline, settled).await.json;
+    assert_eq!(cover(&page, 7), Some("https://igdb/7"));
+
+    assert_eq!(cover(&client.get(PROGRESS).await.json, 7), Some("https://igdb/7"));
+    let found = |page: &Value| cover(page, 7) == Some("/api/covers/pictures/11");
+    let page = eventually(&mut client, PROGRESS, found).await.json;
+    for id in [8, 9, 10] {
+        assert_eq!(cover(&page, id), Some(format!("https://igdb/{id}").as_str()));
+    }
+    let red = page["main"]["items"].as_array().unwrap().iter().find(|item| item["id"] == 7).unwrap();
+    assert!(red["tint"].as_str().unwrap().starts_with("oklch("), "{red}");
+    // It is the same everywhere.
+    assert!(found(&client.get(timeline).await.json));
+    for path in ["/api/titles/game/7", "/api/search?q=game%207"] {
+        let text = client.get(path).await.json.to_string();
+        assert!(text.contains("/api/covers/pictures/11"), "{path}: {text}");
+    }
+
+    let picture = client.get("/api/covers/pictures/11").await;
+    assert_eq!(picture.headers["content-type"], "image/jpeg");
+    assert!(picture.headers["cache-control"].to_str().unwrap().contains("immutable"));
+    assert!(picture.bytes.starts_with(&[0xff, 0xd8, 0xff]));
+    // Only pictures that a game uses are read from the other server.
+    assert_eq!(client.get("/api/covers/pictures/12").await.status, StatusCode::NOT_FOUND);
+
+    // No answer about a game is not the same as no cover.
+    let stored: Vec<i64> = sqlx::query_scalar("SELECT game_id FROM game_covers ORDER BY game_id")
+        .fetch_all(&client.app.db.read)
+        .await
+        .unwrap();
+    assert_eq!(stored, [7, 8]);
+}
+
+#[tokio::test]
+async fn a_chosen_cover_stays_until_the_choice_is_taken_back() {
+    let server = MockServer::start().await;
+    serve_covers(&server, &[11, 12, 13]).await;
+    let about = |ids: &[i64]| {
+        let grids: Vec<Value> = ids.iter().map(|id| grid(*id)).collect();
+        ResponseTemplate::new(200).set_body_json(json!({ "success": true, "data": grids }))
+    };
+    // A month later another one is the best. What was offered is kept for a day.
+    Mock::given(path("/steamgriddb/grids/steam/700"))
+        .respond_with(about(&[11, 12]))
+        .up_to_n_times(2)
+        .expect(2)
+        .mount(&server)
+        .await;
+    Mock::given(path("/steamgriddb/grids/steam/700"))
+        .respond_with(about(&[13, 11, 12]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut client = client(&server).await;
+    track_game(&mut client, 7, Some(700), "watching").await;
+    track_game(&mut client, 8, None, "watching").await;
+    let shows = |picture: &'static str| move |page: &Value| cover(page, 7) == Some(picture);
+    client.get(PROGRESS).await;
+    eventually(&mut client, PROGRESS, shows("/api/covers/pictures/11")).await;
+
+    assert_eq!(client.get("/api/titles/game/7").await.json["coverChoices"], true);
+    assert_eq!(client.get("/api/titles/game/8").await.json["coverChoices"], false);
+    assert_eq!(client.get("/api/covers/8").await.status, StatusCode::CONFLICT);
+    let choices = client.get("/api/covers/7").await.json;
+    assert_eq!((&choices["current"], &choices["chosen"]), (&json!(11), &json!(false)));
+    assert_eq!(choices["original"], "https://igdb/7");
+    assert_eq!(choices["pictures"][1]["author"], "Vera");
+    let thumb = format!("{}/steamgriddb-cdn/thumb/12.jpg", server.uri());
+    assert_eq!(choices["pictures"][1]["thumb"], thumb);
+
+    let unknown = client.put("/api/covers/7", json!({ "picture": 99 })).await;
+    assert_eq!(
+        (unknown.status, unknown.json["error"]["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("unknown_cover"))
+    );
+    let chosen = client.put("/api/covers/7", json!({ "picture": 12 })).await.json;
+    assert_eq!(chosen["imageUrl"], "/api/covers/pictures/12");
+
+    // The job looks again after a month, but not for a cover that was chosen.
+    let month_later = async |client: &mut Client| {
+        sqlx::query("UPDATE game_covers SET fetched_at = 1")
+            .execute(client.app.db.writer())
+            .await
+            .unwrap();
+        let earlier = client.get("/api/jobs/games/runs").await.json.as_array().unwrap().len();
+        client.post("/api/jobs/games/run", json!({})).await;
+        eventually(client, "/api/jobs/games/runs", |runs| {
+            runs.as_array().unwrap().len() > earlier && runs[0]["finishedAt"].is_i64()
+        })
+        .await
+        .json[0]
+            .clone()
+    };
+    month_later(&mut client).await;
+    assert!(shows("/api/covers/pictures/12")(&client.get(PROGRESS).await.json));
+    let original = client.put("/api/covers/7", json!({ "picture": null })).await.json;
+    assert_eq!(original, json!({ "imageUrl": "https://igdb/7", "tint": "grey" }));
+    month_later(&mut client).await;
+    assert!(shows("https://igdb/7")(&client.get(PROGRESS).await.json));
+
+    let best = client.delete("/api/covers/7").await.json;
+    assert_eq!(best["imageUrl"], "/api/covers/pictures/11");
+    let run = month_later(&mut client).await;
+    assert!(run["summary"].as_str().unwrap().contains("1 cover was looked up"), "{run}");
+    assert!(shows("/api/covers/pictures/13")(&client.get(PROGRESS).await.json));
+}
+
+#[tokio::test]
+async fn a_cover_that_cannot_be_copied_is_not_shown() {
+    let server = MockServer::start().await;
+    Mock::given(path("/steamgriddb/grids/steam/700"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "data": [grid(11)] })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(path("/steamgriddb-cdn/grid/11.png"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("<html>"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut client = client(&server).await;
+    track_game(&mut client, 7, Some(700), "watching").await;
+    client.post("/api/jobs/games/run", json!({})).await;
+    let runs = eventually(&mut client, "/api/jobs/games/runs", |runs| runs[0]["finishedAt"].is_i64())
+        .await
+        .json;
+    assert_eq!(runs[0]["problems"][0]["title"], "Game 7", "{runs}");
+    assert_eq!(runs[0]["problems"][0]["message"], "SteamGridDB sent an answer that could not be read.");
+    let row: Option<i64> = sqlx::query_scalar("SELECT game_id FROM game_covers")
+        .fetch_optional(&client.app.db.read)
+        .await
+        .unwrap();
+    assert_eq!(row, None);
+}
+
+#[tokio::test]
+async fn copies_of_covers_are_made_again_and_only_unused_ones_removed() {
+    let server = MockServer::start().await;
+    serve_covers(&server, &[11]).await;
+    let mut client = client(&server).await;
+    track_game(&mut client, 7, Some(700), "finished").await;
+    sqlx::query(
+        "INSERT INTO game_covers(game_id, steam_app_id, picture_id, file, chosen, fetched_at)
+         VALUES (7, 700, 11, '11.png', 1, 1)",
+    )
+    .execute(client.app.db.writer())
+    .await
+    .unwrap();
+    // As after going back to a backup, which has no copies.
+    for _ in 0..2 {
+        assert_eq!(client.get("/api/covers/pictures/11").await.status, StatusCode::OK);
+    }
+
+    let folder = client.app.config.cover_dir();
+    let long_ago = std::time::SystemTime::now() - Duration::from_secs(3 * 24 * 60 * 60);
+    for (name, old) in [("11.jpg", true), ("98.jpg", false), ("99.jpg", true), ("half.partial", true)] {
+        let file = std::fs::File::options().append(true).create(true).open(folder.join(name)).unwrap();
+        if old {
+            file.set_modified(long_ago).unwrap();
+        }
+    }
+    client.post("/api/jobs/cleanup/run", json!({})).await;
+    eventually(&mut client, "/api/jobs", |list| !job(list, "cleanup")["lastRun"].is_null()).await;
+    let mut left: Vec<_> =
+        std::fs::read_dir(folder).unwrap().map(|file| file.unwrap().file_name()).collect();
+    left.sort();
+    assert_eq!(left, ["11.jpg", "98.jpg"]);
 }
 
 #[tokio::test]

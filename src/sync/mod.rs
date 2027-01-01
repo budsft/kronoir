@@ -4,6 +4,7 @@
 //! a refresh runs in the background, and an event tells the browser when it is
 //! done. The jobs use the same functions, in the slower lane.
 
+mod covers;
 mod followed;
 mod tints;
 mod titles;
@@ -12,10 +13,12 @@ mod windows;
 
 use std::{
     collections::{HashMap, HashSet},
+    path::PathBuf,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
 
+use tokio::sync::Semaphore;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 pub use tints::tint_of;
@@ -42,6 +45,8 @@ enum Target {
     Title(Media, i64),
     /// Followed titles of a shelf, for the pages that list them.
     Followed(Media),
+    /// Covers of the games a page lists.
+    Covers,
 }
 
 #[derive(Default)]
@@ -58,6 +63,9 @@ pub struct Sync {
     library: Library,
     pub providers: Providers,
     images: reqwest::Client,
+    cover_dir: PathBuf,
+    cover_host: String,
+    copying: Semaphore,
     activity: Mutex<Activity>,
     tasks: TaskTracker,
     pub(crate) shutdown: CancellationToken,
@@ -76,6 +84,9 @@ impl Sync {
         Ok(Self {
             providers: Providers::new(config)?,
             images: crate::providers::http_client(reqwest::redirect::Policy::limited(3))?,
+            cover_dir: config.cover_dir(),
+            cover_host: config.endpoints.steamgriddb_cdn.clone(),
+            copying: Semaphore::new(4),
             db,
             events,
             settings,

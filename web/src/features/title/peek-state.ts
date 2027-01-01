@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js'
-import type { ActivitySummary, Media, Status } from '~/api/types'
+import type { ActivitySummary, Cover, Media, Status } from '~/api/types'
 
 export type Peeked = {
   media: Media
@@ -62,6 +62,10 @@ export function closePeek() {
   aim()
   setPeeked(null)
 }
+
+/** The open game has another cover now. */
+export const changeCover = (game: number, { imageUrl, tint }: Cover) =>
+  setPeeked((title) => (title?.media === 'game' && title.id === game ? { ...title, imageUrl, tint } : title))
 
 /** The dialog or panel is gone. */
 export function peekClosed() {

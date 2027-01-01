@@ -34,6 +34,7 @@ pub struct ConfiguredProviders {
     igdb: bool,
     omdb: bool,
     tvdb: bool,
+    steamgriddb: bool,
 }
 
 /// What the web app needs before it can draw its first screen.
@@ -71,6 +72,7 @@ pub async fn bootstrap(app: &AppState, owner: Option<&Owner>) -> Result<Bootstra
             igdb: config.igdb_client_id.is_some() && config.igdb_client_secret.is_some(),
             omdb: config.omdb_api_key.is_some(),
             tvdb: config.tvdb_api_key.is_some(),
+            steamgriddb: config.steamgriddb_api_key.is_some(),
         }),
         events: Some(events),
     })

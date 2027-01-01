@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::{Catalog, Part};
 use crate::{
-    activity,
+    activity, covers,
     domain::{
         media::{Category, Media, Origin, Period, Status},
         series::{Genre, is_series},
@@ -270,6 +270,7 @@ impl Catalog {
             candidates.iter().filter_map(|(_, apps)| apps.first().copied()).collect();
         let reviews = steam_reviews::summaries(&self.db, &app_ids).await?;
         let mut activity = activity::attach(&self.db, &candidates).await?;
+        covers::dress(&self.db, listed.iter_mut().map(|item| &mut item.card)).await?;
         for item in listed {
             item.card.steam = item.steam_candidates.first().and_then(|app| reviews.get(app)).cloned();
             item.card.activity = activity.remove(&item.card.id);
