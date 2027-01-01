@@ -1,6 +1,6 @@
 import type { Settings } from '../src/api/types'
 import { offerCovers, steamGame } from './covers'
-import { expect, expectConsole, test } from './test'
+import { expect, expectConsole, test, type Kronoir } from './test'
 
 test('a review is written, changed and deleted', async ({ page, kronoir }) => {
   const [title] = await kronoir.titles('movie')
@@ -354,13 +354,22 @@ for (const look of ['wide', 'column', 'letterhead', 'overhang'] as const) {
   })
 }
 
-test('a completed game still leads with how it was played', async ({ page, kronoir }) => {
+/** One that was played through, with everything unlocked, and one that was dropped. */
+async function completedGames(kronoir: Kronoir) {
   const games = (await kronoir.titles('game', 'completed')).filter((item) => item.activity)
-  const through = games.find(
+  const finished = games.find(
     ({ activity }) => activity!.achievements > 0 && !(activity!.achievements > activity!.unlocked),
   )!
   const dropped = games.find((item) => item.status === 'dropped')!
-  for (const game of [through, dropped]) {
+  return { finished, dropped }
+}
+
+for (const ending of ['finished', 'dropped'] as const) {
+  test(`a ${ending} game still leads with how it was played`, async ({ page, kronoir }) => {
+    // The edges of finished titles shine, which a machine without a graphics card
+    // paints so slowly that the dialog would still be on its way when it is measured.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const game = (await completedGames(kronoir))[ending]
     const { unlocked, achievements } = game.activity!
     await page.goto('/game/progress?tab=completed')
     await page.getByRole('button', { name: game.title }).first().click()
@@ -372,10 +381,13 @@ test('a completed game still leads with how it was played', async ({ page, krono
     await expect(page.locator('#achievements-title')).toBeInViewport()
     const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
     expect(headings.indexOf('Story')).toBeGreaterThan(headings.indexOf('Achievements'))
-  }
-  // The journey knows as much about it.
+  })
+}
+
+test('the journey knows how a completed game was played', async ({ page, kronoir }) => {
+  const { finished } = await completedGames(kronoir)
   await page.goto('/game/journey')
-  await page.getByRole('button', { name: through.title }).click()
+  await page.getByRole('button', { name: finished.title }).click()
   await expect(page.getByRole('dialog').getByRole('link', { name: /Played for/ })).toBeVisible()
 })
 
