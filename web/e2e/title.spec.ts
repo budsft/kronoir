@@ -367,6 +367,9 @@ test('the play history is a chart, a calendar and a table', async ({ page, krono
   const game = (await kronoir.titles('game')).find((item) => item.activity)!
   await page.goto(`/game/${game.id}`)
   const section = page.locator('#play-history')
+  // On the first day of a year, there is nothing to step back to.
+  await section.getByRole('combobox', { name: 'Year' }).click()
+  await page.getByRole('option', { name: String(new Date().getFullYear() - 1) }).click()
   const chart = section.getByRole('slider', { name: 'Play time by day' })
   await chart.focus()
   const latest = await chart.getAttribute('aria-valuetext')
