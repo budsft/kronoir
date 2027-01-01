@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import { activityQuery } from '~/api/queries'
 import type { AchievementCard, ActivitySummary } from '~/api/types'
 import {
@@ -8,22 +8,12 @@ import {
   achievementText,
   tierOfUnlocked,
 } from '~/features/activity/achievement'
-import { tierOf, TIERS, type Tier } from '~/features/activity/play-figures'
-import { totalOf, useUnlocked } from '~/features/activity/play-parts'
+import { useUnlocked } from '~/features/activity/play-parts'
+import { createLingering, Share, Tiers } from '~/features/activity/rarity'
 import { formatInstant } from '~/lib/dates'
-import { Share } from './share'
 
 /** The one that is described, and two rows of others. How many are shown depends on the room. */
 const PLACES = 11
-
-/** Whoever looks at an achievement for as long as this wants to know more about it. */
-const LINGER = 1000
-
-const tiers: { tier: keyof typeof TIERS; name: string }[] = [
-  { tier: 'unique', name: 'uniQ' },
-  { tier: 'elite', name: 'elite' },
-  { tier: 'rare', name: 'rare' },
-]
 
 /**
  * The achievements of a game, below a line that says how many are unlocked and
@@ -37,15 +27,11 @@ export function Case(props: { summary: ActivitySummary }) {
   const unlocked = useUnlocked(appId)
   const items = createMemo(() => [...unlocked(), ...query.data.next].slice(0, PLACES))
   const [key, setKey] = createSignal<string | null>(null)
-  const [lingering, setLingering] = createSignal(false)
-  let timer: ReturnType<typeof setTimeout> | undefined
+  const [lingering, linger] = createLingering()
   const look = (next: string | null) => {
-    clearTimeout(timer)
     setKey(next)
-    setLingering(false)
-    if (next !== null) timer = setTimeout(() => setLingering(true), LINGER)
+    linger(next !== null)
   }
-  onCleanup(() => clearTimeout(timer))
   const described = createMemo(() => items().find((item) => item.key === key()) ?? items()[0])
   const label = (item: AchievementCard) => {
     if (item.key === items()[0]?.key) return item.unlocked ? 'Latest unlock' : 'Up next'
@@ -61,10 +47,10 @@ export function Case(props: { summary: ActivitySummary }) {
       />
       <Show when={described()}>
         {(item) => (
-          <div class="play-latest" aria-live="polite" data-tier={tierOfUnlocked(item())}>
+          <div class="play-latest share-host" aria-live="polite" data-tier={tierOfUnlocked(item())}>
             <AchievementIcon appId={appId()} achievement={item()} class="[--corner:var(--radius-md)]" />
             <div class="min-w-0">
-              <p class="play-latest-label">{label(item())}</p>
+              <p class="achievement-label">{label(item())}</p>
               <p class="truncate font-semibold">{achievementName(item())}</p>
               <p class="play-latest-text" title={achievementText(item()) ?? undefined}>
                 {achievementText(item())}
@@ -82,7 +68,7 @@ export function Case(props: { summary: ActivitySummary }) {
             <button
               type="button"
               aria-label={achievementName(item())}
-              class="play-piece"
+              class="achievement-piece"
               data-tier={tierOfUnlocked(item())}
               onPointerEnter={() => look(item().key)}
               // A tap leaves at once, and would never show anything.
@@ -96,56 +82,6 @@ export function Case(props: { summary: ActivitySummary }) {
           )}
         </For>
       </div>
-    </div>
-  )
-}
-
-/**
- * How much is unlocked, with a colour for each kind of rare. Only those have a
- * name beside it: what most players have speaks for itself, and how many are
- * left is said by the figures above.
- */
-function Tiers(props: { summary: ActivitySummary; rarities: (number | null)[]; at: Tier | undefined }) {
-  const total = () => totalOf(props.summary)
-  const left = () => total() - props.summary.unlocked
-  const found = createMemo(() => props.rarities.map(tierOf))
-  const countOf = (tier: Tier) => found().filter((one) => one === tier).length
-  const named = createMemo(() => tiers.filter(({ tier }) => countOf(tier) > 0))
-  return (
-    <div class="play-progress">
-      <div
-        class="play-tiers"
-        role="progressbar"
-        aria-label="Achievements unlocked"
-        aria-valuemin={0}
-        aria-valuemax={total()}
-        aria-valuenow={props.summary.unlocked}
-      >
-        <For each={named()}>
-          {({ tier }) => <i data-tier={tier} style={{ 'flex-grow': String(countOf(tier)) }} />}
-        </For>
-        <Show when={countOf('common') > 0}>
-          <i data-tier="common" style={{ 'flex-grow': String(countOf('common')) }} />
-        </Show>
-        <Show when={left() > 0}>
-          <i style={{ 'flex-grow': String(left()) }} />
-        </Show>
-      </div>
-      <Show when={named().length > 0}>
-        <p class="play-key figures">
-          <For each={named()}>
-            {({ tier, name }) => (
-              <span
-                data-tier={tier}
-                data-on={props.at === tier ? '' : undefined}
-                title={`Fewer than ${TIERS[tier]}% of players have them`}
-              >
-                {countOf(tier)} {name}
-              </span>
-            )}
-          </For>
-        </p>
-      </Show>
     </div>
   )
 }

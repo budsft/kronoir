@@ -223,15 +223,57 @@ test('play time and achievements lead from the dialog to their part of the page'
   await expect(page.locator('#achievements-title')).toBeInViewport()
 
   const section = page.locator('#achievements')
-  await expect(section.getByRole('listitem')).toHaveCount(12)
+  // Pictures first, with a longer grid on request, and the short one again.
+  const pieces = section.locator('.achievement-piece')
+  await expect(pieces).toHaveCount(12)
+  await section.getByRole('button', { name: 'Show more' }).click()
+  await expect(pieces).toHaveCount(24)
+  await section.getByRole('button', { name: 'Show less' }).click()
+  await expect(pieces).toHaveCount(12)
+  await expect(section.getByRole('button', { name: 'Show less' })).toHaveCount(0)
+  await section.getByRole('button', { name: 'Show more' }).click()
+  // Each of them can be pointed at and is described, also those with something behind them.
+  for (const tier of ['unique', 'elite', 'common']) {
+    const piece = section.locator(`button[data-tier=${tier}]`).first()
+    await piece.hover()
+    await expect(piece).toHaveAttribute('aria-pressed', 'true')
+    const title = (await piece.getAttribute('aria-label'))!
+    await expect(section.getByText(title, { exact: true })).toBeVisible()
+  }
+
+  await section.getByRole('button', { name: 'List' }).click()
+  await expect(pieces).toHaveCount(0)
+  await expect(section.getByRole('listitem')).toHaveCount(8)
   // Every unlocked one comes first; what a hidden one is stays secret.
   await expect(section.getByRole('listitem').first()).toContainText('Unlocked')
-  for (let page = 0; page < 2; page++) await section.getByRole('button', { name: 'Show more' }).click()
-  await expect(section.getByRole('listitem')).toHaveCount(game.activity!.achievements)
-  await expect(section.getByText('Hidden achievement').first()).toBeVisible()
-  await expect(section.getByRole('button', { name: 'Show more' })).toHaveCount(0)
-  await section.getByRole('button', { name: 'Grid' }).click()
-  await expect(section.getByRole('listitem')).toHaveCount(0)
+  await expect(section.getByRole('listitem').first()).toContainText('1 in 40')
+  await expect(section.getByText('3 uniQ')).toBeVisible()
+  const rows: string[] = []
+  const next = section.getByRole('button', { name: 'Next achievements' })
+  for (let first = 1; first <= achievements; first += 8) {
+    await expect(section.getByText(`${first}–${Math.min(first + 7, achievements)} of`)).toBeVisible()
+    rows.push(...(await section.getByRole('listitem').allInnerTexts()))
+    if (first + 8 <= achievements) await next.click()
+  }
+  await expect(next).toBeDisabled()
+  expect(rows).toHaveLength(achievements)
+  // Then those that are probably next, and hidden ones at the end.
+  const locked = rows.slice(unlocked)
+  expect(locked.every((row) => row.includes('Locked'))).toBe(true)
+  const known = locked.filter((row) => !row.includes('Hidden achievement'))
+  expect(locked.slice(0, known.length)).toEqual(known)
+  expect(known.length).toBeLessThan(locked.length)
+  // A click puts how rare one is in words, and another one brings the number back.
+  const pill = section.getByRole('button', { name: /players? (has|have) it/ }).first()
+  const words = pill.locator('[data-is=words]')
+  await expect(words).toHaveCSS('opacity', '0')
+  await pill.click()
+  await expect(words).toHaveCSS('opacity', '1')
+  await pill.click()
+  await expect(words).toHaveCSS('opacity', '0')
+  // The story of a game in progress comes after what the owner did in it.
+  const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
+  expect(headings.indexOf('Story')).toBeGreaterThan(headings.indexOf('Achievements'))
 })
 
 for (const look of ['wide', 'column', 'letterhead', 'overhang'] as const) {
@@ -325,6 +367,9 @@ test('the play history is a chart, a calendar and a table', async ({ page, krono
   const game = (await kronoir.titles('game')).find((item) => item.activity)!
   await page.goto(`/game/${game.id}`)
   const section = page.locator('#play-history')
+  // On the first day of a year, there is nothing to step back to.
+  await section.getByRole('combobox', { name: 'Year' }).click()
+  await page.getByRole('option', { name: String(new Date().getFullYear() - 1) }).click()
   const chart = section.getByRole('slider', { name: 'Play time by day' })
   await chart.focus()
   const latest = await chart.getAttribute('aria-valuetext')

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/solid-query'
 import { Link, useCanGoBack, useRouter } from '@tanstack/solid-router'
-import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { errorMessage, post } from '~/api/client'
 import { queryClient, titleQuery } from '~/api/queries'
 import type { Media, TitlePage as TitleData } from '~/api/types'
@@ -21,6 +21,7 @@ import { Audience } from './audience'
 import { Facts, factsOf, Section, Tags } from './facts'
 import { Links } from './links'
 import { PackingCover } from './packing-cover'
+import { isPlaying } from './peek-state'
 import { Ratings } from './ratings'
 import { Review } from './review'
 import { SteamReviews } from './steam-reviews'
@@ -62,6 +63,8 @@ function Body(props: { page: TitleData }) {
     ),
   )
   const [packing, setPacking] = createSignal(false)
+  // As it was when the page was opened, or its parts would trade places once the game is finished.
+  const playsFirst = untrack(() => isPlaying({ status: card().status, activity: card().activity }))
   createEffect(
     () => card().title,
     (title) => {
@@ -136,29 +139,17 @@ function Body(props: { page: TitleData }) {
       <Page class="grid gap-x-16 gap-y-10 pt-2 lg:grid-cols-[1fr_22rem] xl:grid-cols-[1fr_25rem]">
         <div class="min-w-0 space-y-10">
           <Ratings page={props.page} />
-          <Show when={detail()?.story ?? card().synopsis}>
-            {(story) => (
-              <Section id="story" title="Story">
-                <p class="max-w-[68ch] whitespace-pre-line text-[1.0625rem] leading-relaxed">{story()}</p>
-                <Show when={detail()?.background}>
-                  <p class="mt-5 max-w-[68ch] whitespace-pre-line text-muted">{detail()?.background}</p>
-                </Show>
-              </Section>
-            )}
-          </Show>
-          <Show when={card().activity}>
-            {(activity) => (
+          <Show
+            when={playsFirst}
+            fallback={
               <>
-                <Section id="play-history" title="Play history">
-                  <PlayHistory appId={activity().appId} />
-                </Section>
-                <Show when={activity().achievements + activity().unlocked > 0}>
-                  <Section id="achievements" title="Achievements">
-                    <Achievements summary={activity()} />
-                  </Section>
-                </Show>
+                <Story page={props.page} />
+                <Play card={card()} />
               </>
-            )}
+            }
+          >
+            <Play card={card()} />
+            <Story page={props.page} />
           </Show>
           <Section id="review" title="Your review">
             <Review
@@ -216,6 +207,41 @@ function Body(props: { page: TitleData }) {
         </aside>
       </Page>
     </article>
+  )
+}
+
+function Story(props: { page: TitleData }) {
+  return (
+    <Show when={props.page.detail?.story ?? props.page.card.synopsis}>
+      {(story) => (
+        <Section id="story" title="Story">
+          <p class="max-w-[68ch] whitespace-pre-line text-[1.0625rem] leading-relaxed">{story()}</p>
+          <Show when={props.page.detail?.background}>
+            <p class="mt-5 max-w-[68ch] whitespace-pre-line text-muted">{props.page.detail?.background}</p>
+          </Show>
+        </Section>
+      )}
+    </Show>
+  )
+}
+
+/** What the owner did in a game. */
+function Play(props: { card: TitleData['card'] }) {
+  return (
+    <Show when={props.card.activity}>
+      {(activity) => (
+        <>
+          <Section id="play-history" title="Play history">
+            <PlayHistory appId={activity().appId} />
+          </Section>
+          <Show when={activity().achievements + activity().unlocked > 0}>
+            <Section id="achievements" title="Achievements">
+              <Achievements summary={activity()} />
+            </Section>
+          </Show>
+        </>
+      )}
+    </Show>
   )
 }
 

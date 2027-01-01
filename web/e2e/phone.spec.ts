@@ -1,6 +1,8 @@
 import { expect, menu, test } from './test'
 
 test('no page scrolls sideways', async ({ page, kronoir }) => {
+  const width = 360
+  await page.setViewportSize({ width, height: 780 })
   const game = (await kronoir.titles('game')).find((item) => item.activity)!
   const settings = ['appearance', 'views', 'ratings', 'jobs', 'account', 'connections', 'about']
   const paths = [
@@ -15,7 +17,10 @@ test('no page scrolls sideways', async ({ page, kronoir }) => {
   for (const path of paths) {
     await page.goto(path)
     await expect(page.getByRole('heading').first()).toBeVisible()
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    // The box above the pictures points at the one that is chosen, here the last in its row.
+    if (path === `/game/${game.id}`) await page.locator('.achievement-piece').nth(5).tap()
+    // A phone zooms out until everything fits, and `innerWidth` with it.
+    const extra = (await page.evaluate(() => document.documentElement.scrollWidth)) - width
     expect(extra, `${path} is ${extra}px too wide`).toBeLessThanOrEqual(0)
   }
 })

@@ -8,10 +8,6 @@ import { tierOf } from './play-figures'
 export const tierOfUnlocked = (achievement: AchievementCard) =>
   achievement.unlocked ? tierOf(achievement.rarity) : undefined
 
-/** Whether it is unlocked, and only few players can say that. */
-export const isSpecial = (achievement: AchievementCard) =>
-  ['unique', 'elite'].includes(tierOfUnlocked(achievement) ?? '')
-
 export const achievementName = (achievement: AchievementCard) =>
   achievement.secret ? 'Hidden achievement' : (achievement.title ?? achievement.key)
 
@@ -21,9 +17,6 @@ export const achievementText = (achievement: AchievementCard) =>
 const percent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
 export const exactShare = (share: number) => `${percent.format(share)}%`
-
-export const rarityText = (achievement: AchievementCard) =>
-  achievement.rarity === null ? null : `${exactShare(achievement.rarity)} of players have it`
 
 export const unlockText = (achievement: AchievementCard) => {
   if (!achievement.unlocked) return 'Locked'
@@ -40,7 +33,7 @@ export function AchievementIcon(props: { appId: number; achievement: Achievement
     `/api/activity/${props.appId}/achievements/image?key=${encodeURIComponent(props.achievement.key)}`
   const [failed, setFailed] = createSignal<string | null>(null)
   const tier = () => tierOfUnlocked(props.achievement)
-  const special = () => isSpecial(props.achievement)
+  const special = () => tier() === 'unique' || tier() === 'elite'
   return (
     <span
       class={cn('achievement', props.class)}

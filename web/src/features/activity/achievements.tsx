@@ -1,177 +1,180 @@
-import { useInfiniteQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, Show } from 'solid-js'
-import { achievementsQuery } from '~/api/queries'
+import { useInfiniteQuery, useQuery } from '@tanstack/solid-query'
+import { createEffect, createMemo, createSignal, flush, For, Show, untrack } from 'solid-js'
+import { achievementsQuery, activityQuery } from '~/api/queries'
 import type { AchievementCard, ActivitySummary } from '~/api/types'
 import { Async, Skeleton } from '~/components/shell/page'
 import { Button } from '~/components/ui/button'
 import { IconChoice } from '~/components/ui/icon-choice'
 import { playtime } from '~/features/progress/labels'
-import {
-  AchievementIcon,
-  achievementName,
-  achievementText,
-  isSpecial,
-  rarityText,
-  tierOfUnlocked,
-  unlockText,
-} from './achievement'
+import { AchievementIcon, achievementName, achievementText, tierOfUnlocked, unlockText } from './achievement'
+import { AchievementGrid } from './achievement-grid'
 import { Figure } from './play-history'
-
-const STEP = 12
+import { percent, totalOf } from './play-parts'
+import { ExactShare, Tiers } from './rarity'
 
 const layouts = [
-  { value: 'list', label: 'List', icon: 'icon-[lucide--list]' },
   { value: 'grid', label: 'Grid', icon: 'icon-[lucide--layout-grid]' },
+  { value: 'list', label: 'List', icon: 'icon-[lucide--list]' },
 ] as const
 
 export function Achievements(props: { summary: ActivitySummary }) {
-  const share = () =>
-    props.summary.achievements
-      ? Math.min(100, (props.summary.unlocked / props.summary.achievements) * 100)
-      : 0
   const perUnlock = () =>
     props.summary.unlocked ? props.summary.playtimeSeconds / props.summary.unlocked : null
   return (
     <>
       <dl class="flex flex-wrap gap-x-10 gap-y-5">
-        <Figure label="Unlocked" value={`${props.summary.unlocked} of ${props.summary.achievements}`} />
-        <Figure label="Completion" value={`${Math.floor(share())}%`} />
+        <Figure
+          label="Unlocked"
+          value={`${props.summary.unlocked} of ${totalOf(props.summary)}`}
+          class="text-trophy"
+        />
+        <Figure label="Completion" value={`${percent(props.summary)}%`} />
         <Show when={perUnlock()}>
           {(seconds) => <Figure label="Time per unlock" value={playtime(seconds())} />}
         </Show>
       </dl>
-      <div
-        class="mt-5 h-1.5 rounded-full bg-wash-strong"
-        role="progressbar"
-        aria-label="Achievements unlocked"
-        aria-valuemin={0}
-        aria-valuemax={props.summary.achievements}
-        aria-valuenow={props.summary.unlocked}
-      >
-        <span
-          class="block h-full rounded-full bg-finished transition-[width] duration-500 ease-out"
-          style={{ width: `${share()}%` }}
-        />
-      </div>
       <Async problem="The achievements could not be loaded" fallback={<Skeleton class="mt-8 h-64" />}>
-        <List appId={props.summary.appId} />
+        <Rarities summary={props.summary} />
+        <List summary={props.summary} />
       </Async>
     </>
   )
 }
 
-function List(props: { appId: number }) {
-  const [layout, setLayout] = createSignal<(typeof layouts)[number]['value']>('list')
-  const [count, setCount] = createSignal(STEP)
-  const unlocked = useInfiniteQuery(() => achievementsQuery(props.appId, 'unlocked'))
-  const locked = useInfiniteQuery(() => achievementsQuery(props.appId, 'locked'))
+function Rarities(props: { summary: ActivitySummary }) {
+  const query = useQuery(() => activityQuery(props.summary.appId))
+  return (
+    <div class="@container mt-5">
+      <Tiers summary={props.summary} rarities={query.data.rarities} />
+    </div>
+  )
+}
+
+/** How many are on a page. The grid can be made longer by as many, and its columns divide them evenly. */
+const STEP = { grid: 12, list: 8 }
+
+function List(props: { summary: ActivitySummary }) {
+  const appId = () => props.summary.appId
+  const [layout, setLayout] = createSignal<keyof typeof STEP>('grid')
+  const step = () => STEP[layout()]
+  const [gridSize, setGridSize] = createSignal(STEP.grid)
+  const size = () => (layout() === 'grid' ? gridSize() : STEP.list)
+  /** The first one that is shown, which stays in sight when the layout changes. */
+  const [at, setAt] = createSignal(0)
+  const unlocked = useInfiniteQuery(() => achievementsQuery(appId(), 'unlocked'))
+  const locked = useInfiniteQuery(() => achievementsQuery(appId(), 'locked'))
   const loaded = createMemo((): AchievementCard[] => [
     ...unlocked.data.pages.flatMap((page) => page.items),
     // Locked ones follow once every unlocked one is there.
     ...(unlocked.hasNextPage ? [] : locked.data.pages.flatMap((page) => page.items)),
   ])
-  const more = () => loaded().length > count() || unlocked.hasNextPage || locked.hasNextPage
-  const showMore = async () => {
-    const wanted = count() + STEP
-    if (loaded().length < wanted) {
-      if (unlocked.hasNextPage) await unlocked.fetchNextPage()
-      else if (locked.hasNextPage) await locked.fetchNextPage()
-    }
-    setCount(wanted)
+  const isMore = () => unlocked.hasNextPage || locked.hasNextPage
+  const total = () => (isMore() ? Math.max(props.summary.achievements, loaded().length + 1) : loaded().length)
+  const start = () => at() - (at() % step())
+  const end = () => Math.min(start() + size(), total())
+  const items = createMemo(() => loaded().slice(start(), end()))
+  const loadNext = () => void (unlocked.hasNextPage ? unlocked : locked).fetchNextPage()
+  // Always some more than are shown, so that the next ones are there at once.
+  createEffect(
+    () => (isMore() && loaded().length < end() + size() ? loaded().length : null),
+    (known) => {
+      if (known !== null) untrack(loadNext)
+    },
+  )
+  let foot: HTMLDivElement | undefined
+  const showLess = () => {
+    const before = foot!.getBoundingClientRect().top
+    setGridSize(STEP.grid)
+    flush()
+    // What was below the grid would otherwise move away from under the pointer.
+    window.scrollBy({ top: foot!.getBoundingClientRect().top - before, behavior: 'instant' })
   }
   return (
     <Show
       when={loaded().length > 0}
       fallback={<p class="mt-8 text-muted">This game has no achievements yet.</p>}
     >
-      <IconChoice label="View" class="ml-auto mt-6" value={layout()} options={layouts} onChange={setLayout} />
+      <div class="mt-6 flex items-center gap-1">
+        <Show when={total() > step()}>
+          <div class="-ml-2 flex items-center gap-1" role="group" aria-label="Pages of achievements">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Previous achievements"
+              disabled={start() === 0}
+              onClick={() => setAt(Math.max(0, start() - size()))}
+            >
+              <i class="icon-[lucide--chevron-left] size-4.5" aria-hidden="true" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Next achievements"
+              disabled={end() >= total()}
+              onClick={() => setAt(start() + size())}
+            >
+              <i class="icon-[lucide--chevron-right] size-4.5" aria-hidden="true" />
+            </Button>
+          </div>
+          <p class="figures text-[0.8125rem] text-muted" aria-live="polite">
+            {start() + 1}–{end()} of {total()}
+          </p>
+        </Show>
+        <IconChoice label="View" class="ml-auto" value={layout()} options={layouts} onChange={setLayout} />
+      </div>
       <Show
-        when={layout() === 'list'}
-        fallback={<Grid appId={props.appId} items={loaded().slice(0, count())} />}
+        when={layout() === 'grid'}
+        fallback={
+          <ul class="mt-2 divide-y border-y">
+            <For each={items()} keyed={(item) => item.key}>
+              {(item) => <Row appId={appId()} achievement={item()} />}
+            </For>
+          </ul>
+        }
       >
-        <ul class="mt-2 divide-y border-y">
-          <For each={loaded().slice(0, count())} keyed={(item) => item.key}>
-            {(item) => (
-              <li class="grid grid-cols-[3.5rem_1fr] items-center gap-x-5 gap-y-1 py-4 sm:grid-cols-[3.5rem_1fr_auto]">
-                <AchievementIcon
-                  appId={props.appId}
-                  achievement={item()}
-                  class="row-span-2 w-14 sm:row-span-1"
-                />
-                <div class="min-w-0">
-                  <h3 class={['font-medium', { 'text-muted': !item().unlocked }]}>
-                    {achievementName(item())}
-                  </h3>
-                  <Show when={achievementText(item())}>
-                    <p class="mt-0.5 text-sm text-muted">{achievementText(item())}</p>
-                  </Show>
-                </div>
-                <p class="col-start-2 text-[0.8125rem] text-muted sm:col-start-3 sm:text-right">
-                  <span class="block">{unlockText(item())}</span>
-                  <Show when={rarityText(item())}>
-                    <span class={['block', { 'font-medium text-foreground': isSpecial(item()) }]}>
-                      {rarityText(item())}
-                    </span>
-                  </Show>
-                </p>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
-      <Show when={more()}>
-        <Button
-          variant="outline"
-          class="mt-5"
-          disabled={unlocked.isFetchingNextPage || locked.isFetchingNextPage}
-          onClick={() => void showMore()}
-        >
-          Show more
-        </Button>
+        <AchievementGrid appId={appId()} items={items()} />
+        <div ref={(element) => (foot = element)} class="mt-5 flex gap-2 empty:hidden">
+          <Show when={end() < total()}>
+            <Button variant="outline" onClick={() => setGridSize(size() + STEP.grid)}>
+              Show more
+            </Button>
+          </Show>
+          <Show when={size() > STEP.grid}>
+            <Button variant="ghost" onClick={showLess}>
+              Show less
+            </Button>
+          </Show>
+        </div>
       </Show>
     </Show>
   )
 }
 
-/** Pictures only; the chosen one is described above them. */
-function Grid(props: { appId: number; items: readonly AchievementCard[] }) {
-  const [chosen, setChosen] = createSignal<string | null>(null)
-  const shown = createMemo(() => props.items.find((item) => item.key === chosen()) ?? props.items[0])
+function Row(props: { appId: number; achievement: AchievementCard }) {
   return (
-    <>
-      <div class="mt-2 min-h-16 border-t pt-4" aria-live="polite">
-        <Show when={shown()}>
-          {(item) => (
-            <>
-              <p>
-                <span class="font-medium">{achievementName(item())}</span>{' '}
-                <span class="text-muted">{achievementText(item())}</span>
-              </p>
-              <p class="mt-0.5 text-[0.8125rem] text-muted">
-                {[unlockText(item()), rarityText(item())].filter(Boolean).join(', ')}
-              </p>
-            </>
-          )}
+    <li class="grid grid-cols-[3.5rem_1fr] items-center gap-x-5 gap-y-1 py-4 sm:grid-cols-[3.5rem_1fr_auto]">
+      <AchievementIcon
+        appId={props.appId}
+        achievement={props.achievement}
+        class="row-span-2 w-14 sm:row-span-1"
+      />
+      <div class="min-w-0">
+        <h3 class={['font-medium', { 'text-muted': !props.achievement.unlocked }]}>
+          {achievementName(props.achievement)}
+        </h3>
+        <Show when={achievementText(props.achievement)}>
+          <p class="mt-0.5 text-sm text-muted">{achievementText(props.achievement)}</p>
         </Show>
       </div>
-      <div class="isolate mt-4 grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-3">
-        <For each={props.items} keyed={(item) => item.key}>
-          {(item) => (
-            <button
-              type="button"
-              aria-label={achievementName(item())}
-              aria-pressed={shown()?.key === item().key ? 'true' : 'false'}
-              // The smoke of a unique one stays behind its neighbours.
-              class={['rounded-xs', { 'relative -z-1': tierOfUnlocked(item()) === 'unique' }]}
-              onPointerEnter={() => setChosen(item().key)}
-              onFocus={() => setChosen(item().key)}
-              onClick={() => setChosen(item().key)}
-            >
-              <AchievementIcon appId={props.appId} achievement={item()} />
-            </button>
-          )}
-        </For>
+      {/* As wide as the longest pill, or the text would move when it changes. */}
+      <div class="col-start-2 text-[0.8125rem] text-muted sm:col-start-3 sm:min-w-36 sm:text-right">
+        <p>{unlockText(props.achievement)}</p>
+        <Show when={props.achievement.rarity !== null}>
+          <div class="mt-1 flex sm:justify-end" data-tier={tierOfUnlocked(props.achievement)}>
+            <ExactShare share={props.achievement.rarity!} />
+          </div>
+        </Show>
       </div>
-    </>
+    </li>
   )
 }

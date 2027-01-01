@@ -669,13 +669,16 @@ async fn main() -> Result<()> {
             let entries = demo.add_period(period, next_id, count).await?;
             next_id += count + 3;
             for (index, (id, date)) in entries.iter().enumerate() {
-                // Older periods are nearly settled, the current one is not.
+                // Older periods are nearly settled, the current one is not. Something
+                // is in progress from the one before, or there would be next to nothing
+                // while a period is young.
                 let status = match (back, index % 10) {
                     (0, 0 | 4) => Status::Watching,
                     (0, 1 | 7) => Status::Skipped,
                     (0, 2) => Status::Stashed,
                     (0, 3) if *date <= today => Status::Finished,
                     (0, _) => continue,
+                    (1, 1 | 4) => Status::Watching,
                     (1, 9) => continue,
                     (_, 0 | 3 | 6) => Status::Finished,
                     (_, 5) => Status::Dropped,
@@ -684,11 +687,12 @@ async fn main() -> Result<()> {
                 };
                 let days_ago = i64::from(back) * 38 + (index as i64 * 7) % 30;
                 demo.track(media, *id, status, days_ago, *date).await?;
-                if media == Media::Game && status == Status::Watching && index % 7 < 5 {
-                    let played = match index {
-                        4 => Played::JustBegun,
-                        10 => Played::WithoutAchievements,
-                        14 => Played::NothingUnlocked,
+                let released = *date <= today;
+                if media == Media::Game && status == Status::Watching && released && index % 7 < 5 {
+                    let played = match (back, index) {
+                        (1, 1) => Played::JustBegun,
+                        (1, 4) => Played::WithoutAchievements,
+                        (1, 11) => Played::NothingUnlocked,
                         _ => Played::ForYears,
                     };
                     demo.play(*id, played).await?;
