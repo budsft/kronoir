@@ -488,3 +488,44 @@ test('a list says how many titles its limit leaves out', async ({ page, kronoir 
   await page.getByRole('link', { name: 'Change the limit' }).click()
   await expect(page.getByRole('heading', { name: 'Games settings' })).toBeVisible()
 })
+
+test('a cover that was refused is asked for again, in every view', async ({ page, kronoir }) => {
+  // Each of the four views waits for a moment before it asks again.
+  test.slow()
+  // The browser tells about each refusal.
+  expectConsole('503')
+  const picture = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  )
+  // Covers are on another server in real life, which here refuses each the first time.
+  const asked = new Set<string>()
+  await page.route('**/api/progress/movie?*', async (route) => {
+    const response = await route.fetch()
+    const list = (await response.json()) as ProgressPage
+    for (const item of list.main.items) item.imageUrl = `https://covers.test/${item.id}.png`
+    await route.fulfill({ response, json: list })
+  })
+  await page.route('https://covers.test/**', async (route) => {
+    const again = asked.has(route.request().url())
+    asked.add(route.request().url())
+    await route.fulfill(again ? { contentType: 'image/png', body: picture } : { status: 503 })
+  })
+  const loaded = () =>
+    page
+      .locator('article img')
+      .evaluateAll(
+        (images) =>
+          images.length > 0 && images.every((image) => (image as HTMLImageElement).naturalWidth > 0),
+      )
+  for (const view of ['poster', 'compact', 'glass', 'boxes'] as const) {
+    asked.clear()
+    await kronoir.settings({
+      shelves: { movie: { progress: { views: { current: view }, limits: { current: 2 } } } },
+    })
+    await page.goto('/movie/progress')
+    await expect(page.locator('article').first()).toBeVisible()
+    await expect.poll(loaded, { message: view }).toBe(true)
+    expect(asked.size, view).toBeGreaterThan(0)
+  }
+})

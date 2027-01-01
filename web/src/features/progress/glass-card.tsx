@@ -1,7 +1,8 @@
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
 import type { GlassSettings, ProgressItem } from '~/api/types'
 import { OnAirBadge } from '~/components/on-air'
 import { openPeek } from '~/features/title/peek-state'
+import { createPicture } from '~/lib/picture'
 import { cardLabel, TimelineLink } from './cards'
 import { Cracks, Gleam, Outcome } from './outcome'
 import { playtime } from './labels'
@@ -19,21 +20,13 @@ export function GlassCard(props: {
   look?: GlassSettings
 }) {
   let front!: HTMLDivElement
-  const [failed, setFailed] = createSignal<string | null>(null)
+  const picture = createPicture(() => props.item.imageUrl)
   const glass = () => props.look ?? glassOf(props.item.media)
-  const image = () => (props.item.imageUrl === failed() ? null : props.item.imageUrl)
   const treatment = createMemo(() => treatmentOf(glass(), props.item.media, props.item.id))
   const Art = (art: { class?: string }) => (
-    <Show when={image()} fallback={<span class={['glass-blank bg-tint', art.class]} />}>
+    <Show when={picture.shown()} fallback={<span class={['glass-blank bg-tint', art.class]} />}>
       {(src) => (
-        <img
-          class={art.class}
-          src={src()}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(src())}
-        />
+        <img class={art.class} src={src()} alt="" loading="lazy" decoding="async" onError={picture.failed} />
       )}
     </Show>
   )
