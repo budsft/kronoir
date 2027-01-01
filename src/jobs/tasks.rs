@@ -135,6 +135,13 @@ impl Jobs {
     }
 
     async fn refresh_games(&self, run: &Run) -> Result<String> {
+        // Most were started when their sessions arrived, unless IGDB did not answer.
+        let started = match self.sync.start_played_games().await? {
+            0 => String::new(),
+            started => {
+                format!("{} started, because you played. ", count(started, "game was", "games were"))
+            }
+        };
         let due = self.sync.followed(Media::Game).await?;
         run.expect(due.len());
         for batch in due.chunks(igdb::BATCH) {
@@ -151,7 +158,7 @@ impl Jobs {
         // Only now, because the details tell which app a game is.
         let covers = self.sync.due_covers().await?;
         if covers.is_empty() {
-            return Ok(news);
+            return Ok(format!("{started}{news}"));
         }
         run.expect(due.len() + covers.len());
         for batch in covers.chunks(steamgriddb::BATCH) {
@@ -165,7 +172,7 @@ impl Jobs {
                 Err(error) => run.failed(batch.len(), count(batch.len(), "cover", "covers"), error),
             }
         }
-        Ok(format!("{news} {} looked up.", count(covers.len(), "cover was", "covers were")))
+        Ok(format!("{started}{news} {} looked up.", count(covers.len(), "cover was", "covers were")))
     }
 
     async fn refresh_steam_reviews(&self, run: &Run) -> Result<String> {

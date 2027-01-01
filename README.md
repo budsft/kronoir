@@ -13,7 +13,7 @@ Kronoir shows what comes out, day by day. Watch or play what interests you, skip
 - **Progress** as compact cards, posters, blocks of glass or boxes on a shelf, for what you are watching, have stashed, look forward to and completed.
 - **Title pages** in the colours of the cover, with scores from MyAnimeList, TMDB, IMDb, Rotten Tomatoes, Metacritic, IGDB and Steam next to your own review.
 - **Themes** in dark, true black, light, Plum and Breeze, and covers as large as you like them.
-- **Play time and achievements** for Steam games, sent by [Krotrek](https://github.com/budsft/krotrek). It needs a token from *Settings, Connections*.
+- **Play time and achievements** for Steam games, sent by [Krotrek](https://github.com/budsft/krotrek). What you play is added to your games. It needs a token from *Settings, Connections*.
 - **Jobs** that keep dates, scores and timelines current. You can reschedule, run or switch off each of them.
 
 It is one program with one SQLite file, for one person.

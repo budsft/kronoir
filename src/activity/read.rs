@@ -34,6 +34,29 @@ pub struct GameSummary {
     pub unlocked_achievement_count: i64,
 }
 
+/// An app on Steam that was played.
+#[derive(Debug, sqlx::FromRow)]
+pub struct Played {
+    pub app_id: i64,
+    /// When its first known session began.
+    pub first_at: i64,
+}
+
+/// What was played since an instant.
+pub async fn played_since(db: &Db, since: i64) -> Result<Vec<Played>> {
+    Ok(sqlx::query_as(
+        "SELECT CAST(g.source_game_id AS INTEGER) AS app_id,
+                MIN(s.ended_at - s.duration_seconds * 1000) AS first_at
+           FROM activity_games g JOIN play_sessions s ON s.game_id = g.id
+          WHERE g.source = 'steam'
+          GROUP BY g.id HAVING MAX(s.ended_at) >= ?1
+          ORDER BY MAX(s.ended_at)",
+    )
+    .bind(since)
+    .fetch_all(&db.read)
+    .await?)
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameList {

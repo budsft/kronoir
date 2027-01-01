@@ -305,6 +305,23 @@ pub async fn find(db: &Db, media: Media, id: i64) -> Result<Option<TitleRow>> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(query)).bind(media).bind(id).fetch_optional(&db.read).await?)
 }
 
+/// The game that is an app on Steam. One in the library goes first, and then the
+/// one that has it as its best match.
+pub async fn of_steam_app(db: &Db, app_id: i64) -> Result<Option<i64>> {
+    Ok(sqlx::query_scalar(
+        "SELECT t.external_id FROM titles t
+           LEFT JOIN library l ON l.media = t.media AND l.external_id = t.external_id
+          WHERE t.media = 'game' AND (t.steam_app_id = ?1
+                OR ?1 IN (SELECT value FROM json_each(t.meta, '$.steamAppIds')))
+          ORDER BY COALESCE(l.status, 'planned') IN ('planned', 'skipped'), t.steam_app_id IS NOT ?1,
+                   t.external_id
+          LIMIT 1",
+    )
+    .bind(app_id)
+    .fetch_optional(&db.read)
+    .await?)
+}
+
 /// Ids as one JSON parameter, for `IN (SELECT value FROM json_each(?))`.
 pub(crate) fn id_list(ids: &[i64]) -> String {
     serde_json::to_string(ids).unwrap_or_else(|_| "[]".into())

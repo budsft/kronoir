@@ -280,6 +280,29 @@ impl Igdb {
             .collect())
     }
 
+    /// The game that is an app on Steam, if IGDB knows it.
+    pub async fn by_steam_app(
+        &self,
+        lane: Lane,
+        app_id: i64,
+    ) -> Result<Option<(Title, Detail)>, ProviderError> {
+        // 1 is Steam. The two conditions may be met by different stores of a game,
+        // so what comes back is looked at again.
+        let body = format!(
+            "fields {DETAIL_FIELDS}; where external_games.uid = \"{app_id}\" \
+             & external_games.external_game_source = 1; limit {SEARCH_LIMIT};"
+        );
+        let rows: Vec<Value> = self.query(lane, "games", body).await?;
+        let mut games: Vec<Game> = rows
+            .into_iter()
+            .filter_map(|row| serde_json::from_value::<Game>(row).ok())
+            .filter(|game| game.steam_apps().any(|(id, _)| id == app_id))
+            .collect();
+        // The game itself goes before a bundle or an edition with the same app.
+        games.sort_by_key(|game| !game.is_listed());
+        Ok(games.into_iter().find_map(|game| Some((game.title()?, game.detail()))))
+    }
+
     pub async fn search(&self, lane: Lane, query: &str) -> Result<Vec<(Title, Detail)>, ProviderError> {
         // JSON's string syntax is also the query language's.
         let text = Value::from(query);

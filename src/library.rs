@@ -224,6 +224,32 @@ impl Library {
         Ok(entry)
     }
 
+    /// Starts a game because it was played. What the owner decided about it after
+    /// that first time stands, or the next session would undo it. Returns whether
+    /// the game was started.
+    pub async fn start_played(&self, id: i64, first_played_at: i64) -> Result<bool> {
+        let mut tx = self.db.write().await?;
+        let started = sqlx::query(
+            "INSERT INTO library(media, external_id, status, added_at, started_at, updated_at)
+             VALUES ('game', ?1, 'watching', ?2, ?3, ?2)
+             ON CONFLICT(media, external_id) DO UPDATE SET
+                 status = excluded.status, started_at = excluded.started_at, updated_at = excluded.updated_at
+              WHERE library.status IN ('planned', 'skipped') AND library.updated_at < excluded.started_at",
+        )
+        .bind(id)
+        .bind(now_ms())
+        .bind(first_played_at)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected()
+            > 0;
+        tx.commit().await?;
+        if started {
+            self.changed(Media::Game).await;
+        }
+        Ok(started)
+    }
+
     /// Removes the review and keeps the status.
     pub async fn delete_review(&self, media: Media, id: i64) -> Result<()> {
         let mut tx = self.db.write().await?;
