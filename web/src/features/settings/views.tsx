@@ -1,5 +1,5 @@
 import { For, Loading } from 'solid-js'
-import type { CoverSize, DialogLook, Tab } from '~/api/types'
+import type { CoverSize, DialogLook, LandingLook, Tab } from '~/api/types'
 import { layoutOptions } from '~/features/progress/looks'
 import { changeSettings, settings } from '~/lib/session'
 import { BoxFields, GlassFields } from './looks'
@@ -9,6 +9,7 @@ import {
   CompactPreview,
   DialogPreview,
   GlassPreview,
+  LandingPreview,
   PosterPreview,
   SizePreview,
 } from './previews'
@@ -43,6 +44,15 @@ const dialogLooks: readonly { value: DialogLook; label: string; description: str
   { value: 'column', label: 'Side column', description: 'The buttons are below the cover.' },
   { value: 'letterhead', label: 'Letterhead', description: 'The name leads, with a small cover beside it.' },
   { value: 'overhang', label: 'Overhang', description: 'The cover reaches over the edge.' },
+]
+
+const landingLooks: readonly { value: LandingLook; label: string; description: string }[] = [
+  { value: 'heartbeat', label: 'Heartbeat', description: 'Two beats, and two quieter ones.' },
+  { value: 'date', label: 'From the date', description: 'A line leads from the day to the cover.' },
+  { value: 'light', label: 'Own light', description: 'The cover shines in its own colours.' },
+  { value: 'wave', label: 'Wave', description: 'The covers around it give way.' },
+  { value: 'down', label: 'Set down', description: 'It is lifted out and put back.' },
+  { value: 'trace', label: 'Drawn around', description: 'A light runs once around the edge.' },
 ]
 
 export function Views() {
@@ -81,6 +91,15 @@ export function Views() {
         </Rows>
         <Loading>
           <SizePreview />
+        </Loading>
+      </Group>
+      <Group
+        title="Landing on a timeline"
+        description="How a title is pointed out when you go to its day, such as from Progress or a search."
+      >
+        <LandingLooks />
+        <Loading>
+          <LandingPreview look={layout().landing} />
         </Loading>
       </Group>
       <Group
@@ -161,6 +180,30 @@ export function Views() {
         <BoxFields value={layout().boxes} onChange={(boxes) => void changeSettings({ layout: { boxes } })} />
       </Group>
     </>
+  )
+}
+
+function LandingLooks() {
+  return (
+    <fieldset class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <legend class="sr-only">Landing on a timeline</legend>
+      <For each={landingLooks}>
+        {(look) => (
+          <label class="relative cursor-pointer rounded-lg border px-4 py-3 outline-offset-2 outline-highlight transition-colors hover:bg-wash has-checked:bg-wash has-checked:outline-2 has-focus-visible:outline-4">
+            <input
+              type="radio"
+              name="landing-look"
+              class="unseen-input"
+              value={look.value}
+              checked={settings().layout.landing === look.value}
+              onChange={() => void changeSettings({ layout: { landing: look.value } })}
+            />
+            <span class="block text-sm font-medium">{look.label}</span>
+            <span class="mt-0.5 block text-[0.8125rem] text-muted">{look.description}</span>
+          </label>
+        )}
+      </For>
+    </fieldset>
   )
 }
 

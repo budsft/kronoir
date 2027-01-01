@@ -6,6 +6,8 @@ import { SteamScore } from '~/components/steam-score'
 import { openPeek } from '~/features/title/peek-state'
 import { changeStatus } from '~/lib/library'
 import { isSettled, statusColor } from '~/lib/media'
+import { settings } from '~/lib/session'
+import { LandingCover } from './landing-cover'
 import { cardCredit } from './model'
 
 /** One arrival: opens the title, and tracks or skips it without opening. */
@@ -15,15 +17,18 @@ export function TimelineCard(props: { item: TitleCard; eager?: boolean; highligh
   return (
     <article class="group relative min-w-0" data-title={props.item.id}>
       {/* Above the button that covers the card, and only its actions can be pressed. */}
-      <div
+      <LandingCover
         ref={(element) => (cover = element)}
-        class={['pointer-events-none relative z-10 rounded-md lit', { arrival: props.highlighted ?? false }]}
+        landing={props.highlighted ? settings().layout.landing : null}
+        image={props.item.imageUrl}
+        class="pointer-events-none"
       >
         <Cover
           src={props.item.imageUrl}
           title={props.item.title}
           tint={props.item.tint}
-          dimmed={isSettled(props.item.status)}
+          // In full colour while it is pointed out.
+          dimmed={isSettled(props.item.status) && !props.highlighted}
           eager={props.eager}
         />
         <Show when={planned()}>
@@ -44,7 +49,7 @@ export function TimelineCard(props: { item: TitleCard; eager?: boolean; highligh
             item={props.item}
           />
         </Show>
-      </div>
+      </LandingCover>
       <div class="mt-3 flex items-start gap-2.5">
         <h3 class="min-w-0 flex-1 text-sm font-medium leading-snug">
           <button

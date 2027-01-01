@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, For } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, onCleanup } from 'solid-js'
 import { overviewQuery } from '~/api/queries'
-import type { BoxSettings, DialogLook, GlassSettings, Media, ProgressItem } from '~/api/types'
+import type { BoxSettings, DialogLook, GlassSettings, LandingLook, Media, ProgressItem } from '~/api/types'
 import { BoxShelves } from '~/features/progress/box-shelves'
 import { CompactCard } from '~/features/progress/compact-card'
 import { GlassCard } from '~/features/progress/glass-card'
 import { PosterCard } from '~/features/progress/poster-card'
+import { landAround, LANDING_TIME } from '~/features/timeline/landing'
+import { LandingCover } from '~/features/timeline/landing-cover'
 import { Cover } from '~/components/cover'
+import { Button } from '~/components/ui/button'
 import { today } from '~/lib/clock'
 import { coverWidth } from '~/lib/covers'
 
@@ -84,6 +87,67 @@ export function SizePreview() {
           </div>
         )}
       </For>
+    </div>
+  )
+}
+
+/** A day of a timeline, on which the middle title is pointed out in the chosen way. */
+export function LandingPreview(props: { look: LandingLook }) {
+  const items = usePreviewItems()
+  const [landing, setLanding] = createSignal<LandingLook | null>(null)
+  let middle!: HTMLDivElement
+  let frame = 0
+  let pointing: ReturnType<typeof setTimeout> | undefined
+  let clear = () => {}
+  const stop = () => {
+    cancelAnimationFrame(frame)
+    clearTimeout(pointing)
+    clear()
+    clear = () => {}
+  }
+  onCleanup(stop)
+  const play = (look: LandingLook) => {
+    stop()
+    setLanding(null)
+    // It begins anew only after it was gone for a moment.
+    frame = requestAnimationFrame(() => {
+      setLanding(look)
+      clear = landAround(middle, look)
+      pointing = setTimeout(() => {
+        stop()
+        setLanding(null)
+      }, LANDING_TIME)
+    })
+  }
+  createEffect(() => props.look, play, { defer: true })
+  return (
+    <div class="mt-7 flex flex-wrap items-end gap-x-10 gap-y-5">
+      <div data-day class="flex gap-8 max-sm:gap-5" aria-hidden="true">
+        <header>
+          <p class="display figures text-6xl">{Number(today().slice(8))}</p>
+        </header>
+        <div class="flex gap-4">
+          <For each={items()} keyed={(item) => `${item.media}-${item.id}`}>
+            {(item, index) => (
+              <div
+                ref={(element) => {
+                  if (index() === 1) middle = element
+                }}
+                data-title
+                class="w-[clamp(3.5rem,18vw,6.5rem)]"
+              >
+                <LandingCover landing={index() === 1 ? landing() : null} image={item().imageUrl}>
+                  <Cover src={item().imageUrl} title="" tint={item().tint} />
+                </LandingCover>
+              </div>
+            )}
+          </For>
+        </div>
+      </div>
+      <Button variant="outline" size="sm" onClick={() => play(props.look)}>
+        <i class="icon-[lucide--play] size-3.5" aria-hidden="true" />
+        Play
+      </Button>
     </div>
   )
 }
