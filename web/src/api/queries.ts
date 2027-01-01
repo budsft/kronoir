@@ -53,6 +53,24 @@ export const queryClient = new QueryClient({
   },
 })
 
+/**
+ * While something is read again, Solid would hold back every change on the page
+ * that has to do with it until the answer is there. On a slow connection not
+ * even a dialog could be closed. The query library causes that only as long as
+ * the data is the same object as when the reading began, so it gets a copy. A
+ * page that has no data yet still waits for it.
+ */
+queryClient.getQueryCache().subscribe((event) => {
+  if (event.type !== 'updated' || event.action.type !== 'fetch') return
+  const { query } = event
+  // Afterwards, because the library is only now taking down what it starts with.
+  queueMicrotask(() => {
+    const { data, fetchStatus } = query.state
+    if (data === undefined || fetchStatus === 'idle') return
+    query.setState({ data: Array.isArray(data) ? [...(data as unknown[])] : { ...data } })
+  })
+})
+
 export const overviewQuery = () =>
   queryOptions({
     queryKey: ['overview'],
