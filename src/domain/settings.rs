@@ -266,6 +266,15 @@ pub struct ShelfSettings {
     pub progress: ProgressSettings,
 }
 
+/// What happens with the play sessions that Krotrek sends.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActivitySettings {
+    /// A game that is played goes into progress.
+    pub start_played: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "types.ts"))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -274,6 +283,7 @@ pub struct Settings {
     pub layout: LayoutSettings,
     pub ratings: RatingSettings,
     pub timeline: TimelineSettings,
+    pub activity: ActivitySettings,
     pub shelves: Shelves,
 }
 
@@ -454,6 +464,7 @@ impl Default for Settings {
             layout: LayoutSettings::default(),
             ratings: RatingSettings::default(),
             timeline: TimelineSettings::default(),
+            activity: ActivitySettings { start_played: true },
             shelves: Shelves {
                 anime: ShelfSettings::defaults(Media::Anime),
                 tv: ShelfSettings::defaults(Media::Tv),

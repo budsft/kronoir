@@ -7,11 +7,12 @@ import { Async, Skeleton } from '~/components/shell/page'
 import { Button } from '~/components/ui/button'
 import { Field, Input } from '~/components/ui/field'
 import { Select } from '~/components/ui/select'
+import { SwitchRow } from '~/components/ui/switch'
 import { now } from '~/lib/clock'
 import { copy } from '~/lib/copy'
 import { formatInstant, since } from '~/lib/dates'
 import { notify, notifyError } from '~/lib/notify'
-import { bootstrap } from '~/lib/session'
+import { bootstrap, changeSettings, settings } from '~/lib/session'
 import { Group } from './parts'
 
 const scopes: readonly { value: Scope; label: string; description: string }[] = [
@@ -36,6 +37,14 @@ export function Connections() {
           </li>
           <li>Test the connection there. Your next session shows up on the game’s page.</li>
         </ol>
+        <div class="mt-5 max-w-xl border-t pt-2">
+          <SwitchRow
+            label="Add the games I play"
+            description="A game goes to Playing once you play it. One that is stashed or completed stays there, and one you reset or skip after playing it stays out."
+            checked={settings().activity.startPlayed}
+            onChange={(startPlayed) => void changeSettings({ activity: { startPlayed } })}
+          />
+        </div>
       </Group>
       <Group title="Tokens" description="Let other programs use the activity API. A token is shown once.">
         <CreateToken />

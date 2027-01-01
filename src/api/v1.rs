@@ -119,6 +119,11 @@ async fn sync_progress(
     if new > 0 {
         app.events.send(Event::Activity);
     }
+    if stored.sessions.inserted > 0
+        && let Some(last) = upload.sessions.iter().map(|session| session.ended_at.0).max()
+    {
+        app.sync.sessions_arrived(last);
+    }
     tracing::info!(app_id = upload.game.source_game_id, new, "play activity was received");
     Ok(Json(stored))
 }

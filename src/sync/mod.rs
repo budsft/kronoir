@@ -6,6 +6,7 @@
 
 mod covers;
 mod followed;
+mod played;
 mod tints;
 mod titles;
 mod tvdb;
@@ -66,6 +67,7 @@ pub struct Sync {
     cover_dir: PathBuf,
     cover_host: String,
     copying: Semaphore,
+    starting: tokio::sync::Mutex<()>,
     activity: Mutex<Activity>,
     tasks: TaskTracker,
     pub(crate) shutdown: CancellationToken,
@@ -87,6 +89,7 @@ impl Sync {
             cover_dir: config.cover_dir(),
             cover_host: config.endpoints.steamgriddb_cdn.clone(),
             copying: Semaphore::new(4),
+            starting: tokio::sync::Mutex::new(()),
             db,
             events,
             settings,

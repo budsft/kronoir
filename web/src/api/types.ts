@@ -10,6 +10,15 @@ export type AchievementCard = { key: string, title: string | null, description: 
 
 export type AchievementPage = { items: Array<AchievementCard>, nextCursor: string | null, };
 
+/**
+ * What happens with the play sessions that Krotrek sends.
+ */
+export type ActivitySettings = { 
+/**
+ * A game that is played goes into progress.
+ */
+startPlayed: boolean, };
+
 export type ActivitySummary = { appId: number, playtimeSeconds: number, lastPlayedAt: number | null, achievements: number, unlocked: number, };
 
 export type AddedPeriod = { year: number, period: number, };
@@ -380,7 +389,7 @@ export type Season = { number: number, releasedOn: string, };
 
 export type ServerEvent = { "type": "window", media: Media, year: number, period: number, } | { "type": "titles", media: Media, ids: Array<number>, } | { "type": "library", media: Media, } | { "type": "activity" } | { "type": "settings" } | { "type": "jobs" } | { "type": "resync" } | { "type": "connected" };
 
-export type Settings = { theme: Theme, layout: LayoutSettings, ratings: RatingSettings, timeline: TimelineSettings, shelves: Shelves, };
+export type Settings = { theme: Theme, layout: LayoutSettings, ratings: RatingSettings, timeline: TimelineSettings, activity: ActivitySettings, shelves: Shelves, };
 
 export type ShelfCounts = { media: Media, counts: Counts, };
 
