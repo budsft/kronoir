@@ -14,7 +14,7 @@ export function Trailers(props: { trailers: readonly Trailer[] }) {
     <ul class="grid gap-x-6 gap-y-8 sm:grid-cols-2">
       <For each={props.trailers} keyed={(trailer) => trailer.youtubeId}>
         {(trailer) => (
-          <li class="sm:first:col-span-2">
+          <li class="min-w-0 sm:first:col-span-2">
             <div class="relative aspect-video overflow-hidden rounded-lg bg-black">
               <Show
                 when={playing() === trailer().youtubeId}

@@ -73,7 +73,11 @@ function History(props: { activity: GameActivity }) {
   return (
     <>
       <dl class="flex flex-wrap gap-x-10 gap-y-5">
-        <Figure label="Play time" value={playtime(props.activity.summary.playtimeSeconds)} />
+        <Figure
+          label="Play time"
+          value={playtime(props.activity.summary.playtimeSeconds)}
+          class="text-playtime"
+        />
         <Figure label="Sessions" value={props.activity.sessions.toLocaleString()} />
         <Figure label="Days played" value={props.activity.days.length.toLocaleString()} />
         <Show when={lastPlayed()}>{(at) => <Figure label="Last played" value={formatInstant(at())} />}</Show>

@@ -20,7 +20,7 @@ use super::extract::Body;
 use crate::{
     activity::{
         assets::{Asset, MAX_ASSET},
-        read::{self, AchievementList, GameList, GameProgress, GameSummary, Lock, SessionList},
+        read::{self, AchievementList, GameList, GameProgress, GameSummary, Lock, Order, SessionList},
         store::{self, CatalogStored, ProgressStored},
         upload::{self, CatalogUpload, GameRef, Lookup, ProgressUpload},
     },
@@ -342,7 +342,11 @@ async fn achievements(
     upload::check_language(&query.language)?;
     let limit = in_range(query.limit, 100)? as usize;
     let cursor = query.cursor.as_deref();
-    Ok(Json(read::achievement_page(&app.db, &game, &query.language, query.state, limit, cursor).await?))
+    let order = match query.state {
+        Lock::Unlocked => Order::Latest,
+        Lock::Locked => Order::Rarest,
+    };
+    Ok(Json(read::achievement_page(&app.db, &game, &query.language, order, limit, cursor).await?))
 }
 
 #[derive(Deserialize)]

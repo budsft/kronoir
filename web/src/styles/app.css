@@ -14,6 +14,8 @@
 @import '../features/title/spread.css';
 @import '../features/title/play/play.css';
 @import '../features/activity/achievement.css';
+@import '../features/activity/rarity.css';
+@import '../features/activity/achievement-grid.css';
 @import '../components/shell/navigation.css';
 
 @plugin '@iconify/tailwind4';

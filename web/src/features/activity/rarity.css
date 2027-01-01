@@ -1,0 +1,199 @@
+/* How rare achievements are: a line in the colours of the kinds, and a pill for
+   how many players have one. */
+
+@property --tenths {
+  syntax: '<integer>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --filled {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer components {
+  .tiers {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .tiers-bar {
+    display: flex;
+    flex: 1;
+    gap: 2px;
+    overflow: hidden;
+    height: 0.5rem;
+    border-radius: 0.25rem;
+    clip-path: inset(0);
+    transition: clip-path 900ms var(--ease-out) 260ms;
+
+    @starting-style {
+      clip-path: inset(0 100% 0 0);
+    }
+
+    & > i {
+      flex: 1 0 0;
+      background: var(--tier, var(--wash-strong));
+
+      /* Seen even if it is one of very many. */
+      &[data-tier] {
+        min-width: 0.25rem;
+      }
+    }
+  }
+
+  /* What the colours mean, and which of them the described one has. */
+  .tiers-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+
+    & > span {
+      transition: color 260ms ease;
+
+      &::before {
+        content: '';
+        display: inline-block;
+        width: 0.4375rem;
+        aspect-ratio: 1;
+        margin-right: 0.375rem;
+        border-radius: 50%;
+        background: var(--tier);
+      }
+
+      &[data-on] {
+        color: var(--foreground);
+      }
+    }
+  }
+
+  /* How many players have it, in words or as a number. When the number comes, it
+     counts up from nothing, and the pill fills as far as it says. */
+  .share {
+    --on: 0;
+    --tenths: calc(var(--on) * var(--goal));
+    --filled: calc(var(--on) * var(--share));
+    --tone: var(--tier, var(--faint-foreground));
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    height: 1.0625rem;
+    padding-inline: 0.4375rem 0.5rem;
+    border-radius: 0.5625rem;
+    background:
+      linear-gradient(
+        to right,
+        color-mix(in oklab, var(--tone) 42%, transparent) calc(var(--filled) * 100%),
+        transparent 0
+      ),
+      linear-gradient(color-mix(in oklab, var(--tone) 20%, transparent) 0 0), var(--ground, transparent);
+    font-size: 0.6875rem;
+    line-height: 1;
+    white-space: nowrap;
+    transition:
+      --tenths 900ms var(--ease-out),
+      --filled 900ms var(--ease-out);
+
+    &[data-exact],
+    .share-host &:focus-visible {
+      --on: 1;
+    }
+
+    @media (hover: hover) {
+      .share-host:hover & {
+        --on: 1;
+      }
+    }
+
+    /* A finger needs more than the pill is high. */
+    @media (pointer: coarse) {
+      &::before {
+        content: '';
+        position: absolute;
+        inset: -0.625rem;
+      }
+    }
+
+    & > .share-sign {
+      display: grid;
+      flex: none;
+      color: var(--tone);
+      font-size: 0.75rem;
+    }
+
+    & > .share-texts {
+      position: relative;
+      width: calc(var(--words) + var(--on) * (var(--exact) - var(--words)));
+      height: 100%;
+      /* The one that is not seen may be the longer one. */
+      overflow-x: clip;
+      transition: width 460ms var(--ease-glide);
+    }
+
+    & [data-is] {
+      position: absolute;
+      inset: 0 auto 0 0;
+      display: flex;
+      align-items: center;
+      gap: 0.25em;
+      width: max-content;
+      opacity: var(--on);
+      transition: opacity 180ms ease;
+
+      &[data-is='words'] {
+        opacity: calc(1 - var(--on));
+      }
+
+      & > span {
+        color: var(--muted-foreground);
+      }
+    }
+
+    & b {
+      font-weight: 500;
+    }
+
+    /* The number itself only keeps the place, so that nothing moves while it counts. */
+    & [data-is='exact'] > b {
+      position: relative;
+      color: transparent;
+
+      &::after {
+        content: counter(whole) var(--point) counter(tenth) '%';
+        position: absolute;
+        right: 0;
+        counter-reset: whole round(down, var(--tenths) / 10, 1) tenth mod(var(--tenths), 10);
+        color: var(--foreground);
+      }
+    }
+
+    &[data-whole] [data-is='exact'] > b::after {
+      content: counter(whole) '%';
+    }
+  }
+
+  @container (width < 36rem) {
+    /* The key takes a row of its own. */
+    .tiers {
+      flex-wrap: wrap;
+      gap: 0.6875rem;
+    }
+
+    .tiers-bar,
+    .tiers-key {
+      flex: 1 0 100%;
+    }
+
+    .tiers-key {
+      font-size: 0.75rem;
+    }
+  }
+}

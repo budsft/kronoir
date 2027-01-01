@@ -15,7 +15,7 @@ export type Peeked = {
 }
 
 /** Whether it is a game in progress, about which there is something to tell. */
-export function isPlaying(title: Peeked | undefined) {
+export function isPlaying(title: Pick<Peeked, 'status' | 'activity'> | undefined) {
   const activity = title?.status === 'watching' ? title.activity : null
   return !!activity && (activity.playtimeSeconds > 0 || activity.unlocked > 0)
 }

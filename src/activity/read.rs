@@ -100,6 +100,19 @@ pub enum Lock {
     Locked,
 }
 
+/// Which achievements are in a list, and what comes first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    /// Unlocked ones, the latest first.
+    Latest,
+    /// Locked ones, those that the fewest players have first.
+    Rarest,
+    /// Locked ones, those that the most players have first, because they are
+    /// probably the next ones. Nothing may be said about hidden ones, so they
+    /// come last.
+    Easiest,
+}
+
 fn unknown_game() -> Error {
     Error::not_found("game_not_found", "game was not found")
 }
@@ -296,27 +309,22 @@ pub async fn overview(db: &Db, game: &GameRef, language: &str, next: usize) -> R
 
 fn easiest_locked(mut achievements: Vec<Achievement>, limit: usize) -> Vec<Achievement> {
     achievements.retain(|one| !one.unlocked);
-    // Nothing may be said about a hidden one, so it only fills what room is left.
-    achievements.sort_by(|left, right| {
-        let share = |one: &Achievement| one.rarity.unwrap_or(0.0);
-        left.hidden.cmp(&right.hidden).then_with(|| share(right).total_cmp(&share(left)))
-    });
+    achievements.sort_by(|left, right| Position::of(left).compare(&Position::of(right), Order::Easiest));
     achievements.truncate(limit);
     achievements
 }
 
-/// Unlocked achievements, latest first, or locked ones, rarest first.
 pub async fn achievement_page(
     db: &Db,
     game: &GameRef,
     language: &str,
-    lock: Lock,
+    order: Order,
     limit: usize,
     cursor: Option<&str>,
 ) -> Result<AchievementList> {
     let mut found = achievements(db, game_id(db, game).await?, language).await?;
-    found.retain(|achievement| achievement.unlocked == (lock == Lock::Unlocked));
-    found.sort_by(|left, right| Position::of(left).compare(&Position::of(right), lock));
+    found.retain(|achievement| achievement.unlocked == (order == Order::Latest));
+    found.sort_by(|left, right| Position::of(left).compare(&Position::of(right), order));
     let start = match cursor {
         None => 0,
         // Cursors of older clients count achievements.
@@ -325,13 +333,13 @@ pub async fn achievement_page(
             .filter(|offset| *offset <= found.len())
             .ok_or_else(invalid_cursor)?,
         Some(cursor) => {
-            let last = Position::decode(cursor, lock).ok_or_else(invalid_cursor)?;
-            found.partition_point(|achievement| Position::of(achievement).compare(&last, lock).is_le())
+            let last = Position::decode(cursor, order).ok_or_else(invalid_cursor)?;
+            found.partition_point(|achievement| Position::of(achievement).compare(&last, order).is_le())
         }
     };
     let end = found.len().min(start.saturating_add(limit));
     Ok(AchievementList {
-        next_cursor: (end < found.len()).then(|| Position::of(&found[end - 1]).encode(lock)),
+        next_cursor: (end < found.len()).then(|| Position::of(&found[end - 1]).encode(order)),
         achievements: found.drain(start..end).collect(),
     })
 }
@@ -341,6 +349,7 @@ pub async fn achievement_page(
 #[derive(Debug, PartialEq)]
 struct Position {
     unlocked_at: i64,
+    hidden: bool,
     rarity: Option<f64>,
     api_name: String,
 }
@@ -349,48 +358,61 @@ impl Position {
     fn of(achievement: &Achievement) -> Self {
         Self {
             unlocked_at: achievement.unlocked_at.unwrap_or(-1),
+            hidden: achievement.hidden,
             rarity: achievement.rarity,
             api_name: achievement.api_name.clone(),
         }
     }
 
-    fn compare(&self, other: &Self, lock: Lock) -> Ordering {
-        let order = match lock {
-            Lock::Unlocked => other.unlocked_at.cmp(&self.unlocked_at),
-            Lock::Locked => match (self.rarity, other.rarity) {
-                (Some(one), Some(other)) => one.total_cmp(&other),
-                (one, other) => other.is_some().cmp(&one.is_some()),
-            },
+    fn compare(&self, other: &Self, order: Order) -> Ordering {
+        // Those that nobody knows the rarity of come after the others.
+        let known = other.rarity.is_some().cmp(&self.rarity.is_some());
+        let share = |one: &Self| one.rarity.unwrap_or_default();
+        let ordering = match order {
+            Order::Latest => other.unlocked_at.cmp(&self.unlocked_at),
+            Order::Rarest => known.then_with(|| share(self).total_cmp(&share(other))),
+            Order::Easiest => {
+                let shown = self.hidden.cmp(&other.hidden);
+                shown.then(known).then_with(|| share(other).total_cmp(&share(self)))
+            }
         };
-        order.then_with(|| self.api_name.cmp(&other.api_name))
+        ordering.then_with(|| self.api_name.cmp(&other.api_name))
     }
 
-    fn encode(&self, lock: Lock) -> String {
+    fn encode(&self, order: Order) -> String {
         let name = hex::encode(&self.api_name);
-        match (lock, self.rarity) {
-            (Lock::Unlocked, _) => format!("a2.u.{}.{name}", self.unlocked_at),
-            (Lock::Locked, Some(rarity)) => format!("a2.l.{:x}.{name}", rarity.to_bits()),
-            (Lock::Locked, None) => format!("a2.l.n.{name}"),
+        let rarity = self.rarity.map_or_else(|| "n".into(), |rarity| format!("{:x}", rarity.to_bits()));
+        match order {
+            Order::Latest => format!("a2.u.{}.{name}", self.unlocked_at),
+            Order::Rarest => format!("a2.l.{rarity}.{name}"),
+            Order::Easiest if self.hidden => format!("a2.h.{rarity}.{name}"),
+            Order::Easiest => format!("a2.e.{rarity}.{name}"),
         }
     }
 
-    fn decode(cursor: &str, lock: Lock) -> Option<Self> {
+    fn decode(cursor: &str, order: Order) -> Option<Self> {
         let parts: Vec<&str> = cursor.splitn(4, '.').collect();
         let (kind, key, name) = match parts[..] {
             ["a2", kind, key, name] => (kind, key, name),
             _ => return None,
         };
         let api_name = String::from_utf8(hex::decode(name).ok()?).ok()?;
-        match (lock, kind) {
-            (Lock::Unlocked, "u") => {
-                Some(Self { unlocked_at: key.parse().ok()?, rarity: None, api_name })
+        match (order, kind) {
+            (Order::Latest, "u") => {
+                Some(Self { unlocked_at: key.parse().ok()?, hidden: false, rarity: None, api_name })
             }
-            (Lock::Locked, "l") => {
+            (Order::Rarest, "l") | (Order::Easiest, "e" | "h") => {
                 let rarity = match key {
                     "n" => None,
                     bits => Some(f64::from_bits(u64::from_str_radix(bits, 16).ok()?)),
                 };
-                rarity.is_none_or(f64::is_finite).then_some(Self { unlocked_at: -1, rarity, api_name })
+                let hidden = kind == "h";
+                rarity.is_none_or(f64::is_finite).then_some(Self {
+                    unlocked_at: -1,
+                    hidden,
+                    rarity,
+                    api_name,
+                })
             }
             _ => None,
         }
@@ -453,5 +475,23 @@ mod tests {
         );
         let names: Vec<_> = next.iter().map(|one| one.api_name.as_str()).collect();
         assert_eq!(names, ["common", "rare", "unknown", "hidden"]);
+    }
+
+    #[test]
+    fn a_cursor_continues_where_the_page_ended() {
+        let one = |hidden, rarity| {
+            Position::of(&Achievement {
+                api_name: "A.B".into(),
+                hidden,
+                rarity,
+                ..Achievement::default()
+            })
+        };
+        for last in [one(false, Some(41.5)), one(false, None), one(true, Some(3.0)), one(true, None)] {
+            let cursor = last.encode(Order::Easiest);
+            let read = Position::decode(&cursor, Order::Easiest).unwrap();
+            assert_eq!(read.compare(&last, Order::Easiest), Ordering::Equal, "{cursor}");
+            assert_eq!(Position::decode(&cursor, Order::Rarest), None, "{cursor}");
+        }
     }
 }

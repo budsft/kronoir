@@ -11,7 +11,7 @@ use super::extract::Zone;
 use crate::{
     activity::{
         self, ActivitySummary,
-        read::{self, Achievement, Lock},
+        read::{self, Achievement, Lock, Order},
         upload::GameRef,
     },
     auth::Owner,
@@ -168,7 +168,11 @@ pub async fn achievements(
     let game = GameRef::steam(app_id);
     let language = read::language(&app.db, &game).await?;
     let cursor = query.cursor.as_deref();
-    let page = read::achievement_page(&app.db, &game, &language, query.state, PAGE, cursor).await?;
+    let order = match query.state {
+        Lock::Unlocked => Order::Latest,
+        Lock::Locked => Order::Easiest,
+    };
+    let page = read::achievement_page(&app.db, &game, &language, order, PAGE, cursor).await?;
     Ok(Json(AchievementPage {
         items: page.achievements.into_iter().map(Into::into).collect(),
         next_cursor: page.next_cursor,

@@ -49,7 +49,7 @@ test('going back from a title restores the exact place', async ({ page, kronoir 
   await page.locator('[data-title] h3 button >> visible=true').nth(12).click()
   const place = await page.evaluate(() => scrollY)
   await page.getByRole('link', { name: 'Open the full page' }).click()
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(place)
 })
 
