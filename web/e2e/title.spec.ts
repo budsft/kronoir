@@ -410,6 +410,14 @@ test('a game without achievements shows its days, and in the stash it opens like
   await expect(dialog).toHaveCount(0)
   await page.getByRole('link', { name: /^Stash/ }).click()
   await page.getByRole('button', { name: `Take out ${bare.title}` }).click()
+  // A case that is still coming out of its box does not open.
+  const rising = () =>
+    page
+      .locator('.box[data-open="true"] .box-rise')
+      .evaluate((rise) =>
+        rise.getAnimations().some((animation) => (animation as CSSAnimation).animationName === 'case-rises'),
+      )
+  await expect.poll(rising).toBe(false)
   await page.getByRole('button', { name: `Open ${bare.title}` }).click()
   await expect(dialog.getByRole('button', { name: 'Resume' })).toBeVisible()
   await expect(dialog.getByRole('region', { name: 'Play time by day' })).toHaveCount(0)
