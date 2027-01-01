@@ -25,13 +25,16 @@ const backdrop =
 
 const moving = 'transition duration-300 ease-out'
 
+/** With corners that cut off what is in it. What can be too long goes into a `Scroll`. */
+const sheet = 'flex flex-col overflow-hidden'
+
 const shapes = {
-  window: `left-1/2 top-1/2 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 ${moving}`,
+  window: `${sheet} left-1/2 top-1/2 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 ${moving}`,
   /* Its size and movement are in features/title/spread.css. It draws its own
      surface, because a cover may reach over the edge. */
-  spread: 'spread overflow-visible bg-transparent shadow-none',
-  full: 'inset-0 h-dvh bg-background',
-  panel: `inset-x-0 bottom-0 max-h-[92dvh] rounded-t-xl border-t data-starting-style:translate-y-full data-ending-style:translate-y-full sm:inset-x-auto sm:inset-y-3 sm:right-3 sm:max-h-none sm:w-[30rem] sm:rounded-xl sm:border sm:data-starting-style:translate-x-[calc(100%+1rem)] sm:data-starting-style:translate-y-0 sm:data-ending-style:translate-x-[calc(100%+1rem)] sm:data-ending-style:translate-y-0 ${moving}`,
+  spread: 'spread bg-transparent shadow-none',
+  full: 'inset-0 h-dvh overflow-y-auto overscroll-contain bg-background',
+  panel: `${sheet} inset-x-0 bottom-0 max-h-[92dvh] rounded-t-xl border-t data-starting-style:translate-y-full data-ending-style:translate-y-full sm:inset-x-auto sm:inset-y-3 sm:right-3 sm:max-h-none sm:w-[30rem] sm:rounded-xl sm:border sm:data-starting-style:translate-x-[calc(100%+1rem)] sm:data-starting-style:translate-y-0 sm:data-ending-style:translate-x-[calc(100%+1rem)] sm:data-ending-style:translate-y-0 ${moving}`,
 }
 
 export function DialogContent(props: ContentProps) {
@@ -42,7 +45,7 @@ export function DialogContent(props: ContentProps) {
       <Primitive.DialogContent
         {...rest}
         class={cn(
-          'fixed z-50 overflow-y-auto overscroll-contain bg-raised text-foreground shadow-float outline-none',
+          'fixed z-50 bg-raised text-foreground shadow-float outline-none',
           shapes[props.variant ?? 'window'],
           props.class,
         )}

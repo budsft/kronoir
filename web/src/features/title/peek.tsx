@@ -8,6 +8,7 @@ import { StatusActions, StatusLine } from '~/components/status-actions'
 import { Tinted } from '~/components/tinted'
 import { buttonVariants } from '~/components/ui/button'
 import { CloseButton, Dialog, DialogContent } from '~/components/ui/dialog'
+import { Scroll } from '~/components/ui/scroll'
 import { mediaLabel } from '~/lib/media'
 import { createMediaQuery } from '~/lib/media-query'
 import { settings } from '~/lib/session'
@@ -39,11 +40,19 @@ export function Peek() {
         data-played={look() && played() ? '' : undefined}
         hideTitle
         title={title()?.title ?? 'Title'}
+        initialFocus={look() ? undefined : '[data-scrolls]'}
       >
         <Closing />
         <Show when={title()}>
           {(shown) => (
-            <Show when={look()} fallback={<Panel title={shown()} />}>
+            <Show
+              when={look()}
+              fallback={
+                <Scroll inner="outline-none">
+                  <Panel title={shown()} />
+                </Scroll>
+              }
+            >
               {(look) => <Spread title={shown()} look={look()} played={played()} />}
             </Show>
           )}

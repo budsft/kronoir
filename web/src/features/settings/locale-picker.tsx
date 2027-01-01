@@ -6,6 +6,7 @@ import { Async } from '~/components/shell/page'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
+import { Scroll } from '~/components/ui/scroll'
 
 type Kind = 'countries' | 'languages'
 
@@ -83,23 +84,25 @@ function Picker(props: { kind: Kind; value: readonly string[]; onChange: (codes:
               onInput={(event) => setFilter(event.currentTarget.value)}
             />
           </div>
-          <ul class="max-h-72 overflow-y-auto p-1">
-            <For each={found()} keyed={(option) => option.code}>
-              {(option) => (
-                <li>
-                  <label class="flex cursor-pointer items-center gap-3 rounded-full px-3 py-1.5 text-sm hover:bg-wash-strong has-focus-visible:bg-wash-strong">
-                    <input
-                      type="checkbox"
-                      class="size-4 accent-foreground"
-                      checked={props.value.includes(option().code)}
-                      onChange={() => toggle(option().code)}
-                    />
-                    {option().label}
-                  </label>
-                </li>
-              )}
-            </For>
-          </ul>
+          <Scroll class="max-h-72" bar="mt-1 mb-(--radius-lg)">
+            <ul class="p-1">
+              <For each={found()} keyed={(option) => option.code}>
+                {(option) => (
+                  <li>
+                    <label class="flex cursor-pointer items-center gap-3 rounded-full px-3 py-1.5 text-sm hover:bg-wash-strong has-focus-visible:bg-wash-strong">
+                      <input
+                        type="checkbox"
+                        class="size-4 accent-foreground"
+                        checked={props.value.includes(option().code)}
+                        onChange={() => toggle(option().code)}
+                      />
+                      {option().label}
+                    </label>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Scroll>
         </PopoverContent>
       </Popover>
     </div>

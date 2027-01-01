@@ -6,6 +6,7 @@ import type { Media, TitleCard } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { Async } from '~/components/shell/page'
 import { CloseButton, Dialog, DialogContent } from '~/components/ui/dialog'
+import { Scroll } from '~/components/ui/scroll'
 import { openPeek } from '~/features/title/peek-state'
 import { isMedia, mediaLabel, statusColor, statusIcon, statusLabel } from '~/lib/media'
 import { periodOf, periodSlug } from '~/lib/periods'
@@ -34,7 +35,9 @@ export function SearchWindow() {
         class="top-0 max-h-dvh w-full max-w-none translate-y-0 rounded-none border-0 max-sm:h-dvh sm:top-[8dvh] sm:max-h-[84dvh] sm:w-[calc(100vw-3rem)] sm:max-w-2xl sm:rounded-xl sm:border"
       >
         <Show when={searching()}>
-          <Search />
+          <Scroll>
+            <Search />
+          </Scroll>
         </Show>
       </DialogContent>
     </Dialog>
