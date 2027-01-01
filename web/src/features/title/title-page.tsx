@@ -21,7 +21,7 @@ import { Audience } from './audience'
 import { Facts, factsOf, Section, Tags } from './facts'
 import { Links } from './links'
 import { PackingCover } from './packing-cover'
-import { isPlaying } from './peek-state'
+import { isPlayed } from './peek-state'
 import { Ratings } from './ratings'
 import { Review } from './review'
 import { SteamReviews } from './steam-reviews'
@@ -63,8 +63,8 @@ function Body(props: { page: TitleData }) {
     ),
   )
   const [packing, setPacking] = createSignal(false)
-  // As it was when the page was opened, or its parts would trade places once the game is finished.
-  const playsFirst = untrack(() => isPlaying({ status: card().status, activity: card().activity }))
+  // As it was when the page was opened, or its parts would trade places when the status changes.
+  const playsFirst = untrack(() => isPlayed({ status: card().status, activity: card().activity }))
   createEffect(
     () => card().title,
     (title) => {

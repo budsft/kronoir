@@ -1,7 +1,7 @@
 import { Show } from 'solid-js'
 import type { Status, TitleCard } from '~/api/types'
 import { Cover } from '~/components/cover'
-import { StatusDot } from '~/components/status-mark'
+import { StatusDot } from '~/components/status-dot'
 import { SteamScore } from '~/components/steam-score'
 import { openPeek } from '~/features/title/peek-state'
 import { changeStatus } from '~/lib/library'

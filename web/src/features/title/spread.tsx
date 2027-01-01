@@ -33,8 +33,8 @@ import {
 type SpreadProps = {
   title: Peeked
   look: DialogLook
-  /** A game in progress has its own way to fill each look. */
-  playing: boolean
+  /** A game that is or was played has its own way to fill each look. */
+  played: boolean
 }
 
 /** A title as a dialog that unfolds from its cover. */
@@ -42,12 +42,12 @@ export function Spread(props: SpreadProps) {
   let frame!: HTMLDivElement
   let cover!: HTMLDivElement
   const [packing, setPacking] = createSignal(false)
-  const parts = () => (props.playing ? playFrames : frames)[props.look]
+  const parts = () => (props.played ? playFrames : frames)[props.look]
   onSettled(() => unfold(frame.parentElement!, cover))
   return (
     <div
       ref={(element) => (frame = element)}
-      class={['relative isolate grid', props.playing ? 'min-h-0 flex-1' : 'h-full', parts().grid]}
+      class={['relative isolate grid', props.played ? 'min-h-0 flex-1' : 'h-full', parts().grid]}
       style={{ '--tint': props.title.tint ?? 'oklch(0.6 0 0)' }}
     >
       <div
@@ -107,7 +107,7 @@ function Loaded(props: SpreadProps & { onStashed: () => void }) {
     <Show when={query.data}>
       {(page) => (
         <Dynamic
-          component={(props.playing ? playBodies : bodies)[props.look]}
+          component={(props.played ? playBodies : bodies)[props.look]}
           page={page()}
           title={props.title}
           onStashed={props.onStashed}

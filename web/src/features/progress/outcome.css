@@ -1,0 +1,187 @@
+/* How cards show that a title is completed without a sign on them. What is
+   finished is polished: a light runs along its edge, with a hint of green. What
+   is dropped is broken, each in its own way. */
+
+@layer components {
+  /* A ring that is only as thick as its padding. */
+  .gleam {
+    /* White would be one with a light page, and the card would seem to lack a corner. */
+    --lit: light-dark(
+      oklch(from var(--finished) 0.64 max(c, 0.15) h),
+      oklch(from var(--finished) 0.8 max(c, 0.14) h)
+    );
+    --peak: light-dark(oklch(from var(--finished) 0.8 max(c, 0.17) h), white);
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    padding: var(--gleam, 1.5px);
+    border-radius: inherit;
+    mask:
+      linear-gradient(black 0 0) content-box exclude,
+      linear-gradient(black 0 0);
+    pointer-events: none;
+
+    /* Square, or the light would be faster along the longer sides. */
+    &::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 200cqmax;
+      aspect-ratio: 1;
+      translate: -50% -50%;
+      background: conic-gradient(
+        from 8deg,
+        transparent,
+        var(--lit) 8%,
+        var(--peak) 12%,
+        var(--lit) 16%,
+        transparent 30% 56%,
+        color-mix(in oklab, var(--lit) 70%, transparent) 64%,
+        transparent 76%
+      );
+    }
+
+    @variant pointed {
+      &::before {
+        animation: gleam-run 4.5s linear infinite;
+      }
+    }
+  }
+
+  .cracks {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* They end before the words. */
+    mask: linear-gradient(black 52%, transparent 72%);
+    pointer-events: none;
+
+    & path {
+      stroke: rgb(255 255 255 / 0.82);
+      stroke-width: 0.42;
+      filter: drop-shadow(0.35px 0.4px 0 rgb(0 0 0 / 0.55));
+    }
+
+    & .cracks-fine {
+      stroke: rgb(255 255 255 / 0.5);
+      stroke-width: 0.28;
+    }
+
+    &[data-depth='deep'] {
+      opacity: 0.45;
+    }
+  }
+
+  /* Paper is faded as well, until somebody looks at it. The cover flies into the
+     dialog in one piece, and is broken again a moment after it is back. */
+  .ripped,
+  .burnt {
+    /* Dark in every theme. A light page would look like a patch on the paper. */
+    --behind: oklch(0.12 0.008 264);
+    position: absolute;
+    inset: 0;
+    transition: opacity 600ms ease;
+    pointer-events: none;
+
+    [data-away] & {
+      opacity: 0;
+      transition-duration: 0s;
+    }
+  }
+
+  .ripped img,
+  .poster[data-dropped] .poster-art img {
+    filter: saturate(0.34) brightness(0.78);
+  }
+
+  .ripped {
+    overflow: hidden;
+    background: var(--behind);
+  }
+
+  /* Both pieces have moved apart. They come together while they are looked at. */
+  .ripped-piece {
+    --side: -1;
+    position: absolute;
+    inset: 0;
+    transform: translate(calc(var(--side) * 1.5%), calc(var(--side) * -0.9%)) rotate(var(--turn));
+    filter: drop-shadow(0 0.5cqi 0.9cqi rgb(0 0 0 / 0.55));
+    transition: transform 760ms var(--ease-glide);
+
+    &:last-child {
+      --side: 1;
+    }
+
+    & > * {
+      position: absolute;
+      inset: 0;
+    }
+
+    @variant pointed {
+      transform: none;
+      transition-duration: 520ms;
+    }
+  }
+
+  .ripped-paper {
+    background: oklch(0.92 0.014 88);
+    transition: opacity 760ms ease;
+
+    @variant pointed {
+      opacity: 0.3;
+      transition-duration: 520ms;
+    }
+  }
+
+  .burnt {
+    width: 100%;
+    height: 100%;
+  }
+
+  .burnt-stain {
+    fill: oklch(0.3 0.06 55);
+    opacity: 0.72;
+    filter: blur(3.2px);
+  }
+
+  .burnt-char {
+    fill: oklch(0.13 0.012 50);
+    filter: blur(0.6px);
+  }
+
+  .burnt-hole {
+    fill: var(--behind);
+  }
+
+  .burnt-ember {
+    fill: none;
+    stroke: oklch(0.7 0.19 45);
+    stroke-width: 0.9;
+    opacity: 0.5;
+    filter: drop-shadow(0 0 1.6px oklch(0.68 0.21 40)) drop-shadow(0 0 4px oklch(0.6 0.22 32));
+    transition:
+      opacity 760ms ease,
+      stroke 760ms ease;
+
+    @variant pointed {
+      stroke: oklch(0.82 0.16 62);
+      opacity: 1;
+      animation: burnt-glow 1.9s ease-in-out infinite alternate;
+    }
+  }
+
+  @keyframes burnt-glow {
+    to {
+      opacity: 0.55;
+    }
+  }
+
+  @keyframes gleam-run {
+    to {
+      rotate: 1turn;
+    }
+  }
+}

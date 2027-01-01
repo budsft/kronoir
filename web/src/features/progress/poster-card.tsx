@@ -2,11 +2,11 @@ import { createMemo, Show } from 'solid-js'
 import type { DateField, ProgressItem } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { OnAirBadge } from '~/components/on-air'
-import { StatusMark } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
 import { statusColor, statusIcon } from '~/lib/media'
 import { settings } from '~/lib/session'
 import { CardDate, cardDate, PlaytimeLens, ShortPlaytime, TimelineLink } from './cards'
+import { Burnt, Gleam, Outcome } from './outcome'
 import { playtimeInWords, playtimeShort } from './labels'
 import { followPointer, straighten } from './pointer'
 
@@ -22,6 +22,7 @@ export function PosterCard(props: { item: ProgressItem }) {
   return (
     <article
       class="poster group"
+      data-dropped={props.item.status === 'dropped' ? '' : undefined}
       style={{ '--tint': props.item.tint ?? 'oklch(0.6 0 0)' }}
       onPointerMove={(event) =>
         followPointer(event, event.currentTarget.getBoundingClientRect(), event.currentTarget)
@@ -38,6 +39,9 @@ export function PosterCard(props: { item: ProgressItem }) {
         <div ref={(element) => (art = element)} class="poster-art">
           {/* The name is on every poster already, so a missing cover need not show it. */}
           <Cover src={props.item.imageUrl} title="" tint={props.item.tint} class="rounded-none" />
+          <Show when={props.item.status === 'dropped'}>
+            <Burnt item={props.item} />
+          </Show>
           <span class="poster-shade" aria-hidden="true" />
           <span class="card-light" aria-hidden="true" />
           <div class="poster-words">
@@ -57,13 +61,6 @@ export function PosterCard(props: { item: ProgressItem }) {
               <Show when={look() === 'lens'}>
                 <PlaytimeLens item={props.item} />
               </Show>
-              <Show when={props.item.completedAt !== null}>
-                <StatusMark
-                  status={props.item.status}
-                  media={props.item.media}
-                  class="static size-[calc(var(--size)*7/6)]"
-                />
-              </Show>
             </div>
             <OnAirBadge item={props.item} />
           </div>
@@ -71,6 +68,12 @@ export function PosterCard(props: { item: ProgressItem }) {
             item={props.item}
             class="pointer-events-auto absolute bottom-5 right-2.5 bg-primary text-on-primary opacity-0 shadow-float transition-[opacity,scale,filter] duration-300 hover:scale-110 hover:bg-primary hover:text-on-primary hover:brightness-110 pointed:opacity-100 pointer-coarse:bg-white/15 pointer-coarse:text-white pointer-coarse:opacity-100 pointer-coarse:shadow-none"
           />
+          <Show when={props.item.completedAt !== null}>
+            <Outcome item={props.item} />
+            <Show when={props.item.status === 'finished'}>
+              <Gleam />
+            </Show>
+          </Show>
         </div>
         <Chin item={props.item} />
       </div>

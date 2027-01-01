@@ -12,8 +12,8 @@ import { Case } from './case'
 import { Figures, PlayDays } from './figures'
 
 /*
- * What each look of the dialog becomes for a game in progress. What the game is
- * about is known by then. How long it was played, how much of it is unlocked
+ * What each look of the dialog becomes for a game in progress, and for one that
+ * is completed. What the game is about is known by then. How long it was played, how much of it is unlocked
  * and when it was played last take that place, and the achievements come next.
  */
 

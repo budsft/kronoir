@@ -1,9 +1,9 @@
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import type { GlassSettings, ProgressItem } from '~/api/types'
 import { OnAirBadge } from '~/components/on-air'
-import { StatusMark } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
 import { cardLabel, TimelineLink } from './cards'
+import { Cracks, Gleam, Outcome } from './outcome'
 import { playtime } from './labels'
 import { glassOf } from './looks'
 import { followPointer, straighten } from './pointer'
@@ -44,6 +44,7 @@ export function GlassCard(props: {
       class="glass group"
       data-treatment={treatment()}
       data-light={glass().highlight ? glass().highlightColor : undefined}
+      data-dropped={props.item.status === 'dropped' ? '' : undefined}
       style={{ '--tint': props.item.tint ?? 'oklch(0.6 0 0)' }}
       onPointerMove={(event) =>
         followPointer(event, event.currentTarget.getBoundingClientRect(), event.currentTarget)
@@ -91,11 +92,6 @@ export function GlassCard(props: {
                 {props.item.title}
               </h3>
             </div>
-            <Show when={props.item.completedAt !== null}>
-              <span class="absolute right-[5.5cqi] top-[5.5cqi] size-11">
-                <StatusMark status={props.item.status} media={props.item.media} />
-              </span>
-            </Show>
             <OnAirBadge item={props.item} class="right-[7cqi] top-[7cqi]" />
             <span class="glass-sheen" aria-hidden="true" />
             <TimelineLink
@@ -103,6 +99,14 @@ export function GlassCard(props: {
               class="pointer-events-auto absolute bottom-[4.6cqi] right-[4.6cqi] text-white opacity-0 transition-opacity hover:bg-white/20 hover:text-white focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
             />
           </div>
+          <Show when={props.item.completedAt !== null}>
+            <span class="glass-outcome">
+              <Outcome item={props.item} />
+              <Show when={props.item.status === 'dropped'} fallback={<Gleam />}>
+                <Cracks item={props.item} height={83.3} />
+              </Show>
+            </span>
+          </Show>
         </div>
       </div>
     </article>

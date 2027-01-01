@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use crate::{
+    activity::ActivitySummary,
     db::Db,
     domain::media::{Media, Status},
     error::Result,
@@ -22,6 +23,7 @@ pub struct JourneyItem {
     pub status: Status,
     pub occurred_at: i64,
     pub released_on: Option<String>,
+    pub activity: Option<ActivitySummary>,
 }
 
 pub async fn items(db: &Db, media: Media, viewer: &Viewer) -> Result<Vec<JourneyItem>> {
@@ -39,6 +41,7 @@ pub async fn items(db: &Db, media: Media, viewer: &Viewer) -> Result<Vec<Journey
                     status: item.status,
                     occurred_at: item.completed_at?,
                     released_on: item.released_on,
+                    activity: item.activity,
                 })
             })
             .collect();

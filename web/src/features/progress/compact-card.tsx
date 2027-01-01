@@ -2,11 +2,11 @@ import { createMemo, Show } from 'solid-js'
 import type { ProgressItem } from '~/api/types'
 import { Cover } from '~/components/cover'
 import { OnAirBadge } from '~/components/on-air'
-import { StatusMark } from '~/components/status-mark'
 import { openPeek } from '~/features/title/peek-state'
 import { settings } from '~/lib/session'
 import { CardDate, cardDate, PlaytimeLens, TimelineLink } from './cards'
 import { createOpening } from './compact-opening'
+import { Gleam, Outcome, Ripped } from './outcome'
 import { followPointer, straighten } from './pointer'
 
 /** Names from here on are set smaller, or their end would be cut off. */
@@ -57,6 +57,9 @@ export function CompactCard(props: { item: ProgressItem }) {
             <div ref={(element) => (art = element)} class="compact-art">
               {/* The name is on every card already, so a missing cover need not show it. */}
               <Cover src={props.item.imageUrl} title="" tint={props.item.tint} class="rounded-none" />
+              <Show when={props.item.status === 'dropped'}>
+                <Ripped item={props.item} />
+              </Show>
             </div>
             <span class="compact-shade" aria-hidden="true" />
             <span class="card-light" aria-hidden="true" />
@@ -77,16 +80,15 @@ export function CompactCard(props: { item: ProgressItem }) {
             <div class="compact-marks">
               <div class="card-corner">
                 <PlaytimeLens item={props.item} />
-                <Show when={props.item.completedAt !== null}>
-                  <StatusMark
-                    status={props.item.status}
-                    media={props.item.media}
-                    class="static size-[calc(var(--size)*7/6)]"
-                  />
-                </Show>
               </div>
               <OnAirBadge item={props.item} class="right-2 top-2" />
             </div>
+            <Show when={props.item.completedAt !== null}>
+              <Outcome item={props.item} />
+              <Show when={props.item.status === 'finished'}>
+                <Gleam />
+              </Show>
+            </Show>
           </div>
         </div>
       </div>
