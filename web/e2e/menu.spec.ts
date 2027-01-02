@@ -39,9 +39,11 @@ test('pointing at the logo shows the views of a shelf', async ({ page }) => {
   await page.mouse.move(700, 500)
   await expect.poll(opacity).toBe(0)
 
-  // Another shelf opens the same way.
-  await (await menu(page)).getByRole('link', { name: 'TV' }).click()
-  await expect(page).toHaveURL(/\/tv\/journey$/)
+  // Every shelf opens at its progress, whatever view this one was in.
+  const places = await menu(page)
+  await expect(places.getByRole('link', { name: 'Anime' })).toHaveAttribute('aria-current', 'page')
+  await places.getByRole('link', { name: 'TV' }).click()
+  await expect(page).toHaveURL(/\/tv\/progress$/)
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Journey' })).toHaveCount(0)
 })
@@ -64,5 +66,5 @@ test('the keyboard reaches the views and every place', async ({ page }) => {
   await page.keyboard.press('Tab')
   await expect(places.getByRole('link', { name: 'TV' })).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/tv\/timeline/)
+  await expect(page).toHaveURL(/\/tv\/progress$/)
 })

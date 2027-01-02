@@ -8,9 +8,9 @@ import { visibleShelves } from '~/lib/session'
 import { pointAtViews, pointed } from './views-state'
 
 const views = [
-  { name: 'progress', to: '/$media/progress', label: 'Progress' },
-  { name: 'timeline', to: '/$media/timeline', label: 'Timeline' },
-  { name: 'journey', to: '/$media/journey', label: 'Journey' },
+  { to: '/$media/progress', label: 'Progress' },
+  { to: '/$media/timeline', label: 'Timeline' },
+  { to: '/$media/journey', label: 'Journey' },
 ] as const
 
 const place =
@@ -35,8 +35,6 @@ export function Navigation() {
     const first = path()[1] ?? ''
     return isMedia(first) ? first : null
   })
-  /** Another shelf opens the way this one is being looked at. */
-  const view = createMemo(() => views.find((entry) => entry.name === path()[2]) ?? views[0])
 
   const [open, setOpen] = createSignal(false)
   const [focused, setFocused] = createSignal(false)
@@ -104,7 +102,7 @@ export function Navigation() {
               {(media, index) => (
                 <li style={{ '--i': index() + 1 }}>
                   <Link
-                    to={view().to}
+                    to="/$media/progress"
                     params={{ media }}
                     class={place}
                     data-status={shelf() === media ? 'active' : undefined}
